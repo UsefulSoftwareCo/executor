@@ -24,5 +24,10 @@ export default {
         "a server of the built CLI still answers with a full dashboard page when its install folder is moved away before the page's code loads",
       invariant: "release-cli-serves-pages-without-its-install-folder",
     },
+    "own-addresses-are-reached-directly": {
+      title:
+        "with HTTP_PROXY, http_proxy or ALL_PROXY set, with and without a NO_PROXY, requests of the built CLI to this computer's own addresses go direct and one to an outside address uses the proxy",
+      invariant: "release-cli-reaches-its-own-addresses-directly",
+    },
   },
 } as const satisfies TestFile;

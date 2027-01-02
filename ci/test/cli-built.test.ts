@@ -128,6 +128,45 @@ const signInHost = Effect.acquireRelease(
   ({ close }) => Effect.sync(close),
 );
 
+const proxyRefusingAll = Effect.acquireRelease(
+  Effect.promise(
+    () =>
+      new Promise<{
+        readonly address: string;
+        readonly asked: Set<string>;
+        readonly close: () => void;
+      }>((resolve) => {
+        const asked = new Set<string>();
+        const server = createServer((request, response) => {
+          asked.add(request.url ?? "");
+          response.writeHead(502).end();
+        })
+          .on("connect", (request, socket) => {
+            asked.add(request.url ?? "");
+            socket.on("error", () => {}).end("HTTP/1.1 502 Bad Gateway\r\n\r\n");
+          })
+          .listen(0, "127.0.0.1", () => {
+            const { port } = Schema.decodeUnknownSync(Schema.Struct({ port: Schema.Number }))(
+              server.address(),
+            );
+            resolve({
+              address: `http://127.0.0.1:${port}`,
+              asked,
+              close: () => server.close(),
+            });
+          });
+      }),
+  ),
+  ({ close }) => Effect.sync(close),
+);
+
+const proxySettings: ReadonlyArray<(proxy: string) => Readonly<Record<string, string>>> = [
+  (proxy) => ({ HTTP_PROXY: proxy, HTTPS_PROXY: proxy }),
+  (proxy) => ({ http_proxy: proxy, https_proxy: proxy }),
+  (proxy) => ({ ALL_PROXY: proxy }),
+  (proxy) => ({ HTTP_PROXY: proxy, ALL_PROXY: proxy, NO_PROXY: "127.0.0.2" }),
+];
+
 const signedInPage = async (origin: string, password: string, betweenSignInAndPage: () => void) => {
   const issued = await fetch(`${origin}/auth/pair`, {
     method: "POST",
@@ -233,6 +272,47 @@ tests(declarations, {
         );
         expect(page).toContain("Your installed apps and their linked accounts.");
       }).pipe(Effect.scoped, TestClock.withLive, Effect.provide(NodeServices.layer)),
+    { runs: 1, setup: built },
+  ),
+  "own-addresses-are-reached-directly": property(
+    {},
+    (_, { setup: { executable } }) =>
+      Effect.forEach(
+        proxySettings,
+        (settings) =>
+          Effect.gen(function* () {
+            const fs = yield* FileSystem.FileSystem;
+            const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+            const home = yield* fs.makeTempDirectoryScoped({ prefix: "executor-proxy-" });
+            const store = yield* replacedNativePart(home);
+            const { origin } = yield* signInHost;
+            const { address, asked } = yield* proxyRefusingAll;
+            const run = (command: string, host: string) =>
+              spawner.string(
+                ChildProcess.make(executable, [command, "--host", host], {
+                  env: {
+                    HOME: home,
+                    PATH: "/usr/bin:/bin",
+                    SSH_TTY: "none",
+                    EXECUTOR_NO_UPDATE_CHECK: "1",
+                    ...store.env,
+                    ...settings(address),
+                  },
+                  extendEnv: false,
+                  stdin: "ignore",
+                }),
+              );
+            for (const host of [origin, origin.replace("127.0.0.1", "localhost")]) {
+              yield* run("login", host);
+              expect(yield* run("whoami", host)).toContain("stand-in");
+            }
+            if ("NO_PROXY" in settings(address)) yield* run("login", "https://127.0.0.2:9");
+            expect([...asked]).toEqual([]);
+            yield* run("login", "https://executor.example");
+            expect([...asked]).toEqual(["executor.example:443"]);
+          }).pipe(Effect.scoped),
+        { concurrency: "unbounded", discard: true },
+      ).pipe(TestClock.withLive, Effect.provide(NodeServices.layer)),
     { runs: 1, setup: built },
   ),
 });

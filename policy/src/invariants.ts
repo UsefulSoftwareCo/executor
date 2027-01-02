@@ -658,6 +658,27 @@ export const invariants = {
       "node:url",
     ],
   },
+  "release-cli-reaches-its-own-addresses-directly": {
+    file: "ci/test/cli-built.test.ts",
+    rule: "Requests of the released CLI and its server to this computer's own addresses go direct. For every other request the person's proxy environment variables stay as they are.",
+    whyNoSurface:
+      "The compiled release runs on Bun, which applies proxy environment variables to fetch. Journeys and the lab run the command line from source on Node.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/installed-cli.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/cli.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "node:child_process",
+      "node:fs",
+      "node:http",
+      "node:os",
+      "node:path",
+      "node:url",
+    ],
+  },
   "npm-launcher-follows-setup-and-choice": {
     file: "ci/test/npm-launcher.test.ts",
     rule: "A stable launcher starts the major version named by --v1 or --v2, else by EXECUTOR_MAJOR, else by the choice saved in the data folder, else Executor 1 only when that folder holds an Executor 1 setup and no use of Executor 2. The flag and a detected Executor 1 are saved, EXECUTOR_MAJOR is not, all other arguments reach the program, and the launcher itself never writes to stdout.",
