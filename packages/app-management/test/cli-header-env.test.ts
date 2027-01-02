@@ -77,7 +77,7 @@ tests(declarations, {
       const login = yield* cli.run(["login", "--host", host.url, ...headerEnv], {
         environment: variables,
       });
-      expect(login.exitCode).toBe(0);
+      expect(login.exitCode, login.stderr).toBe(0);
       expect(yield* host.requested).toEqual(
         expect.arrayContaining([
           "POST /device",
@@ -88,25 +88,25 @@ tests(declarations, {
       );
 
       const whoami = yield* cli.run(["whoami"], { environment: variables });
-      expect(whoami.exitCode).toBe(0);
+      expect(whoami.exitCode, whoami.stderr).toBe(0);
       const list = yield* cli.run(["apps", "list"], { environment: variables });
-      expect(list.exitCode).toBe(0);
+      expect(list.exitCode, list.stderr).toBe(0);
       expect(yield* cli.json(list)).toEqual([]);
       expect(yield* refused).toEqual([]);
 
       const rotated = yield* cli.run(["apps", "list"], {
         environment: { ...variables, CF_ACCESS_CLIENT_SECRET: "rotated-secret" },
       });
-      expect(rotated.exitCode).toBe(1);
+      expect(rotated.exitCode, rotated.stderr).toBe(1);
       expect((yield* refused).length).toBeGreaterThan(0);
       expect(rotated.stdout + rotated.stderr).not.toContain("rotated-secret");
 
       const logout = yield* cli.run(["logout"]);
-      expect(logout.exitCode).toBe(0);
+      expect(logout.exitCode, logout.stderr).toBe(0);
       const after = yield* cli.run(["apps", "list", "--organization", "acme"], {
         environment: { ...variables, EXECUTOR_ACCESS_TOKEN: "pasted-token" },
       });
-      expect(after.exitCode).toBe(1);
+      expect(after.exitCode, after.stderr).toBe(1);
       expect(after.stdout + after.stderr).toContain("HTTP 403");
     }),
   "headers-stay-on-host": () =>
@@ -125,9 +125,9 @@ tests(declarations, {
       const login = yield* cli.run(["login", "--host", host.url, ...headerEnv], {
         environment: variables,
       });
-      expect(login.exitCode).toBe(0);
+      expect(login.exitCode, login.stderr).toBe(0);
       const whoami = yield* cli.run(["whoami"], { environment: variables });
-      expect(whoami.exitCode).toBe(0);
+      expect(whoami.exitCode, whoami.stderr).toBe(0);
       expect(yield* refused).toEqual([]);
       const requests = yield* other.requested;
       expect(requests).toContain("POST /register");
@@ -144,7 +144,7 @@ tests(declarations, {
       const login = yield* cli.run(["login", "--host", host.url, ...headerEnv], {
         environment: variables,
       });
-      expect(login.exitCode).toBe(0);
+      expect(login.exitCode, login.stderr).toBe(0);
       const pasted = { ...variables, EXECUTOR_ACCESS_TOKEN: "pasted-token" };
       const commands = [
         { path: "/api/organizations/acme/apps", args: ["apps", "list", "--organization", "acme"] },
@@ -155,7 +155,7 @@ tests(declarations, {
       for (const { path, args } of commands) {
         yield* host.answer(path, fixedAnswer(307, {}, { location: `${elsewhere.url}${path}` }));
         const redirected = yield* cli.run(args, { environment: pasted });
-        expect(redirected.exitCode, path).toBe(1);
+        expect(redirected.exitCode, `${path}: ${redirected.stderr}`).toBe(1);
       }
       const asked = (yield* host.exchanges).filter(({ status }) => status === 307);
       expect([...new Set(asked.map(({ path }) => path))]).toEqual(commands.map(({ path }) => path));
@@ -171,14 +171,14 @@ tests(declarations, {
       const passed = yield* cli.run(["apps", "list", "--organization", "acme", ...headerEnv], {
         environment: pasted,
       });
-      expect(passed.exitCode).toBe(0);
+      expect(passed.exitCode, passed.stderr).toBe(0);
       expect(yield* cli.json(passed)).toEqual([]);
       expect(yield* refused).toEqual([]);
 
       const without = yield* cli.run(["apps", "list", "--organization", "acme"], {
         environment: pasted,
       });
-      expect(without.exitCode).toBe(1);
+      expect(without.exitCode, without.stderr).toBe(1);
       expect(without.stdout + without.stderr).toContain("HTTP 403");
     }),
   "unset-header-variable-refused": () =>
@@ -188,13 +188,13 @@ tests(declarations, {
       const login = yield* cli.run(["login", "--host", host.url, ...headerEnv], {
         environment: variables,
       });
-      expect(login.exitCode).toBe(0);
+      expect(login.exitCode, login.stderr).toBe(0);
       const before = (yield* host.requested).length;
 
       const unset = yield* cli.run(["whoami"], {
         environment: { CF_ACCESS_CLIENT_ID: variables.CF_ACCESS_CLIENT_ID },
       });
-      expect(unset.exitCode).toBe(1);
+      expect(unset.exitCode, unset.stderr).toBe(1);
       expect(unset.stdout + unset.stderr).toContain("HeaderVariableUnset");
       expect(unset.stdout + unset.stderr).toContain("The CF-Access-Client-Secret header for");
       expect(unset.stdout + unset.stderr).toContain("CF_ACCESS_CLIENT_SECRET, which is not set");
@@ -204,7 +204,7 @@ tests(declarations, {
           ["whoami", "--header-env", `${header}=CF_ACCESS_CLIENT_ID`],
           { environment: variables },
         );
-        expect(reserved.exitCode, header).not.toBe(0);
+        expect(reserved.exitCode, `${header}: ${reserved.stderr}`).not.toBe(0);
         expect(reserved.stdout + reserved.stderr).toContain(
           `the CLI sets the ${header} header itself`,
         );
