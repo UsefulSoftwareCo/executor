@@ -49,6 +49,13 @@ The next run that builds removes what killed runs left: images with such a name 
 from a run that started more than 24 hours ago, without a container (`lab/src/contracts/run-image.ts`).
 Nothing tells whether a run is still alive, so one that goes on for more than a day could lose its image.
 
+Locally, each of Cloud's Workers runs in a process of its own, and those processes share the SQLite
+databases of the runtime's cache and R2. Until all of them are up, `startCloud` keeps both open, so no
+two processes create or recover one at the same moment and end with `database is locked`. When the
+runtime reports that it could not start a Worker, the start ends within about a second as
+`part-failed`, with that error. Everything else has until the limit, and a start that reaches it says
+which Workers were not up.
+
 ## Memory kills
 
 A journey during which the kernel killed one of its processes for lack of memory has no verdict, and

@@ -5071,6 +5071,26 @@ export const invariants = {
       "The template is the lab's own preparation, not the product. A suite cannot start its runs at an exact interleaving, and a race it loses shows as a different failure each time.",
     imports: ["../src/implementation/published-directory.ts"],
   },
+  "cloud-start-processes-never-lock-each-other-out": {
+    file: "lab/test/cloud-start.test.ts",
+    rule: "From before the first of Cloud's processes starts until all of them are up, the lab keeps the databases that they share open, the local runtime's cache and R2, so processes that open them at the same moment all start, in a new storage directory as in one that an earlier Cloud left.",
+    whyNoSurface:
+      "Several processes sharing one SQLite file is how Cloud runs locally, not the product: on Cloudflare the cache and R2 are the platform's. A journey shows only the rare run where two of them met, as a Cloud that never started.",
+    imports: [
+      "../src/implementation/shared-databases.ts",
+      "../src/implementation/fresh-connections.ts",
+      "@alchemy.run/cloudflare-runtime/core",
+      "@alchemy.run/cloudflare-runtime/core/bindings",
+      "@effect/platform-node",
+    ],
+  },
+  "cloud-start-ends-with-the-error-a-part-reported": {
+    file: "lab/test/cloud-start.test.ts",
+    rule: "When the local runtime reports that it could not start a part of Cloud, and that part is not up, the lab's start of Cloud ends with the whole reported error in its message. Nothing else ends it before its limit: not the time it takes, not an error a build or the product's own code prints, and not an error of a part that is up.",
+    whyNoSurface:
+      "How the lab waits for Cloud is not the product. A journey run shows it only when a part fails to start, and then as a wait of ten minutes that names the part without its error.",
+    imports: ["../src/implementation/start-errors.ts"],
+  },
   "postgres-log-beside-the-product-log": {
     file: "lab/test/postgres-log.test.ts",
     rule: "The lab's Postgres writes its log beside the log of the product it serves, named after it (cloud.log gives cloud-postgres.log), with the time of every connection it receives, so whatever keeps a run's product log, such as a failed gate run's evidence, keeps the database's log too; a line Postgres prints is in that file once the lab has read it, and a line it never prints is named when Postgres's output ends.",
