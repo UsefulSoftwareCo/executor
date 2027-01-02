@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/openapi-compile.ts b/packages/apps/src/implementation/openapi-compile.ts
+--- a/packages/apps/src/implementation/openapi-compile.ts
++++ b/packages/apps/src/implementation/openapi-compile.ts
+@@ -847,7 +847,7 @@ export const compileOpenApiDocument = (
+               }
+               // external: Swagger joins a list into one field unless told to explode it; Swagger 2 wants that.
+               const encoding = { ...content.encoding };
+-              if (!swagger2 && (kind === "form" || kind === "multipart"))
++              if ((kind === "form" || kind === "multipart"))
+                 for (const [key, field] of Object.entries(record(schema.properties ?? {})))
+                   if (encoding[key] === undefined && isScalarList(document, field))
+                     encoding[key] = { style: "form", explode: true };

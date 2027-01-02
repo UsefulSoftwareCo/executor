@@ -1303,9 +1303,31 @@ export const invariants = {
       "../src/implementation/openapi.ts",
     ],
   },
+  "openapi-form-list-items-sent-as-fields": {
+    file: "packages/apps/test/openapi-form-values.test.ts",
+    rule: "When an OpenAPI 3 URL-encoded or multipart form declares a field as a list of strings, numbers or booleans, or as such a list or null, and gives it no encoding, each item is sent as its own field with that name, and an empty or null list sends no field.",
+    whyNoSurface:
+      "Only the service receives the form, and it can accept the joined text as one value. The test compiles a description and reads the form that reaches fetch.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
+  "openapi-swagger-2-form-list-comma-separated": {
+    file: "packages/apps/test/openapi-form-values.test.ts",
+    rule: "A Swagger 2.0 form list with no collectionFormat is sent as one field with its items separated by commas, which is the Swagger 2.0 default.",
+    whyNoSurface:
+      "Only the service receives the form. The test compiles a description and reads the form that reaches fetch.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
   "openapi-form-other-values-unchanged": {
     file: "packages/apps/test/openapi-form-values.test.ts",
-    rule: "A URL-encoded or multipart form sends plain text, numbers, booleans and null as their text, a list of plain values joined by commas, a list of objects or an object as JSON text, and a file byte for byte.",
+    rule: "A URL-encoded or multipart form sends plain text, numbers, booleans and null as their text, a list of plain values in a field not declared as a list joined by commas, a list of objects or an object as JSON text, and a file byte for byte.",
     whyNoSurface:
       "Only the service receives the form. The test compiles a description and reads the form that reaches fetch.",
     imports: [

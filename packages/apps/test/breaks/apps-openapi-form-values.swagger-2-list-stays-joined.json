@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without leaving Swagger 2 alone, its default comma-separated list is sent as repeated fields."
+}

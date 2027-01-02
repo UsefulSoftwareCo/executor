@@ -191,6 +191,13 @@ function querystringValue(
   }
   return encodeURIComponent(kind === "json" ? JSON.stringify(value) : scalar(value));
 }
+/** Swagger throws on a null it has to explode, and a null list has no items to send. */
+const withoutExplodedNulls = (body: object, encoding: object = {}) =>
+  Object.fromEntries(
+    Object.entries(body).filter(
+      ([name, value]) => value !== null || object(object(encoding)[name] ?? {}).explode !== true,
+    ),
+  );
 /**
  * Swagger parses a form value that reads as JSON, so the string "1.10" would be sent as 1.1.
  * Each value is given to it as JSON, which that parse turns back into the value.
@@ -307,10 +314,10 @@ export function createRequest(config: {
               if (kind === "json") body = JSON.stringify(body);
               else if (kind === "binary") body = new Blob([bytes(body)]);
               else if (kind === "form" && typeof body === "object" && body !== null)
-                body = formFields(body);
+                body = formFields(withoutExplodedNulls(body, media.encoding));
               else if (kind === "multipart") {
                 const given = object(body);
-                const fields = formFields(given);
+                const fields = formFields(withoutExplodedNulls(given, media.encoding));
                 for (const [name, property] of Object.entries(
                   object(media.schema?.properties ?? {}),
                 )) {

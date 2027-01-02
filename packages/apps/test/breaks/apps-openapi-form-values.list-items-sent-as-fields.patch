@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/implementation/openapi-compile.ts b/packages/apps/src/implementation/openapi-compile.ts
+--- a/packages/apps/src/implementation/openapi-compile.ts
++++ b/packages/apps/src/implementation/openapi-compile.ts
+@@ -850,7 +850,7 @@ export const compileOpenApiDocument = (
+               if (!swagger2 && (kind === "form" || kind === "multipart"))
+                 for (const [key, field] of Object.entries(record(schema.properties ?? {})))
+                   if (encoding[key] === undefined && isScalarList(document, field))
+-                    encoding[key] = { style: "form", explode: true };
++                    encoding[key] = { style: "form", explode: false };
+               retainedContent[contentType] = {
+                 ...(Object.keys(encoding).length ? { encoding } : {}),
+                 ...(Object.keys(retainedFiles).length

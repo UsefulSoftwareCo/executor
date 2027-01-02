@@ -9,6 +9,16 @@ export default {
         "an OpenAPI tool sends a string in a URL-encoded or multipart form exactly as given, alone or in a list, even when it reads as a number or other JSON, unless the field declares allowReserved",
       invariant: "openapi-form-strings-sent-as-given",
     },
+    "list-items-sent-as-fields": {
+      title:
+        "each item of a list of plain values in an OpenAPI 3 form is sent as its own field with the list's name",
+      invariant: "openapi-form-list-items-sent-as-fields",
+    },
+    "swagger-2-list-stays-joined": {
+      title:
+        "a Swagger 2 form list with no collectionFormat is still sent as one comma-separated field",
+      invariant: "openapi-swagger-2-form-list-comma-separated",
+    },
     "other-values-unchanged": {
       title:
         "a form keeps how it sends plain text, numbers, booleans, null, lists, objects and a file next to them",

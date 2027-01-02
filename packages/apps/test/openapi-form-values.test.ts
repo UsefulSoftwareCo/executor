@@ -44,6 +44,10 @@ const document = () => ({
                   properties: {
                     text: { type: "string" },
                     list: { type: "array", items: { type: "string" } },
+                    nullable: { type: ["array", "null"], items: { type: "string" } },
+                    optional: {
+                      anyOf: [{ type: "array", items: { type: "string" } }, { type: "null" }],
+                    },
                     value: {},
                     json: {},
                     file: { type: "string", format: "binary" },
@@ -60,32 +64,54 @@ const document = () => ({
   ),
 });
 
-const upstream = Effect.gen(function* () {
-  const compiled = yield* compileOpenApiDocument({ name: "API" }, document(), {
-    allowedOrigin: origin,
-    securitySchemes: {},
-  });
-  const received: Array<Array<[string, unknown]>> = [];
-  const tools = yield* openapiToolsEffect({
-    operations: compiled.operations,
-    definitions: compiled.definitions,
-    methods: {},
-    oauth: [],
-    fetch: async (input, init) => {
-      received.push([...(await new Request(input, init).formData())]);
-      return new Response(null, { status: 204 });
-    },
-  });
-  const send = (index: number, body: Readonly<Record<string, JsonValue>>) =>
-    Effect.gen(function* () {
-      const tool = tools[`forms.sendForm${index}`];
-      if (tool === undefined) return yield* Effect.die(new Error("The form was not compiled"));
-      received.length = 0;
-      yield* tool.run(undefined, { body });
-      return received[0];
-    });
-  return { send };
+const swagger2 = () => ({
+  swagger: "2.0",
+  info: { title: "Form values", version: "1" },
+  host: new URL(origin).host,
+  schemes: ["https"],
+  paths: Object.fromEntries(
+    media.map((type, index) => [
+      `/forms/${index}`,
+      {
+        post: {
+          operationId: `sendForm${index}`,
+          consumes: [type],
+          parameters: [{ in: "formData", name: "list", type: "array", items: { type: "string" } }],
+          responses: { "204": { description: "sent" } },
+        },
+      },
+    ]),
+  ),
 });
+
+const sending = (definition: () => Readonly<Record<string, JsonValue>>) =>
+  Effect.gen(function* () {
+    const compiled = yield* compileOpenApiDocument({ name: "API" }, definition(), {
+      allowedOrigin: origin,
+      securitySchemes: {},
+    });
+    const received: Array<Array<[string, unknown]>> = [];
+    const tools = yield* openapiToolsEffect({
+      operations: compiled.operations,
+      definitions: compiled.definitions,
+      methods: {},
+      oauth: [],
+      fetch: async (input, init) => {
+        received.push([...(await new Request(input, init).formData())]);
+        return new Response(null, { status: 204 });
+      },
+    });
+    const send = (index: number, body: Readonly<Record<string, JsonValue>>) =>
+      Effect.gen(function* () {
+        const tool = tools[`forms.sendForm${index}`];
+        if (tool === undefined) return yield* Effect.die(new Error("The form was not compiled"));
+        received.length = 0;
+        yield* tool.run(undefined, { body });
+        return received[0];
+      });
+    return { send };
+  });
+const upstream = sending(document);
 
 const textOf = (received: Array<[string, unknown]> | undefined) =>
   Effect.forEach(received ?? [], ([name, value]) =>
@@ -138,6 +164,39 @@ tests(declarations, {
         "json-text": { text: '{ "a": 1.0 }', item: "null" },
       },
     },
+  ),
+  "list-items-sent-as-fields": property(
+    {
+      form: between(0, 1),
+      field: choose(["list", "nullable", "optional"]),
+      items: Arbitrary.array(text, { maxLength: 3 }),
+    },
+    ({ form, field, items }, { setup }) =>
+      Effect.gen(function* () {
+        const received = yield* setup.send(form, { [field]: items });
+        expect(received).toEqual(items.map((item) => [field, item]));
+        if (field !== "list") expect(yield* setup.send(form, { [field]: null })).toEqual([]);
+      }),
+    {
+      seed,
+      runs: 100,
+      setup: upstream,
+      regressions: {
+        "two-items": { form: 0, field: "list", items: ["initiated", "ringing"] },
+        "two-parts": { form: 1, field: "list", items: ["a,b", "c"] },
+        "no-items": { form: 0, field: "list", items: [] },
+        "nullable-list": { form: 0, field: "nullable", items: ["a", "b"] },
+        "optional-list": { form: 1, field: "optional", items: ["a", "b"] },
+      },
+    },
+  ),
+  "swagger-2-list-stays-joined": property(
+    { form: between(0, 1) },
+    ({ form }, { setup }) =>
+      Effect.gen(function* () {
+        expect(yield* setup.send(form, { list: ["a", "b"] })).toEqual([["list", "a,b"]]);
+      }),
+    { seed, runs: 5, setup: sending(swagger2) },
   ),
   "other-values-unchanged": property(
     { form: between(0, 1), position: between(0, kept.length - 1) },

@@ -123,6 +123,22 @@ function serverAddress(server: Server, connectUrl: string | undefined, documentS
  * JSON Pointer in the definition, which failures name.
  */
 type ApiSchema = (input: Json, at: string) => JsonObject;
+const scalarTypes = new Set<unknown>(["string", "number", "integer", "boolean", "null"]);
+/** A form field listing plain values, or such a list or null. Files and objects are sent as before. */
+function isScalarList(document: OpenApiDocument, field: unknown): boolean {
+  const schema = document.resolve(record(field));
+  const options = schema.anyOf ?? schema.oneOf;
+  const [list, ...others] = Array.isArray(options)
+    ? options
+        .map((option) => document.resolve(record(option)))
+        .filter((option) => option.type !== "null")
+    : [schema];
+  if (list === undefined || others.length > 0 || typeof list.items !== "object") return false;
+  const types = [list.type].flat().filter((type) => type !== "null");
+  if (types.join() !== "array") return false;
+  const items = document.resolve(record(list.items));
+  return !isOpenapiFileSchema(items) && [items.type].flat().every((type) => scalarTypes.has(type));
+}
 /** Executor-authored Draft 2020-12; never passed through the OpenAPI dialect converter. */
 const binaryInput: JsonObject = {
   type: "string",
@@ -509,6 +525,7 @@ export const compileOpenApiDocument = (
     readonly fallbackSecurity?: GeneratedOperation["request"]["security"];
   } = {},
 ) => {
+  const swagger2 = inputDocument.swagger !== undefined;
   let owned: JsonObject | undefined = inputDocument;
   const take = () => {
     const input = owned;
@@ -836,8 +853,14 @@ export const compileOpenApiDocument = (
                   };
                 };
               }
+              // external: Swagger joins a list into one field unless told to explode it; Swagger 2 wants that.
+              const encoding = { ...content.encoding };
+              if (!swagger2 && (kind === "form" || kind === "multipart"))
+                for (const [key, field] of Object.entries(record(schema.properties ?? {})))
+                  if (encoding[key] === undefined && isScalarList(document, field))
+                    encoding[key] = { style: "form", explode: true };
               retainedContent[contentType] = {
-                ...(content.encoding === undefined ? {} : { encoding: content.encoding }),
+                ...(Object.keys(encoding).length ? { encoding } : {}),
                 ...(Object.keys(retainedFiles).length
                   ? { schema: { type: "object", properties: retainedFiles } }
                   : {}),
