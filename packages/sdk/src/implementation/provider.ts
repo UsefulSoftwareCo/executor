@@ -2,7 +2,8 @@ import { Effect, Redacted, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { Digest } from "effect/crypto";
 import { Hex } from "effect/encoding";
-import { type HostAccount, withoutHelp } from "apps/contracts";
+import { withoutHelp } from "apps/contracts";
+import type { RunnerAccount } from "../contracts/workerd-host.ts";
 import { AccountFieldsInvalid } from "../contracts/account.ts";
 import type {
   FirstPartyOAuthClient,
@@ -110,11 +111,11 @@ export interface AccountCredential {
 }
 
 export const invocationAccount = (
-  account: Pick<StoredAccount, "id" | "method" | "allowedHosts">,
+  account: Pick<StoredAccount, "id" | "owner" | "method" | "allowedHosts">,
   definition: ProviderDefinition,
   credential: AccountCredential,
   clients: ReadonlyMap<string, FirstPartyOAuthClient>,
-): HostAccount => {
+): RunnerAccount => {
   const bound = {
     id: account.id,
     method: account.method,
@@ -127,6 +128,7 @@ export const invocationAccount = (
     ...bound,
     provider: managedDefinition(definition, account, clients.get(credential.firstParty)),
     managed: true,
+    owner: account.owner,
   };
 };
 

@@ -1,7 +1,6 @@
 import { Cause, Data, Effect, Redacted, Schema } from "effect";
 import { withRemoteSpan } from "@executor-js/telemetry";
 import {
-  HostAccounts,
   WorkflowDuration,
   WorkflowFailure,
   WorkflowRpcResult,
@@ -23,7 +22,7 @@ import {
   type CachePrefetchEntry as CachePrefetchEntryType,
 } from "../contracts/cache-prefetch.ts";
 import { LoadedWorkerBuild } from "../contracts/worker-build.ts";
-import { WorkerInvocation } from "../contracts/workerd-host.ts";
+import { RunnerAccounts, WorkerInvocation } from "../contracts/workerd-host.ts";
 import {
   classify,
   failedFrom,
@@ -308,7 +307,9 @@ const localCapabilities = (
             resolve: () =>
               settle(() => workflow.context()).pipe(
                 Effect.flatMap((accounts) =>
-                  Schema.decodeUnknownEffect(HostAccounts)(accounts).pipe(Effect.mapError(engine)),
+                  Schema.decodeUnknownEffect(RunnerAccounts)(accounts).pipe(
+                    Effect.mapError(engine),
+                  ),
                 ),
                 Effect.map((accounts) => ({ accounts: Redacted.make(accounts) })),
               ),

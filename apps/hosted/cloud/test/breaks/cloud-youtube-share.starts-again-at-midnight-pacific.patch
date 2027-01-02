@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/youtube-units.ts b/apps/hosted/cloud/src/implementation/youtube-units.ts
+index 5d2d91ae2c..4da0afcec6 100644
+--- a/apps/hosted/cloud/src/implementation/youtube-units.ts
++++ b/apps/hosted/cloud/src/implementation/youtube-units.ts
+@@ -54,7 +54,7 @@ export const youTubeCost = (
+ };
+ 
+ const pacificDate = new Intl.DateTimeFormat("en-CA", {
+-  timeZone: "America/Los_Angeles",
++  timeZone: "Etc/GMT+8",
+   year: "numeric",
+   month: "2-digit",
+   day: "2-digit",

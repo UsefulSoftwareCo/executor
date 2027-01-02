@@ -47,6 +47,7 @@ import {
 import { SkillFileProblem, skillFileProblemText } from "./skill-source.ts";
 import { StorageError, CredentialsError, RequestInvalid } from "./shared.ts";
 import { hostApiChangingCode } from "./host-api.ts";
+import { statedYouTubeShare } from "./youtube-share.ts";
 import {
   RuntimeBuildUnavailable,
   RuntimeFailure,
@@ -1775,16 +1776,27 @@ export const AppProviderFailed = UserFacingError.define({
             },
             retryable: false,
           };
-        case "rate_limited":
+        case "rate_limited": {
+          const title = "Service rate limit reached";
+          const action = "Wait for the service’s rate limit to reset before trying again.";
+          const share = statedYouTubeShare(upstream);
+          if (share !== undefined)
+            return {
+              title,
+              description: share,
+              recovery: { action, instructions },
+              retryable: false,
+            };
           return {
-            title: "Service rate limit reached",
+            title,
             description: `${service} is limiting requests${target}${context}.${reported}`,
             recovery: {
-              action: "Wait for the service’s rate limit to reset before trying again.",
+              action,
               instructions: `The service reported a rate limit, so the credentials and permissions are not the problem. Wait for the retry time it states. If it states none, wait a second before trying again, double the wait each time, and run fewer calls at once. ${instructions}`,
             },
             retryable: true,
           };
+        }
         case "rejected":
           return {
             title: "Service rejected the request",

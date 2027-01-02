@@ -1,9 +1,10 @@
 diff --git a/packages/sdk/src/implementation/remote-app-runner.ts b/packages/sdk/src/implementation/remote-app-runner.ts
+index 26084c34b6..deff94f8b3 100644
 --- a/packages/sdk/src/implementation/remote-app-runner.ts
 +++ b/packages/sdk/src/implementation/remote-app-runner.ts
-@@ -310,6 +310,7 @@ const localCapabilities = (
-                 Effect.flatMap((accounts) =>
-                   Schema.decodeUnknownEffect(HostAccounts)(accounts).pipe(Effect.mapError(engine)),
+@@ -311,6 +311,7 @@ const localCapabilities = (
+                     Effect.mapError(engine),
+                   ),
                  ),
 +                Effect.mapError(engine),
                  Effect.map((accounts) => ({ accounts: Redacted.make(accounts) })),

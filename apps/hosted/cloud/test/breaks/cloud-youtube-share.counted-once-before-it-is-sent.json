@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A call is counted before its turn comes, so one cancelled while it waits uses up units."
+}

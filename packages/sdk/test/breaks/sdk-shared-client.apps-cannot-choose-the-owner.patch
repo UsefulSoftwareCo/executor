@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/credential-handles.ts b/packages/sdk/src/implementation/credential-handles.ts
+index 5e58bdf00a..05438ae690 100644
+--- a/packages/sdk/src/implementation/credential-handles.ts
++++ b/packages/sdk/src/implementation/credential-handles.ts
+@@ -757,7 +757,7 @@ const forward = async (request: Request, outbound: CredentialOutbound): Promise<
+   const opened = new Map<string, Sealed>();
+   for (const handle of found) {
+     const sealed = await Effect.runPromise(open(outbound.key, handle));
+-    if (Option.isNone(sealed) || sealed.value.app !== outbound.app)
++    if (Option.isNone(sealed))
+       return networkRefusalResponse(
+         new NetworkRefused({ host: url.host, refusal: { reason: "credential_app" } }),
+       );

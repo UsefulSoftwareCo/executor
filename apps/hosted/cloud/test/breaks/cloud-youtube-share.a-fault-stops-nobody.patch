@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/youtube-share.ts b/apps/hosted/cloud/src/implementation/youtube-share.ts
+index 382396f9ae..c73f281e80 100644
+--- a/apps/hosted/cloud/src/implementation/youtube-share.ts
++++ b/apps/hosted/cloud/src/implementation/youtube-share.ts
+@@ -49,7 +49,7 @@ export interface YouTubeShareObjects<Id = unknown> {
+ export type YouTubeShareCounted = Readonly<Record<string, string | number | boolean>>;
+ 
+ // external: counting may not hold a request back for longer; it then goes out uncounted.
+-export const countingLimit = 500;
++export const countingLimit = 5_000;
+ 
+ const answerWithin = async <A>(answer: Promise<A>, millis: number): Promise<A> => {
+   let timer: ReturnType<typeof setTimeout> | undefined;

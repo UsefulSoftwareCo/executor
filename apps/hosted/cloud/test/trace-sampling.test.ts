@@ -42,6 +42,7 @@ const untraced = {
   Edge: logged,
   InvocationTelemetry: { ...logged, logs: { ...logged.logs, invocationLogs: false } },
   OAuthRenewals: logged,
+  YouTubeShare: logged,
 };
 
 tests(declarations, {

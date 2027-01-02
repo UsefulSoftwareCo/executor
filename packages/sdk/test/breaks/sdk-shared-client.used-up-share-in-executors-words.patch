@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/contracts/youtube-share.ts b/packages/sdk/src/contracts/youtube-share.ts
+index 59c5490bb5..d86f36b082 100644
+--- a/packages/sdk/src/contracts/youtube-share.ts
++++ b/packages/sdk/src/contracts/youtube-share.ts
+@@ -28,5 +28,5 @@ export const statedYouTubeShare = (upstream: UpstreamError | undefined): string
+   );
+   if (used === undefined || share === undefined || needs === undefined) return undefined;
+   const text = youTubeShareText({ used, share, needs });
+-  return text === upstream.message ? text : undefined;
++  return upstream.message;
+ };

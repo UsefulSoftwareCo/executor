@@ -18,6 +18,7 @@ import {
   organizationHoldChoice,
   organizationHoldSetting,
 } from "./src/contracts/organization-hold.ts";
+import { youTubeShareChoice, youTubeShareSetting } from "./src/contracts/youtube-share.ts";
 import { BrowserOrigin, browserOriginSetting } from "./src/infrastructure/stage.ts";
 import {
   type ExecutorShOwner,
@@ -199,6 +200,13 @@ export default Alchemy.Stack(
       ...target,
       name: organizationEraseSetting,
       value: yield* organizationEraseChoice,
+      environment: production,
+    }).pipe(retain());
+
+    yield* GitHub.Variable(`production-${youTubeShareSetting}`, {
+      ...target,
+      name: youTubeShareSetting,
+      value: yield* youTubeShareChoice,
       environment: production,
     }).pipe(retain());
 

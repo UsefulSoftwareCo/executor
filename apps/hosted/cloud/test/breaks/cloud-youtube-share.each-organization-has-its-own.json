@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "All organizations share one counter, so one of them uses up the share of the others."
+}

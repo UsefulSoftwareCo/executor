@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/youtube-share.ts b/apps/hosted/cloud/src/implementation/youtube-share.ts
+index 382396f9ae..9f22b0c88b 100644
+--- a/apps/hosted/cloud/src/implementation/youtube-share.ts
++++ b/apps/hosted/cloud/src/implementation/youtube-share.ts
+@@ -19,7 +19,7 @@ export class YouTubeShare extends DurableObject {
+       ? kept
+       : { day, units: 0, searches: 0, uploads: 0, refused: 0 };
+     const used = today.units;
+-    const over = kind === "units" && share !== null && used + cost > share;
++    const over = kind === "units" && share !== null && used >= share;
+     if (over) today.refused += 1;
+     else today[kind] += cost;
+     await this.ctx.storage.put("today", today);

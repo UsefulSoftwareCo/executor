@@ -30,6 +30,7 @@ const workerIds = [
   "McpServer",
   "OAuthRenewals",
   "WebhookOverflow",
+  "YouTubeShare",
 ];
 const workerNameLength = 54;
 const destinationsPerPage = 20;

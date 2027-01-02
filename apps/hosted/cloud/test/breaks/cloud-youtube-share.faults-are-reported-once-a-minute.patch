@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/youtube-share.ts b/apps/hosted/cloud/src/implementation/youtube-share.ts
+index 382396f9ae..3d4262ce7b 100644
+--- a/apps/hosted/cloud/src/implementation/youtube-share.ts
++++ b/apps/hosted/cloud/src/implementation/youtube-share.ts
+@@ -145,7 +145,6 @@ export const shareReports = (report: (error: unknown) => Promise<unknown>) => {
+   let reportedAt = Number.NEGATIVE_INFINITY;
+   return (error: unknown, now: number): Promise<unknown> => {
+     if (now - reportedAt < reportEvery) return Promise.resolve();
+-    reportedAt = now;
+     return report(error).catch(() => undefined);
+   };
+ };

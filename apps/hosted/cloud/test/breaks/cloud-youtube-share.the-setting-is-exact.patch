@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/contracts/youtube-share.ts b/apps/hosted/cloud/src/contracts/youtube-share.ts
+index 627a39af02..f863af308b 100644
+--- a/apps/hosted/cloud/src/contracts/youtube-share.ts
++++ b/apps/hosted/cloud/src/contracts/youtube-share.ts
+@@ -7,7 +7,7 @@ export const YouTubeShareMode = Schema.Literals(["on", "count", "off"]);
+ export type YouTubeShareMode = typeof YouTubeShareMode.Type;
+ 
+ export const youTubeShareChoice = Config.schema(YouTubeShareMode, youTubeShareSetting).pipe(
+-  Config.withDefault("on" as const),
++  Config.withDefault("count" as const),
+ );
+ 
+ // external: Google gives the shared client 10,000 units a day for all organizations together.

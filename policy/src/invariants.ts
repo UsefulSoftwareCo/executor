@@ -809,6 +809,92 @@ export const invariants = {
       "Only Cloud has this queue. A journey cannot cancel dozens of a program's requests at a service or count what the service has at once.",
     imports: ["../testing/outbound-queue/workerd.ts", "../testing/production-workers.ts"],
   },
+  "cloud-youtube-share-counts-exactly": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "On Cloud, each organization can use 2,500 YouTube units a Pacific day on Executor's shared Google sign-in. Calls made at once are counted one after another, so none goes out beyond the share and none that fits is stopped. A stopped call gets the text with the numbers of that moment.",
+    whyNoSurface:
+      "A share is used up only by thousands of calls to Google's real YouTube address on Executor's own Google client, which no test may use. The test runs the real counter in workerd.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-follows-the-pacific-day": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "An organization's YouTube share starts again when Google's limit does, at midnight Pacific time, also on the two days a year when that is an hour earlier or later in UTC than the day before.",
+    whyNoSurface:
+      "A share is used up only by thousands of calls to Google's real YouTube address on Executor's own Google client, which no test may use. The test runs the real counter in workerd.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-fails-open": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "A fault of the counter, or an answer that takes longer than half a second, never stops a call to YouTube. The call goes out uncounted and is recorded. Calls to other Google services never ask the counter.",
+    whyNoSurface:
+      "No surface can break the counter. The test replaces it with one that is missing, fails or never answers.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-counts-once-before-sending": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "A YouTube call is counted once, directly before it is sent. One whose caller leaves while it waits for its turn takes nothing from the share. One whose caller leaves while it is counted stays counted and is not sent. Once a call has gone out it counts in full, as it does at Google.",
+    whyNoSurface:
+      "A share is used up only by thousands of calls to Google's real YouTube address on Executor's own Google client, which no test may use. The test runs the real counter in workerd.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-is-per-organization": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "Each organization has a YouTube share of its own. However many calls one makes, they never use up or block another's.",
+    whyNoSurface:
+      "A share is used up only by thousands of calls to Google's real YouTube address on Executor's own Google client, which no test may use. The test runs the real counter in workerd.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-reports-faults-rarely": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "One running copy of Cloud reports a fault of the YouTube counter to Sentry at most once a minute, aside from the call. The traces hold each one.",
+    whyNoSurface: "Only Sentry receives these reports.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-counts-only-youtube": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "Only requests to the YouTube Data API count, each with the units in Google's table, 1 for an unlisted read and 50 for an unlisted change. Searches and video uploads have limits of their own at Google and take nothing from the share.",
+    whyNoSurface:
+      "A share is used up only by thousands of calls to Google's real YouTube address on Executor's own Google client, which no test may use. The test runs the real counter in workerd.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-setting-is-exact": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "The share is on without the setting. The setting can turn it off or make it only count, and any other text stops the deploy.",
+    whyNoSurface: "The setting is read when Cloud is deployed, and no surface shows it.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
   "cloud-reports-every-failure-of-its-own": {
     file: "apps/hosted/cloud/test/expected-errors.test.ts",
     rule: "Cloud reports to Sentry every failure that can be Executor's: its app runtime, builds, storage, workflow engine and network, a service it got no answer from, and any failure it does not recognize. Of failures that a connected service, a customer's sign-in or an app's own code answered with, and of callers that left, it reports one in a hundred, tagged as a sample. A service that rejects an OAuth client counts as a refusal, and so does a 4xx answer to a sign-in renewal that gives no usable reason. When Executor's network could not reach a service, the network's own report is always sent and the app error that follows is sampled. So a flood of them cannot use up the month's reports, and a sudden rise still shows.",
@@ -2755,6 +2841,57 @@ export const invariants = {
       "../src/implementation/storage.ts",
       "../src/testing.ts",
       "fumadb-effect/pglite",
+    ],
+  },
+  "shared-client-requests-can-be-withheld": {
+    file: "packages/sdk/test/shared-client.test.ts",
+    rule: "When a request carries a token of the host's own OAuth client, whatever sends it is told the owner of the account and can answer in place of the service. It is told nothing about an account on another client. The app gets neither the owner nor the token.",
+    whyNoSurface:
+      "The token of an operator's own client goes only to the service's real address, which no test may call.",
+    imports: [
+      "apps/contracts",
+      "../src/contracts/oauth.ts",
+      "../src/contracts/provider.ts",
+      "../src/contracts/shared.ts",
+      "../src/contracts/tools.ts",
+      "../src/contracts/workerd-host.ts",
+      "../src/contracts/youtube-share.ts",
+      "../src/implementation/credential-handles.ts",
+      "../src/implementation/provider.ts",
+    ],
+  },
+  "shared-client-owner-is-sealed": {
+    file: "packages/sdk/test/shared-client.test.ts",
+    rule: "The owner a shared-client request counts for is part of the encrypted credential, set by the product from the stored account. An app can neither set nor change it, and a credential altered by it or sealed for another app is refused.",
+    whyNoSurface:
+      "The token of an operator's own client goes only to the service's real address, which no test may call.",
+    imports: [
+      "apps/contracts",
+      "../src/contracts/oauth.ts",
+      "../src/contracts/provider.ts",
+      "../src/contracts/shared.ts",
+      "../src/contracts/tools.ts",
+      "../src/contracts/workerd-host.ts",
+      "../src/contracts/youtube-share.ts",
+      "../src/implementation/credential-handles.ts",
+      "../src/implementation/provider.ts",
+    ],
+  },
+  "youtube-share-is-told-exactly": {
+    file: "packages/sdk/test/shared-client.test.ts",
+    rule: "An agent is told about a used-up YouTube share in Executor's own text, which starts by naming the share, and beside it only what any rate limit says. Only the exact text counts, so no service or app can have other words shown as Executor's.",
+    whyNoSurface:
+      "Reaching the share takes thousands of calls to Google's real YouTube address on Executor's own Google client.",
+    imports: [
+      "apps/contracts",
+      "../src/contracts/oauth.ts",
+      "../src/contracts/provider.ts",
+      "../src/contracts/shared.ts",
+      "../src/contracts/tools.ts",
+      "../src/contracts/workerd-host.ts",
+      "../src/contracts/youtube-share.ts",
+      "../src/implementation/credential-handles.ts",
+      "../src/implementation/provider.ts",
     ],
   },
   "stated-rate-limits-are-reported-as-rate-limits": {

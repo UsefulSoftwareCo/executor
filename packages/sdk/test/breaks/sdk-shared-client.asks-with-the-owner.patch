@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/provider.ts b/packages/sdk/src/implementation/provider.ts
+index 42bf114bdc..599d6971f8 100644
+--- a/packages/sdk/src/implementation/provider.ts
++++ b/packages/sdk/src/implementation/provider.ts
+@@ -124,7 +124,6 @@ export const invocationAccount = (
+     ...bound,
+     provider: managedDefinition(definition, account, clients.get(credential.firstParty)),
+     managed: true,
+-    owner: account.owner,
+   };
+ };
+ 
