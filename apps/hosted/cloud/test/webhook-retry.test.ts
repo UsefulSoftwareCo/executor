@@ -62,8 +62,10 @@ tests(declarations, {
   ),
   "only-the-object-queue-refuses": property({}, () =>
     Effect.gen(function* () {
-      const refused = busyObject(() => fullQueue);
-      expect(yield* refused.burst(1)).toMatchObject([{ outcome: "not received" }]);
+      for (const refusal of [fullQueue, "turned-away"] as const) {
+        const refused = busyObject(() => refusal);
+        expect(yield* refused.burst(1)).toMatchObject([{ outcome: "not received" }]);
+      }
       const claims = { reason: "overloaded", message: fullQueue.message, notSent: true };
       for (const app of [
         { ok: false, ...claims },

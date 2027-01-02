@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An alarm that waits for the writes that wait too can put an owed announcement off for as long as new ones come."
+}

@@ -1,5 +1,6 @@
 import { RpcCallError } from "alchemy/Rpc";
 import { makeControlledClock, requestHeader } from "@executor-js/lab";
+import { SupervisorFailed } from "@executor-js/app-data/data-failure";
 import { defaultWebhookTransportLimits } from "apps/contracts";
 import { Clock, Context, Effect, Fiber, Schema, Tracer } from "effect";
 import { HttpRouter, HttpServerRequest } from "effect/http";
@@ -52,7 +53,7 @@ const unused = () => {
 const throughRunner = (
   invoke: () => Effect.Effect<
     { readonly value: Schema.Json; readonly revision: number },
-    RpcCallError | RuntimeProtocolFailed
+    RpcCallError | RuntimeProtocolFailed | SupervisorFailed
   >,
 ) =>
   remoteAppRunner(
@@ -90,7 +91,7 @@ export const busyObject = (
     readonly delivery: number;
     readonly attempt: number;
     readonly at: number;
-  }) => CloudflareError | "answered" | { readonly app: Schema.Json },
+  }) => CloudflareError | "answered" | "turned-away" | { readonly app: Schema.Json },
   limits?: WebhookRetryLimits,
 ) => {
   const received: Array<{ readonly delivery: number; readonly at: number }> = [];
@@ -115,6 +116,8 @@ export const busyObject = (
         attempts.set(delivery, attempt);
         const response = respond({ delivery, attempt, at });
         if (response === "answered") return { value: { ok: true, value: response }, revision: 1 };
+        if (response === "turned-away")
+          return yield* new SupervisorFailed({ reason: "storage", kind: "turned-away" });
         if ("app" in response) return { value: response.app, revision: 1 };
         broken = new RpcCallError({
           method: "invoke",

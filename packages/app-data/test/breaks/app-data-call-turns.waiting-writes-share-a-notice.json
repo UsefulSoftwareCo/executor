@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A mark that is taken to be still set is never set again, so a supervisor that stops during a later write never announces the change."
+}

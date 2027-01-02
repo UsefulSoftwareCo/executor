@@ -990,7 +990,7 @@ export const invariants = {
   },
   "cloud-refusals-pass-the-preparing-worker": {
     file: "apps/hosted/cloud/test/webhook-retry.test.ts",
-    rule: "When the stateless Worker that prepares a call to an app's object is turned away by Cloudflare, the API server learns through it that the app received nothing. An answer of the app that claims the same counts as an ordinary failure, and a delivery is not sent again.",
+    rule: "When the stateless Worker that prepares a call to an app's object is turned away by Cloudflare, or by the object before the app got it, the API server learns through it that the app received nothing. An answer of the app that claims the same counts as an ordinary failure, and a delivery is not sent again.",
     whyNoSurface:
       "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself, behind the real runner on both sides.",
     imports: ["../testing/turned-away-deliveries.ts"],
@@ -6321,6 +6321,102 @@ export const invariants = {
     whyNoSurface:
       "A surface shows one list at a time, not whether a value behind it was dropped. The test follows what each list read through generated histories.",
     imports: ["../testing/node-supervisor.ts", "../../sdk/src/implementation/declarations.ts"],
+  },
+  "app-data-calls-start-in-turn": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "An app's data supervisor starts the calls it has let in one at a time, in the order it let them in. A call starts only after the event loop has passed once since the start before it, so finished calls are answered and new ones taken in between.",
+    whyNoSurface:
+      "A caller sees only how long its own answer took. The order of starts and answers inside the object shows in no reply.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-held-up-calls-start-in-turn": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "Calls that one call held up, because it runs alone or has another identity, take their turns like all others once they are let in. A call keeps its turn until the app has it, however long it takes to prepare, so they never start all at once.",
+    whyNoSurface:
+      "A surface can't hold one call open while others of chosen identities wait, or see when each starts.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-waiting-calls-let-new-ones-in": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "While calls wait for their turn, the supervisor waits for a confirmed write after every `startsPerConfirmation` starts, because only that makes Cloudflare take in new calls. A failed confirmation never stops the calls behind it.",
+    whyNoSurface: "No reply shows what the supervisor waited for between two calls.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-running-calls-hold-no-turn": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "A call gives its turn on as soon as it has started. A handler that waits, also for a call that comes after it, never keeps another call from starting.",
+    whyNoSurface:
+      "A surface can't place calls at exact points of each other's run or see that one started.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-cancelled-calls-never-start": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "A call cancelled before its turn never reaches the app, and the calls behind it still start in order.",
+    whyNoSurface:
+      "A caller that has gone sees nothing, and the others can't tell which call started.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-cut-off-calls-hold-no-turn": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "A call gets its turn and the duty to give it back in one step. Cut off at any moment, it leaves no turn behind that nobody gives back.",
+    whyNoSurface: "No request can choose the step at which its call is cut off.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+
+  "app-data-waiting-calls-stay-bounded": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "Webhook deliveries are taken in only while everything that waits, to be let in or for its turn, holds at most `maxWaitingChars`. One past that is turned away before it starts, and one that finds nothing waiting is taken whatever its size. An ordinary call is never refused for it.",
+    whyNoSurface:
+      "A refused call looks like any call to a busy app, so no reply shows what the supervisor counted.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-changes-are-never-forgotten": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "While a write runs, storage says a change is owed and an alarm is set, so a supervisor that stops halfway still announces the change. Writes that wait for each other share that mark, and the last one clears it, or the alarm does when the last ones never ran.",
+    whyNoSurface:
+      "Only a supervisor that stops in the middle of a write needs the mark, and no request can ask for that.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-owed-changes-wait-for-no-writer": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "The alarm announces a change that is still owed as soon as no write runs. Writes that only wait never put it off.",
+    whyNoSurface:
+      "It takes a failed save in the object's own storage, which no request can ask for.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-reset-objects-end": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "Once Cloudflare has reset an object's storage, as on a deploy, the supervisor starts no more calls, turns the deliveries that wait away so that they are tried again, and ends the object. The next call gets a fresh one.",
+    whyNoSurface:
+      "Only Cloudflare resets a running object's storage, and no request can ask for it at a chosen moment.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-reset-objects-answer-everyone": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "Once Cloudflare has reset an object's storage, a call that another one keeps out waits no longer. It gets its answer before the object ends, so a delivery can be tried again.",
+    whyNoSurface:
+      "Only Cloudflare resets a running object's storage, and no request can ask for it at a chosen moment.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-reset-objects-wait-for-no-storage": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "Once Cloudflare has reset an object's storage, no step waits for that storage any longer. Everything still open there fails at once, so a call that was being prepared gets its answer in time.",
+    whyNoSurface:
+      "Only Cloudflare resets a running object's storage, and no request can ask for it at a chosen moment.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-reset-objects-start-nothing": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "The last look at whether Cloudflare has reset the object's storage comes in the same step that hands the call to the app, so no call starts in an object that is about to end.",
+    whyNoSurface:
+      "Only Cloudflare resets a running object's storage, and no request can ask for it at a chosen moment.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-restarts-wait-for-the-queue": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "A call that finds the app idle restarts it for a fresh request allowance, except while calls that were let in with it wait for their turn. Then up to `maxCallsInOneLife` calls share one life of the app.",
+    whyNoSurface: "No reply tells whether the app was started again for a call.",
+    imports: ["../testing/busy-supervisor.ts"],
   },
   "app-cache-leases-survive-failed-renewals": {
     file: "packages/app-cache/test/hold-leases.test.ts",

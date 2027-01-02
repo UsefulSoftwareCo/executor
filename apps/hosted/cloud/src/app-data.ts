@@ -243,7 +243,7 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
           elicitation: ((input: unknown) => Promise<unknown>) | null = null,
           workflows: ((input: unknown) => Promise<unknown>) | null = null,
         ) =>
-          supervisor.invoke(input, load, elicitation, workflows).pipe(
+          supervisor.invoke(input, load, elicitation, workflows, { refusable: true }).pipe(
             withRemoteSpan(
               new Request("https://app-data.internal", {
                 headers: { traceparent: input.headers.traceparent ?? "" },

@@ -1,0 +1,13 @@
+diff --git a/packages/app-data/src/implementation/call-turns.ts b/packages/app-data/src/implementation/call-turns.ts
+index d3588571cf..631e6e4cb7 100644
+--- a/packages/app-data/src/implementation/call-turns.ts
++++ b/packages/app-data/src/implementation/call-turns.ts
+@@ -1,7 +1,7 @@
+ import { Deferred, Effect } from "effect";
+ import { maxWaitingChars, startsPerConfirmation } from "../contracts/call-turns.ts";
+ 
+-const afterLoopPass = (next: () => void) => void setTimeout(next, 0);
++const afterLoopPass = (next: () => void) => next();
+ 
+ // external: while it has anything ready, timers included, Cloudflare can run for seconds without reading the network, and then it refuses new calls to the Durable Object for a while. A confirmed write has to come over the network, so waiting for one makes it read.
+ export const callTurns = (confirmed: () => Promise<void>) => {

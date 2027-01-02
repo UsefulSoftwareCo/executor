@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without looking at the queue the app starts again for nearly every call of a burst."
+}

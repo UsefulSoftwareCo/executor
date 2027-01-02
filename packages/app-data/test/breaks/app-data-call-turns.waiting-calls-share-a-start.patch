@@ -1,0 +1,14 @@
+diff --git a/packages/app-data/src/cloudflare.ts b/packages/app-data/src/cloudflare.ts
+index 1bd1078d72..e10ff68efd 100644
+--- a/packages/app-data/src/cloudflare.ts
++++ b/packages/app-data/src/cloudflare.ts
+@@ -351,8 +351,7 @@ export const makeFacetSupervisor = (
+           callsInLife = 1;
+         } else if (
+           inFacet === 1 &&
+-          finishing === 0 &&
+-          (admission.running === 1 || callsInLife > maxCallsInOneLife)
++          finishing === 0
+         ) {
+           // Cloudflare counts a facet's subrequests over the facet's whole life, not per call
+           // (cloudflare/workerd#7572), so a facet kept running across calls runs out of them and

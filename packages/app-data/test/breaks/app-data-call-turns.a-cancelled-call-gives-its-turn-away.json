@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A cancelled call that stays in the line gets a turn that nobody gives back, so the calls behind it never start."
+}

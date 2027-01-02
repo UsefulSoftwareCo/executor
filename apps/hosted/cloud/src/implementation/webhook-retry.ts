@@ -17,10 +17,14 @@ export const turnedAway = (error: unknown) => {
     !(Predicate.hasProperty(cause, "remote") && cause.remote === true)
   );
 };
+const turnedAwayInside = Schema.is(
+  Schema.Struct({ _tag: Schema.tag("AppDatabaseError"), kind: Schema.Literal("turned-away") }),
+);
 export const notStarted = <A, E, R>(call: Effect.Effect<A, E, R>) =>
   call.pipe(
-    Effect.catchIf(turnedAway, () =>
-      Effect.fail(new RuntimeProtocolFailed({ reason: "overloaded", notSent: true })),
+    Effect.catchIf(
+      (error) => turnedAway(error) || turnedAwayInside(error),
+      () => Effect.fail(new RuntimeProtocolFailed({ reason: "overloaded", notSent: true })),
     ),
   );
 
