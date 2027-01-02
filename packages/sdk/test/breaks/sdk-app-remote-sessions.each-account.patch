@@ -1,7 +1,7 @@
 diff --git a/packages/sdk/src/implementation/app-network.ts b/packages/sdk/src/implementation/app-network.ts
 --- a/packages/sdk/src/implementation/app-network.ts
 +++ b/packages/sdk/src/implementation/app-network.ts
-@@ -330,7 +330,7 @@
+@@ -417,7 +417,7 @@
      const held = scope.accounts[at];
      let sends = false;
      for (let mark = 0; mark < held.marks.length; mark++) sends ||= apply(includes, text, [held.marks[mark]]);

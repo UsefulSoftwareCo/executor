@@ -110,6 +110,28 @@ export const credentialKey = (secret: string) =>
     );
   });
 
+export const remoteSessionKey = (secret: string) =>
+  Effect.promise(async () => {
+    const material = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      "HKDF",
+      false,
+      ["deriveBits"],
+    );
+    const bits = await crypto.subtle.deriveBits(
+      {
+        name: "HKDF",
+        hash: "SHA-256",
+        salt: new Uint8Array(),
+        info: new TextEncoder().encode("executor remote mcp sessions"),
+      },
+      material,
+      256,
+    );
+    return Hex.encode(new Uint8Array(bits));
+  });
+
 const seal = (key: CryptoKey, sealed: Sealed) =>
   Effect.promise(async () => {
     const format = formatOf(sealed);

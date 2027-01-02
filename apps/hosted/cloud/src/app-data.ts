@@ -171,6 +171,7 @@ const runnerBindings = Effect.gen(function* () {
           // external: Cloudflare refuses every call to a Durable Object for seconds once its requests queue for too long.
           cacheWrites: 2,
           credentialKey: credentials.key,
+          remoteSessionKey: credentials.remoteSessionKey,
           data: options.data,
           waitUntil: options.waitUntil,
           ...(options.within === undefined ? {} : { within: options.within }),

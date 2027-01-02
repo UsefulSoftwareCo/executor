@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A sealed handle must let a replacement worker resume the same upstream session."
+}

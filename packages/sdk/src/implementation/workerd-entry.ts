@@ -38,6 +38,7 @@ import {
   appEgressSend,
   credentialFetch,
   credentialKey,
+  remoteSessionKey,
   type AppEgress,
 } from "./credential-handles.ts";
 import { defaultAppWorkerIdleSeconds, defaultAppWorkerLimit } from "../contracts/app-workers.ts";
@@ -193,6 +194,7 @@ const retiredCommandAnswer = async (request: Request) => {
     },
   });
 };
+const sessionKeys = (env: Environment) => remoteSessionKey(env.CREDENTIAL_SECRET);
 export class AppOutbound extends WorkerEntrypoint<Environment> {
   async fetch(request: Request): Promise<Response> {
     if (parseUrl(request.url)?.origin === retiredCommandOrigin)
@@ -295,6 +297,7 @@ const runner = (env: Environment, context: Pick<ExecutionContext, "waitUntil" | 
       }),
     outbound: appOutbound(context),
     credentialKey: credentials(env),
+    remoteSessionKey: sessionKeys(env),
     data: (app) => ({
       invoke: (input, load, elicit, controls) =>
         Effect.map(

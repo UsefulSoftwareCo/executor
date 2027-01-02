@@ -1,11 +1,10 @@
 diff --git a/packages/sdk/src/implementation/app-network.ts b/packages/sdk/src/implementation/app-network.ts
-index 235e486dc3..bc9ad7a016 100644
 --- a/packages/sdk/src/implementation/app-network.ts
 +++ b/packages/sdk/src/implementation/app-network.ts
-@@ -227,7 +227,6 @@ export const withRemoteSessions = async (scope, send, waitUntil) => {
+@@ -315,7 +315,6 @@
        session.calls -= 1;
        if (session.closed && session.calls === 0) {
-         forgotten(handles[at]);
+         forgotten(handles[at], true);
 -        try { waitUntil(ended(url, sentHeaders)); } catch {}
        }
      }
