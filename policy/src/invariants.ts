@@ -1205,6 +1205,13 @@ export const invariants = {
       "Only the app author can parse values directly and compare the result, including which keys were filled in, with validation of the exported document for arbitrary defaults.",
     imports: ["../src/implementation/schema.ts"],
   },
+  "apps-json-schema-strict-fields": {
+    file: "packages/apps/test/json-schema-fields.test.ts",
+    rule: "A strict object publishes additionalProperties: false, so the closed document rejects undeclared keys while the Apps parser keeps omitting them, and imported child documents stay closed around. The non-strict builder keeps its document open.",
+    whyNoSurface:
+      "A tool signature omits whether undeclared keys are rejected, and closed-document messages name keys the author never declared. Comparing the exported document with both decoders for undeclared keys requires the author boundary.",
+    imports: ["../src/implementation/schema.ts"],
+  },
   "apps-json-schema-nested-documents": {
     file: "packages/apps/test/json-schema-fields.test.ts",
     rule: "An imported JSON Schema retains its constraints under object fields, arrays, records and field modifiers. Each local reference still resolves to its own definition when siblings use the same name.",

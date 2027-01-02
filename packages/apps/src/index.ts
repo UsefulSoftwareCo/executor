@@ -73,6 +73,7 @@ export {
   number,
   object,
   record,
+  strictObject,
   string,
   plain,
   raw,

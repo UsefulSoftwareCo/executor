@@ -1,0 +1,13 @@
+diff --git a/packages/apps/src/implementation/schema.ts b/packages/apps/src/implementation/schema.ts
+index 7357741..984d9bc 100644
+--- a/packages/apps/src/implementation/schema.ts
++++ b/packages/apps/src/implementation/schema.ts
+@@ -253,7 +253,7 @@ function objectFields<const F extends Fields>(fields: F, strict: boolean): Objec
+           EffectSchema.Struct(Object.fromEntries(entries)),
+           entries,
+           "properties",
+-          strict,
++          false,
+         )
+   ) as EffectSchema.Decoder<ObjectValue<F>>;
+   return { ...wrap(decoder, false), fields: Object.freeze({ ...fields }) };

@@ -10,8 +10,10 @@ import {
   literal,
   object,
   record,
+  strictObject,
   string,
 } from "../src/implementation/schema.ts";
+import type { JsonObject } from "../src/contracts/schema.ts";
 import declarations from "./json-schema-fields.verifies.ts";
 
 tests(declarations, {
@@ -118,6 +120,48 @@ tests(declarations, {
           expect(accepts(input)).toBe(false);
           expect(() => fields.parse(input)).toThrow();
         }
+      }),
+  ),
+  "strict-fields": property(
+    { label: Schema.String },
+    ({ label }) =>
+      Effect.gen(function* () {
+        const fields = strictObject({
+          note: string().optional(),
+          label: string().default(label),
+        });
+        const document = yield* jsonSchemaDocument(decoderOf(fields));
+        expect(document.additionalProperties).toBe(false);
+        expect(document.properties).toEqual({
+          note: { type: "string" },
+          label: { type: "string", default: label },
+        });
+        const accepts = Schema.is(yield* compileJsonSchemaDecoder(document));
+        expect(accepts({ label: "memo" })).toBe(true);
+        expect(accepts({ note: "n", label: "memo" })).toBe(true);
+        // Declared fields parse as usual; undeclared keys are rejected by the document
+        // gate (naming them) while the handler-boundary parse keeps omitting them.
+        expect(fields.parse({ label: "memo", extraneous: true })).toEqual({ label: "memo" });
+        for (const input of [{ extraneous: true }, { label: "memo", extraneous: true }]) {
+          expect(accepts(input)).toBe(false);
+        }
+        // A strict object carrying an imported document stays closed around it.
+        const colors = { type: "string", enum: ["red", "blue"] };
+        const mixed = strictObject({ color: jsonSchema(colors), note: string().optional() });
+        const mixedDocument = yield* jsonSchemaDocument(decoderOf(mixed));
+        expect(mixedDocument.additionalProperties).toBe(false);
+        const mixedProperties = mixedDocument.properties;
+        expect(mixedProperties === null || mixedProperties === undefined).toBe(false);
+        expect((mixedProperties as JsonObject).color).toEqual(colors);
+        const acceptsMixed = Schema.is(yield* compileJsonSchemaDecoder(mixedDocument));
+        expect(acceptsMixed({ color: "red" })).toBe(true);
+        expect(acceptsMixed({ color: "red", junk: 1 })).toBe(false);
+        expect(acceptsMixed({ color: "green" })).toBe(false);
+        // The non-strict builder keeps its document open and its parser omitting.
+        const lenient = object({ note: string().optional() });
+        const lenientDocument = yield* jsonSchemaDocument(decoderOf(lenient));
+        expect(lenientDocument.additionalProperties).toBe(true);
+        expect(Schema.is(yield* compileJsonSchemaDecoder(lenientDocument))({ junk: 1 })).toBe(true);
       }),
   ),
 });

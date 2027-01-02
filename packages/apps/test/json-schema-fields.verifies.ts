@@ -12,5 +12,9 @@ export default {
       title: "nested imported constraints and local references describe the values the app accepts",
       invariant: "apps-json-schema-nested-documents",
     },
+    "strict-fields": {
+      title: "a strict object publishes a closed document and keeps omitting undeclared fields at the parse boundary",
+      invariant: "apps-json-schema-strict-fields",
+    },
   },
 } as const satisfies TestFile;
