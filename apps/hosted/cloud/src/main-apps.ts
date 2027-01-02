@@ -56,10 +56,7 @@ import { ExploreCatalog, packageRegistryRoutes } from "@executor-js/app-atproto/
 import { makeExploreCatalog } from "@executor-js/app-atproto";
 import { hostedAppGitAccess } from "@executor-js/hosted-server/app-management";
 import { hideRemovedOrganizations } from "./implementation/organization-removal.ts";
-import {
-  refusingRemovedOrganization,
-  replayedToExisting,
-} from "./implementation/removed-organization-doors.ts";
+import { refusingRemovedOrganization } from "./implementation/removed-organization-doors.ts";
 import {
   browserTelemetry,
   clientMetadataDocument,
@@ -107,12 +104,7 @@ import {
   type BackgroundJob,
 } from "./infrastructure/background-jobs.ts";
 import { cloudLateDeliveries } from "./infrastructure/late-deliveries.ts";
-import {
-  cloudWebhookOverflow,
-  webhookOverflowBinding,
-} from "./infrastructure/webhook-overflow-binding.ts";
 import { quietStreamsBinding } from "./infrastructure/quiet-streams-binding.ts";
-import { savedDeliveriesPath } from "./contracts/webhook-overflow.ts";
 import { handledJob, jobCompleted, jobFailed } from "./contracts/job-outcome.ts";
 import { cloudEgress } from "./infrastructure/executor.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
@@ -450,7 +442,6 @@ export const apiRuntime = Effect.suspend(() =>
               ),
             ),
           );
-    const overflow = yield* cloudWebhookOverflow;
     const serverId = yield* serverIdentity("cloud", auth.origin);
     const document = lazyHostedApiDocument(() => executorCloudApiDocument(apiOrigin));
     const authoring = yield* cloudAuthoringReference;
@@ -488,7 +479,6 @@ export const apiRuntime = Effect.suspend(() =>
       Layer.provide(hostedMiddlewareLive),
       Layer.provide(executor),
       HttpRouter.provideRequest(executor),
-      HttpRouter.provideRequest(overflow.reader),
       Layer.provide(auth.identity),
       Layer.provide(auth.apiIdentity),
       Layer.provide(auth.mcpIdentity),
@@ -595,16 +585,7 @@ export const apiRuntime = Effect.suspend(() =>
         refusingRemovedOrganization(
           withSql,
           "executor_webhooks",
-        )(
-          overflow.saving === undefined
-            ? withLateDeliveries(hostedWebhookCallback)
-            : overflow.saving(hostedWebhookCallback, withLateDeliveries(hostedWebhookCallback)),
-        ),
-      ),
-      HttpRouter.add(
-        "POST",
-        `${savedDeliveriesPath}/:appId/:subscriptionId`,
-        replayedToExisting(withSql, overflow.storage)(hostedWebhookCallback),
+        )(withLateDeliveries(hostedWebhookCallback)),
       ),
       HttpRouter.add(
         "POST",
@@ -928,7 +909,6 @@ export default Api.make(
         ...(yield* billingBindings),
         ...(yield* coloBindings),
         ...(yield* doLocationHintBinding),
-        ...(yield* webhookOverflowBinding),
         ...(yield* quietStreamsBinding),
         ...(yield* authRateLimitSwitchBindings),
         ...(origin === undefined ? {} : yield* clientMetadataBinding.pipe(Effect.orDie)),

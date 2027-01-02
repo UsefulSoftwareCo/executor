@@ -6,7 +6,6 @@ import {
   callbackAnswer,
   cloudWebhooks,
   deliveryUrl,
-  firstTryRefused,
   fullQueue,
   limits,
   refusalThroughRunner,
@@ -47,17 +46,6 @@ tests(declarations, {
       expect(refused).toMatchObject({ outcome: "not received", recorded: "refused" });
       expect((refused?.at ?? Infinity) - restart).toBeLessThan(10_000);
       expect(stays.received).toHaveLength(2);
-
-      const continues = busyObject(() => "answered");
-      const startedAt = yield* Effect.clockWith((clock) => clock.currentTimeMillis);
-      const [continued] = yield* continues
-        .burst(1)
-        .pipe(Effect.provideService(firstTryRefused, { startedAt }));
-      expect(continued).toMatchObject({ outcome: "answered", recorded: "answered" });
-      expect(continues.received).toHaveLength(1);
-      expect((continues.received[0]?.at ?? 0) - startedAt).toBeGreaterThanOrEqual(
-        limits.shortestWaitMs,
-      );
     }),
   ),
   "an-unclear-failure-never-runs-again": property({}, () =>

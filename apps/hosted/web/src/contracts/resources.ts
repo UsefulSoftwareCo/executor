@@ -1,15 +1,8 @@
-import { Atom } from "effect/reactivity";
-import { hydrated } from "@executor-js/ui/contracts/http";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { settles } from "@executor-js/ui/hooks/settle";
 import type { OrganizationReference } from "@executor-js/hosted-server/organization";
 import type { AppId } from "@executor-js/sdk";
-import {
-  pollingQuery,
-  unsettledRuns,
-  unsettledWebhooks,
-  whileLoaded,
-} from "@executor-js/ui/contracts/polling";
+import { unsettledRuns, unsettledWebhooks } from "@executor-js/ui/contracts/polling";
 import { makeResourceAtoms } from "@executor-js/ui/contracts/resources";
 import { HostedClient } from "./api.ts";
 import type { HostedError } from "./errors.ts";
@@ -34,14 +27,4 @@ export const resources = makeResourceAtoms<HostedClient, HostedError, ResourceTa
     pollRuns: { active: unsettledRuns },
     pollWebhooks: { active: unsettledWebhooks },
   },
-);
-
-export const savedDeliveries = Atom.family((params: ResourceTarget) =>
-  pollingQuery(
-    HostedClient.query("webhooks", "savedDeliveries", hydrated({ params })).pipe(
-      revalidated,
-      settles,
-    ),
-    { active: whileLoaded((rows) => rows.some(({ waiting }) => waiting > 0)) },
-  ),
 );

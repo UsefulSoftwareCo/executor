@@ -2,7 +2,7 @@ import {
   AppResources as SharedPage,
   type AppResourcesProps,
 } from "@executor-js/ui/dashboard/app-resources";
-import { resources, savedDeliveries } from "../../contracts/resources.ts";
+import { resources } from "../../contracts/resources.ts";
 import { HostedFailure } from "../components/dashboard-bindings.tsx";
 import { useOrganizationRoute } from "../components/organization.tsx";
 
@@ -21,7 +21,6 @@ export function AppResources({
       target={target}
       canManage={canManage}
       setupHref={(id) => `/org/${encodeURIComponent(slug)}/webhooks/${app.id}/${id}`}
-      savedDeliveries={view === "webhooks" ? savedDeliveries(target) : undefined}
       Failure={HostedFailure}
     />
   );

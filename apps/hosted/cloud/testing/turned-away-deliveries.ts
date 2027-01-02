@@ -17,20 +17,18 @@ import {
   type WebhookRetryLimits,
 } from "../src/contracts/webhook-retry.ts";
 import {
-  DeliveryTry,
-  FirstTryRefused,
+  LastDeliveryTry,
   WaitingRoom,
   type RepeatedRequest,
+  lastTry,
   lateDeliveries,
   notStarted,
   sentOnce,
-  singleTry,
   webhookRetries,
 } from "../src/implementation/webhook-retry.ts";
 
 export const limits = defaultWebhookRetryLimits;
 export const waitsFor = sentOnce;
-export const firstTryRefused = FirstTryRefused;
 
 const webhookId = "00000000-0000-4000-8000-000000000000";
 export const deliveryUrl = `https://executor.test/api/webhooks/app_${webhookId}/whk_${webhookId}?a=1`;
@@ -294,8 +292,7 @@ export const cloudWebhooks = (
         };
       }) =>
         Effect.gen(function* () {
-          const kind = yield* DeliveryTry;
-          const last = kind !== "retries";
+          const last = yield* LastDeliveryTry;
           const once = Effect.gen(function* () {
             const at = yield* Clock.currentTimeMillis;
             const { [requestHeader]: _, ...headers } = input.request.headers;
@@ -307,9 +304,7 @@ export const cloudWebhooks = (
               ...(outcome === "refused" ? { notSent: true } : {}),
             });
           });
-          return yield* (
-            kind !== "retries" ? singleTry(kind)(once) : webhookRetries(custom, room)(100, once)
-          ).pipe(
+          return yield* (last ? lastTry(once) : webhookRetries(custom, room)(100, once)).pipe(
             Effect.tapError((error) =>
               error.notSent === true
                 ? Effect.map(DeliveryNotReceived, (notReceived) => notReceived())

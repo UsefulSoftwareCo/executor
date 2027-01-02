@@ -5,7 +5,7 @@ import type { makeResourceAtoms } from "../../contracts/resources.ts";
 import { useDashboard } from "./context.tsx";
 import { Button } from "../components/button.tsx";
 import { AppWorkflows } from "./app-workflows.tsx";
-import { AppWebhooks, WebhookSourceConfigurations, type DeliveryQuery } from "./webhooks.tsx";
+import { AppWebhooks, WebhookSourceConfigurations } from "./webhooks.tsx";
 import { WorkflowStart, WorkflowTerminate } from "./workflow-actions.tsx";
 
 export interface AppResourcesProps {
@@ -20,14 +20,12 @@ export function AppResources<R, E, T extends { readonly app: AppId }>({
   target,
   setupHref,
   canManage = true,
-  savedDeliveries,
   Failure,
 }: AppResourcesProps & {
   readonly resources: ReturnType<typeof makeResourceAtoms<R, E, T>>;
   readonly target: T;
   readonly setupHref: (id: WebhookId) => string;
   readonly canManage?: boolean | undefined;
-  readonly savedDeliveries?: DeliveryQuery | undefined;
   readonly Failure: ComponentType<FailureProps<NoInfer<E>>>;
 }) {
   const { AppLink } = useDashboard();
@@ -78,7 +76,6 @@ export function AppResources<R, E, T extends { readonly app: AppId }>({
         )
       }
       retry={hooks.retry}
-      savedDeliveries={savedDeliveries}
       Failure={Failure}
       setupLink={(hook) => (
         <Button size="sm" variant="outline" asChild>

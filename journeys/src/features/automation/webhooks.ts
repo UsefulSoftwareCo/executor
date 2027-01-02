@@ -33,7 +33,6 @@ export const feature: Feature = {
       [
         orgRoute("/apps/$appId"),
         orgApi("GET", "/apps/:app/webhooks"),
-        orgApi("GET", "/apps/:app/webhook-saved-deliveries"),
         orgApi("GET", "/apps/:app/webhook-sources"),
         orgApi("PUT", "/apps/:app/webhook-sources/:account/config"),
         orgApi("POST", "/apps/:app/webhooks/:subscription/reconcile"),
@@ -63,7 +62,6 @@ export const feature: Feature = {
       ["Call the organization's HTTP API with a token"],
       [
         orgApi("GET", "/apps/:app/webhooks"),
-        orgApi("GET", "/apps/:app/webhook-saved-deliveries"),
         orgApi("GET", "/apps/:app/webhook-sources"),
         orgApi("PUT", "/apps/:app/webhook-sources/:account/config"),
         orgApi("POST", "/apps/:app/webhooks/:subscription/reconcile"),

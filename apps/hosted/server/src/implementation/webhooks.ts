@@ -21,7 +21,6 @@ import { HostedApi } from "../contracts/api.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import { ScheduleWakeup } from "../contracts/schedules.ts";
-import { SavedDeliveriesReader } from "../contracts/webhooks.ts";
 import {
   actorManagerOwner,
   appReaderOwner,
@@ -187,13 +186,6 @@ const managedSource = (executor: Executor, input: { app: AppId; account: Account
     yield* visibleSource(owner, input.app, source);
     return source;
   });
-const readableSubscriptions = (app: AppId) =>
-  Effect.gen(function* () {
-    const owner = yield* appReaderOwner(app);
-    const executor = yield* Effect.flatten(HostedExecutor);
-    yield* executor.apps.get({ owner, app });
-    return yield* listedSubscriptions(owner, app, yield* executor.webhooks.list({ app }));
-  });
 export const hostedWebhookHandlers = HttpApiBuilder.group(HostedApi, "webhooks", (handlers) =>
   Effect.gen(function* () {
     const auth = yield* SessionAuthentication;
@@ -233,13 +225,13 @@ export const hostedWebhookHandlers = HttpApiBuilder.group(HostedApi, "webhooks",
           return yield* executor.webhooks.definitions({ ...params, accounts });
         }),
       )
-      .handle("list", ({ params }) => readableSubscriptions(params.app))
-      .handle("savedDeliveries", ({ params }) =>
+      .handle("list", ({ params }) =>
         Effect.gen(function* () {
-          const shown = new Set((yield* readableSubscriptions(params.app)).map(({ id }) => id));
-          if (shown.size === 0) return [];
-          const saved = yield* (yield* SavedDeliveriesReader)(params.app);
-          return saved.filter(({ subscription }) => shown.has(subscription));
+          const owner = yield* appReaderOwner(params.app);
+          const executor = yield* Effect.flatten(HostedExecutor);
+          yield* executor.apps.get({ owner, app: params.app });
+          const subscriptions = yield* executor.webhooks.list(params);
+          return yield* listedSubscriptions(owner, params.app, subscriptions);
         }),
       )
       .handle("create", ({ params, payload }) =>

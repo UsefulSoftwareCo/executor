@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "Owners would be told to redeliver a delivery that may have arrived, so the app could handle it twice."
-}

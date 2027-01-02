@@ -162,7 +162,6 @@ http cloud GET /api/organizations/:organization/apps/:app/ui  apps.app-ui
 http cloud GET /api/organizations/:organization/apps/:app/versions  apps.deploy
 http cloud GET /api/organizations/:organization/apps/:app/versions/:version/display/file  apps.deploy
 http cloud GET /api/organizations/:organization/apps/:app/webhook-definitions  automation.webhooks
-http cloud GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  automation.webhooks
 http cloud GET /api/organizations/:organization/apps/:app/webhook-sources  automation.webhooks
 http cloud GET /api/organizations/:organization/apps/:app/webhooks  automation.webhooks
 http cloud GET /api/organizations/:organization/apps/:app/webhooks/:subscription  automation.webhooks
@@ -267,7 +266,6 @@ http cloud POST /api/events/relay/:subscriptionId  automation.webhooks
 http cloud POST /api/internal/app-domains/drain  not a feature, internal: Controls the Worker's scheduled jobs and app-domain stack call with a shared secret.
 http cloud POST /api/internal/app-domains/resume  not a feature, internal: Controls the Worker's scheduled jobs and app-domain stack call with a shared secret.
 http cloud POST /api/internal/jobs/:job  not a feature, internal: Controls the Worker's scheduled jobs and app-domain stack call with a shared secret.
-http cloud POST /api/internal/saved-deliveries/:appId/:subscriptionId  not a feature, internal: The queue of saved webhook deliveries sends them back through here. A request that Cloud did not seal itself gets 404.
 http cloud POST /api/internal/scheduled-runs  not a feature, internal: Controls the Worker's scheduled jobs and app-domain stack call with a shared secret.
 http cloud POST /api/mcp/approvals/:requestId  approvals.agent-approvals
 http cloud POST /api/oauth/callback/resolve  accounts.connect-oauth
@@ -690,7 +688,6 @@ http self-host GET /api/organizations/:organization/apps/:app/ui  apps.app-ui
 http self-host GET /api/organizations/:organization/apps/:app/versions  apps.deploy
 http self-host GET /api/organizations/:organization/apps/:app/versions/:version/display/file  apps.deploy
 http self-host GET /api/organizations/:organization/apps/:app/webhook-definitions  automation.webhooks
-http self-host GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  automation.webhooks
 http self-host GET /api/organizations/:organization/apps/:app/webhook-sources  automation.webhooks
 http self-host GET /api/organizations/:organization/apps/:app/webhooks  automation.webhooks
 http self-host GET /api/organizations/:organization/apps/:app/webhooks/:subscription  automation.webhooks

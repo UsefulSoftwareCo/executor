@@ -273,12 +273,11 @@
         "get /api/organizations/{organization}/apps/{app}/skills/{name}",
         "get /api/organizations/{organization}/apps/{app}/automatic-updates",
         "post /api/organizations/{organization}/apps/{app}/automatic-updates",
-        "get /api/organizations/{organization}/apps/{app}/webhook-saved-deliveries",
         "get /api/organizations/{organization}/apps/{app}/source",
         "get /api/organizations/{organization}/apps/{app}/source/display",
         "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); descriptions are unchanged except where named below. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole. The new operation webhook-saved-deliveries reports, for each webhook of an app, the deliveries Cloud saved while the app was busy; self-host saves none and answers an empty list. The three reads of an app version's source say in their descriptions which of them returns the exact deployed text, which format it, and which call reads the saved files.",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); descriptions are unchanged except where named below. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole. The three reads of an app version's source say in their descriptions which of them returns the exact deployed text, which format it, and which call reads the saved files.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -473,7 +472,6 @@
         "get /api/organizations/{organization}/apps/{app}/skills/{name}",
         "get /api/organizations/{organization}/apps/{app}/automatic-updates",
         "post /api/organizations/{organization}/apps/{app}/automatic-updates",
-        "get /api/organizations/{organization}/apps/{app}/webhook-saved-deliveries",
         "get /api/organizations/{organization}/apps/{app}/source",
         "get /api/organizations/{organization}/apps/{app}/source/display",
         "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file",
@@ -482,7 +480,7 @@
         "delete /api/user/deleted-organizations/{organization}",
         "post /api/organizations/{organization}/hold"
       ],
-      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged except where named below. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole. The new operation webhook-saved-deliveries reports, for each webhook of an app, the deliveries Cloud saved while the app was busy; self-host saves none and answers an empty list. The three reads of an app version's source say in their descriptions which of them returns the exact deployed text, which format it, and which call reads the saved files.",
+      "operationsWhy": "Each operation names one of the schemas above in its responses or the optional hostDeployment field (part 1). Descriptions are unchanged except where named below. Deleting a missing or removed app now declares 404 AppNotFound, as reading that app already does. Schedule names, copy IDs and run IDs now exclude NUL. OAuth client registration and edits exclude NUL in client IDs. GET /api/context/identity lets native OAuth clients distinguish signed-in users in the same team without exposing their email to API keys. Scheduled runs are listed a page at a time: limit and cursor in the query, older on the last run of a page, and a description that says so. The three skill reads accept a revision as its first 12 characters or whole. The three reads of an app version's source say in their descriptions which of them returns the exact deployed text, which format it, and which call reads the saved files.",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -1450,7 +1448,6 @@
         "get /api/organizations/{organization}/apps/{app}/webhook-definitions": "fbb83385054e34757d6eedda8c1951e79b89462701d6254e0cdfc67fa2bad912",
         "get /api/organizations/{organization}/apps/{app}/webhooks": "2f41f7d9320403b9597fc581c88d65c6a3277955639bba8ecefe99ecbb9a8b1f",
         "post /api/organizations/{organization}/apps/{app}/webhooks": "c59b2f273c525aae369dce83151b261cc9a5fcb3442678481d27bebef79cb31b",
-        "get /api/organizations/{organization}/apps/{app}/webhook-saved-deliveries": "e843674f2aad2ca2a1916a96a1d0f7bae4a8590776b172fc28d012fea43b7377",
         "post /api/organizations/{organization}/apps/{app}/webhooks/{subscription}/reconcile": "b7f8aad1b5466c16dab4aa9f07895ebb4e5e6f2beae49342eea9520aaed32387",
         "get /api/organizations/{organization}/apps/{app}/webhook-sources": "bf297d782235cf70fb8bb71bd4062cb40342c1aaa39b261b7fc47713cfa69dd4",
         "put /api/organizations/{organization}/apps/{app}/webhook-sources/{account}/config": "d0b2960b24a3e80652d0a4ff2a7618d7c07078d780068c50fbeabcf4b1b7ef8c",
@@ -1731,7 +1728,6 @@
         "get /api/organizations/{organization}/apps/{app}/webhook-definitions": "fbb83385054e34757d6eedda8c1951e79b89462701d6254e0cdfc67fa2bad912",
         "get /api/organizations/{organization}/apps/{app}/webhooks": "2f41f7d9320403b9597fc581c88d65c6a3277955639bba8ecefe99ecbb9a8b1f",
         "post /api/organizations/{organization}/apps/{app}/webhooks": "c59b2f273c525aae369dce83151b261cc9a5fcb3442678481d27bebef79cb31b",
-        "get /api/organizations/{organization}/apps/{app}/webhook-saved-deliveries": "e843674f2aad2ca2a1916a96a1d0f7bae4a8590776b172fc28d012fea43b7377",
         "post /api/organizations/{organization}/apps/{app}/webhooks/{subscription}/reconcile": "b7f8aad1b5466c16dab4aa9f07895ebb4e5e6f2beae49342eea9520aaed32387",
         "get /api/organizations/{organization}/apps/{app}/webhook-sources": "bf297d782235cf70fb8bb71bd4062cb40342c1aaa39b261b7fc47713cfa69dd4",
         "put /api/organizations/{organization}/apps/{app}/webhook-sources/{account}/config": "d0b2960b24a3e80652d0a4ff2a7618d7c07078d780068c50fbeabcf4b1b7ef8c",

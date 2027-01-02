@@ -56,14 +56,6 @@ export class WaitingRoom {
 }
 export const deliveriesWaiting = new WaitingRoom();
 
-export const FirstTryRefused = Context.Reference<{ readonly startedAt: number } | undefined>(
-  "executor/cloud/FirstTryRefused",
-  { defaultValue: () => undefined },
-);
-const refusedBefore = Effect.fail(
-  new RuntimeProtocolFailed({ reason: "overloaded", notSent: true }),
-);
-
 export const webhookRetries = (
   limits: WebhookRetryLimits = defaultWebhookRetryLimits,
   room: WaitingRoom = deliveriesWaiting,
@@ -71,11 +63,8 @@ export const webhookRetries = (
   const most = { places: limits.maxWaiting, chars: limits.maxWaitingChars };
   return <A, E, R>(chars: number, attempt: Effect.Effect<A, E, R>) =>
     Effect.gen(function* () {
-      const earlier = yield* FirstTryRefused;
-      const started = earlier?.startedAt ?? (yield* Clock.currentTimeMillis);
-      const first: Effect.Effect<A, E | RuntimeProtocolFailed, R> =
-        earlier === undefined ? attempt : refusedBefore;
-      return yield* first.pipe(
+      const started = yield* Clock.currentTimeMillis;
+      return yield* attempt.pipe(
         Effect.catchIf(unstarted, (refusal) =>
           Effect.gen(function* () {
             const now = yield* Clock.currentTimeMillis;
@@ -100,21 +89,16 @@ export const webhookRetries = (
     });
 };
 
-export type DeliveryTry = "retries" | "first" | "late" | "replay";
-export const DeliveryTry = Context.Reference<DeliveryTry>("executor/cloud/DeliveryTry", {
-  defaultValue: () => "retries",
+export const LastDeliveryTry = Context.Reference<boolean>("executor/cloud/LastDeliveryTry", {
+  defaultValue: () => false,
 });
-export const singleTry =
-  (kind: Exclude<DeliveryTry, "retries">) =>
-  <A, E, R>(attempt: Effect.Effect<A, E, R>) =>
-    kind === "first"
-      ? attempt
-      : attempt.pipe(
-          Effect.tap(() => record(`${kind}-answered`)),
-          Effect.tapError((error) => record(`${kind}-${unstarted(error) ? "refused" : "failed"}`)),
-        );
+export const lastTry = <A, E, R>(attempt: Effect.Effect<A, E, R>) =>
+  attempt.pipe(
+    Effect.tap(() => record("late-answered")),
+    Effect.tapError((error) => record(unstarted(error) ? "late-refused" : "late-failed")),
+  );
 
-export const lateDeliveryHeader = "x-executor-late-delivery";
+const lateDeliveryHeader = "x-executor-late-delivery";
 const ownHeaders = new Set(["host", "content-length"]);
 const triedLater = HttpServerResponse.text(
   "This app was too busy to take this delivery in time, so Executor sends it to the app once more in a few seconds. This answer can't show whether that works. Check the app before you redeliver this, because it may have handled it already.",
@@ -144,7 +128,7 @@ export const lateDeliveries =
       const { [lateDeliveryHeader]: late, ...headers } = request.headers;
       if (late !== undefined)
         return yield* handler.pipe(
-          Effect.provideService(DeliveryTry, "late"),
+          Effect.provideService(LastDeliveryTry, true),
           Effect.provideService(
             HttpServerRequest.HttpServerRequest,
             request.modify({ headers: Headers.fromInput(headers) }),

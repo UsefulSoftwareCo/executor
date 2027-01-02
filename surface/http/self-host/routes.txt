@@ -1,5 +1,5 @@
-# Every HTTP route the self-hosted server serves to requests for its product host: 169 routes,
-# 143 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the self-hosted server serves to requests for its product host: 168 routes,
+# 142 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: signed-in member, organization API key.
@@ -324,11 +324,6 @@ GET /api/organizations/:organization/apps/:app/webhook-definitions  endpoint web
 GET /api/organizations/:organization/apps/:app/webhook-definitions  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/webhook-definitions  router middleware layers 7
 GET /api/organizations/:organization/apps/:app/webhook-definitions  signed-in member: admitted 404 AppNotFound
-GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  anonymous: rejected 401 Unauthorized
-GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  endpoint webhooks.savedDeliveries
-GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  organization API key: admitted 404 AppNotFound
-GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/webhook-sources  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/webhook-sources  endpoint webhooks.sources
 GET /api/organizations/:organization/apps/:app/webhook-sources  organization API key: admitted 404 AppNotFound

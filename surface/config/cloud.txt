@@ -79,7 +79,6 @@ EXECUTOR_POSTHOG_PUBLIC_KEY  Config.String in packages/telemetry/src/product-ana
 EXECUTOR_ROLE_HOSTS_DOMAIN  Config.String in apps/hosted/cloud/src/infrastructure/stage.ts
 EXECUTOR_URL_ALLOW_HTTP_ORIGINS  Config.schema in packages/utils/src/url-policy.ts
 EXECUTOR_URL_ALLOW_LOOPBACK_HTTP  Config.Boolean in packages/utils/src/url-policy.ts
-EXECUTOR_WEBHOOK_OVERFLOW  Config.String in apps/hosted/cloud/src/infrastructure/webhook-overflow-binding.ts
 GITHUB_CLIENT_ID  Config.String in apps/hosted/cloud/src/implementation/auth-options.ts
 GITHUB_CLIENT_SECRET  Config.Redacted in apps/hosted/cloud/src/implementation/auth-options.ts
 GOOGLE_CLIENT_ID  Config.String in apps/hosted/cloud/src/implementation/auth-options.ts

@@ -9,10 +9,6 @@ export default {
         "a removed organization's webhooks and relayed events are refused before their body is read",
       invariant: "removed-organization-receives-nothing",
     },
-    "no-saved-delivery-is-sent": {
-      title: "a delivery saved before its organization was removed is not sent to the app later",
-      invariant: "removed-organization-gets-no-saved-delivery",
-    },
     "no-sign-in-completes": {
       title: "a removed organization's app addresses complete no sign-in",
       invariant: "removed-organization-admits-no-sign-in",

@@ -958,48 +958,6 @@ export const invariants = {
       "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
     imports: ["../testing/turned-away-deliveries.ts"],
   },
-  "cloud-saved-deliveries-run-once": {
-    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
-    rule: "A GitHub delivery that Cloudflare turned away before the app got it is saved and answered at once. The app then gets the request GitHub sent, a single time, also when GitHub sends the same delivery again while it waits.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
-    imports: ["../testing/overflowing-deliveries.ts"],
-  },
-  "cloud-unclear-replays-run-once": {
-    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
-    rule: "Once a saved delivery may have reached the app, it is dropped and counted, whatever became of it: a failure, a lost answer or a stop in the middle. When it is unclear whether a delivery was saved, it is not tried in any other way.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
-    imports: ["../testing/overflowing-deliveries.ts"],
-  },
-  "cloud-saved-deliveries-are-paced": {
-    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
-    rule: "Saved deliveries are sent a few each second and two at a time, so that they don't overload the app again. While the app still turns them away, the wait between tries grows.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
-    imports: ["../testing/overflowing-deliveries.ts"],
-  },
-  "cloud-saved-deliveries-stay-bounded": {
-    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
-    rule: "Each app has a limit on the number and size of its saved deliveries. What is still waiting after a day is dropped, and a week after the last one nothing of the app is left in this storage.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
-    imports: ["../testing/overflowing-deliveries.ts"],
-  },
-  "cloud-only-refused-deliveries-are-saved": {
-    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
-    rule: "Only a refusal that shows the app never got the call leads to saving, and only for GitHub, which never sends a failed delivery again. If the delivery can't be saved, the ordinary retries apply.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
-    imports: ["../testing/overflowing-deliveries.ts"],
-  },
-  "cloud-saved-deliveries-are-sealed": {
-    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
-    rule: "A saved delivery is encrypted for its own webhook before it leaves the API. The route that replays it accepts nothing that was not sealed that way, so nobody else can use it to reach an app.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
-    imports: ["../testing/overflowing-deliveries.ts"],
-  },
   "cloud-repeated-acquire-claims-once": {
     file: "apps/hosted/cloud/test/cache-calls.test.ts",
     rule: "When the answer to an acquire is lost after the cache claimed the load, the repeated acquire gets no second lease and stores no value. So the caller waits or loads without publishing, as it does when another caller holds the load.",
@@ -4575,13 +4533,6 @@ export const invariants = {
     whyNoSurface:
       "The webhook journeys cover individual accounts. Testing the title mapping with fixed IDs distinguishes accounts with the same label, provider and ID prefix across reordering and removal of a duplicate. Journeys normalize generated IDs in recordings.",
     imports: ["@executor-js/sdk", "../src/implementation/dashboard/webhook-titles.ts"],
-  },
-  "saved-deliveries-say-what-to-do": {
-    file: "packages/ui/test/saved-deliveries.test.ts",
-    rule: "The Webhooks page reports a webhook's saved deliveries only when there is something to report. Each kind of problem says whether to redeliver from GitHub and when not to, because a delivery that did arrive would run twice.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. So no journey can bring a saved delivery about.",
-    imports: ["../src/implementation/dashboard/saved-deliveries.ts"],
   },
   "release-decided-before-building": {
     file: "ci/test/release-rules.test.ts",
@@ -9040,13 +8991,6 @@ export const invariants = {
     rule: "A webhook or relayed event for a removed organization is answered 410 without its body being read or its handler running. Every other delivery is handled, also in a burst and also when the check is slow.",
     whyNoSurface:
       "A removed organization's records are deleted within seconds, so a surface cannot send to one in time.",
-    imports: ["../testing/removed-organization-doors.ts"],
-  },
-  "removed-organization-gets-no-saved-delivery": {
-    file: "apps/hosted/cloud/test/removed-organization-doors.test.ts",
-    rule: "A delivery that was saved while an app was busy is not sent to it once its organization is removed, and is not tried again. Saved deliveries of every other organization are sent.",
-    whyNoSurface:
-      "Cloud itself decides when it sends a saved delivery, so a surface cannot choose that moment.",
     imports: ["../testing/removed-organization-doors.ts"],
   },
   "removed-organization-admits-no-sign-in": {
