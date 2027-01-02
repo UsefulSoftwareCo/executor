@@ -1,5 +1,6 @@
 import { cloudArtifactsTokensLive } from "./artifacts-tokens.ts";
 import { dispatchBackground } from "../implementation/background-dispatch.ts";
+import { makeScheduleAlarm } from "../implementation/schedule-alarm.ts";
 import { makeScheduleDispatch } from "../implementation/schedule-dispatch.ts";
 import { cloudSentry } from "../implementation/error-reporting.ts";
 import { cloudAnalytics, recordBackgroundUsage } from "../implementation/product-analytics.ts";
@@ -12,11 +13,9 @@ import {
   cloudRunLease,
   coordinatorCallMilliseconds,
   cloudScheduleConcurrency,
-  heldAlarmMilliseconds,
   repeatedHandOffMilliseconds,
   replacedWithinMilliseconds,
   runHolderAwakeMilliseconds,
-  scheduleRecoveryMilliseconds,
 } from "../contracts/schedules.ts";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { RuntimeContext } from "alchemy";
@@ -42,19 +41,7 @@ const coordinatorName = "coordinator";
 
 const cloudRunner = "cloud";
 
-const retiredName = "executor";
-
 const runHolderName = (work: ScheduledWork) => `run:${"run" in work ? work.run : work.schedule}`;
-
-const handoverKey = "handover";
-
-const restoreKey = "restore";
-
-interface WakeAlarm {
-  readonly at: number;
-  readonly pending: number | null;
-  readonly armed: number;
-}
 
 type WakeSource = "change" | "job";
 
@@ -87,7 +74,7 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
     cloudDirectDatabaseConnection,
     "executor schedules",
   );
-  const retired = yield* ScheduleCoordinator;
+  const holders = yield* ScheduleCoordinator;
   const activity = yield* previewActivity;
   const environment = yield* Cloudflare.WorkerEnvironment;
   return Effect.gen(function* () {
@@ -95,115 +82,40 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
     const lifetime = yield* previewLifetime;
     const database = yield* objectDatabase(() => 0, Duration.zero);
     const lifecycle = yield* Semaphore.make(1);
-    const alarms = yield* Semaphore.make(1);
-    const restoring = yield* Semaphore.make(1);
     const dispatch = yield* makeScheduleDispatch;
+    const alarm = yield* makeScheduleAlarm(state.storage, dispatch);
     const colo =
       environment.COLO_LOOKUP === false
         ? Effect.succeed("development")
         : yield* Effect.cached(lookupColo);
     const handOff = (work: ScheduledWork) =>
-      Effect.suspend(() => retired.getByName(runHolderName(work)).hold(work)).pipe(
+      Effect.suspend(() => holders.getByName(runHolderName(work)).hold(work)).pipe(
         Effect.timeout(coordinatorCallMilliseconds),
         Effect.catch(() => Effect.logError("Scheduled run was not handed off")),
         Effect.provide(RuntimeContext.phantom),
       );
     let initialized = false;
     let recoverAgainAt: number | undefined;
-    let heartbeat = false;
-    let alarmEvents = 0;
     const provide = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       effect.pipe(Effect.provide(resources), Effect.provideService(ObjectDatabase, database));
-    const retire = Effect.suspend(() => retired.getByName(retiredName).retire()).pipe(
-      Effect.provide(RuntimeContext.phantom),
-    );
-    const restored = Effect.suspend(() => {
-      heartbeat = true;
-      return state.storage.delete(restoreKey);
-    });
-    const handover = Effect.gen(function* () {
-      if ((yield* state.storage.get<number>(handoverKey)) !== undefined) return yield* retire;
-      yield* Effect.gen(function* () {
-        yield* retire;
-        yield* state.storage.put(handoverKey, yield* Clock.currentTimeMillis);
-      }).pipe(Effect.withSpan("schedule.handover"));
-    });
-    const attempt = Effect.gen(function* () {
-      const exit = yield* Effect.exit(
-        Effect.scoped(report(handover.pipe(Effect.timeout("10 seconds")))),
+    const next = Effect.gen(function* () {
+      const executor = yield* Effect.flatten(HostedExecutor);
+      const [schedule, delivery] = yield* Effect.all(
+        [executor.scheduler.nextWake, executor.events.nextWake],
+        { concurrency: "unbounded" },
       );
-      if (Exit.isSuccess(exit)) return yield* restored;
-      const retry = (yield* Clock.currentTimeMillis) + scheduleRecoveryMilliseconds;
-      yield* Effect.annotateCurrentSpan("executor.schedule.restore.retry", retry);
-      yield* alarms.withPermits(1)(
-        Effect.gen(function* () {
-          yield* state.storage.put(restoreKey, retry);
-          const pending = yield* state.storage.getAlarm();
-          if (pending === null || pending > retry) yield* state.storage.setAlarm(retry);
-        }),
+      if (schedule === null || delivery === null) return schedule ?? delivery;
+      return schedule < delivery ? schedule : delivery;
+    });
+    const overdue = Effect.gen(function* () {
+      const executor = yield* Effect.flatten(HostedExecutor);
+      const suspended = suspendedOwners(yield* OrganizationTombstones);
+      const waits = yield* Effect.all(
+        [executor[WebhookSourceHost].due(suspended), executor.events.lapsed],
+        { concurrency: "unbounded" },
       );
-      yield* Effect.logError("Retired coordinator heartbeat failed");
-    }).pipe(Effect.withSpan("schedule.restore"));
-    const restore = restoring.withPermits(1)(
-      Effect.gen(function* () {
-        if (heartbeat) return;
-        const due = yield* state.storage.get<number>(restoreKey);
-        if (due === undefined || (yield* Clock.currentTimeMillis) >= due) yield* attempt;
-      }),
-    );
-    /**
-     * Writes a new time over a stored alarm well past its time while no alarm event runs. Such an
-     * alarm is held: the runtime can schedule a later time than the one it stores and reports
-     * (cloudflare/workerd#7330), and only writing a different time schedules it again. Before this,
-     * a held alarm left every wake waiting for the later time, up to the minute recovery alarm.
-     */
-    const rearm = (now: number, pending: number) =>
-      state.storage
-        .setAlarm(now)
-        .pipe(
-          Effect.andThen(
-            Effect.logWarning("Schedule alarm held past its time", { lateMs: now - pending }),
-          ),
-        );
-    const stop = alarms.withPermits(1)(
-      Effect.gen(function* () {
-        heartbeat = false;
-        yield* state.storage.delete(restoreKey);
-        yield* state.storage.deleteAlarm();
-      }),
-    );
-    const arm = alarms.withPermits(1)(
-      provide(
-        Effect.gen(function* () {
-          const executor = yield* Effect.flatten(HostedExecutor);
-          const [schedule, delivery] = yield* Effect.all(
-            [executor.scheduler.nextWake, executor.events.nextWake],
-            { concurrency: "unbounded" },
-          );
-          const next =
-            schedule === null || delivery === null
-              ? (schedule ?? delivery)
-              : schedule < delivery
-                ? schedule
-                : delivery;
-          const soonest =
-            (yield* Clock.currentTimeMillis) + defaultScheduleWorkerOptions.pollMilliseconds;
-          const planned = (yield* dispatch.requested)
-            ? soonest
-            : next === null
-              ? undefined
-              : Math.max(next.getTime(), soonest);
-          const stored = yield* state.storage.get<number>(restoreKey);
-          const retry = stored === undefined ? undefined : Math.max(stored, soonest);
-          const due =
-            planned === undefined || retry === undefined
-              ? (planned ?? retry)
-              : Math.min(planned, retry);
-          if (due === undefined) yield* state.storage.deleteAlarm();
-          else yield* state.storage.setAlarm(due);
-        }),
-      ),
-    );
+      return waits.some(Boolean);
+    });
     const run = Effect.scoped(
       analytics.wrap(
         provide(
@@ -220,7 +132,6 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
                   Effect.gen(function* () {
                     const now = yield* Clock.currentTimeMillis;
                     if (!initialized) {
-                      yield* restore;
                       yield* executor.scheduler.recover(cloudRunner, cloudRunLease);
                       initialized = true;
                       recoverAgainAt = now + replacedWithinMilliseconds;
@@ -257,7 +168,7 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
               Effect.withSpan("events.dispatch"),
               Effect.catch(() => Effect.logError("Cloud event delivery failed")),
             );
-            yield* arm;
+            yield* alarm.plan(next);
           }),
         ).pipe(observeRuns),
       ),
@@ -269,51 +180,20 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
       Effect.catch(() => Effect.logError("Cloud scheduled dispatch failed")),
     );
     return {
-      wake: () =>
+      wake: (source: WakeSource = "change") =>
         Effect.gen(function* () {
-          if (yield* lifetime.isBackgroundStopped) return yield* stop;
-          yield* restore;
-          return yield* alarms.withPermits(1)(
-            Effect.gen(function* () {
-              yield* dispatch.request;
-              const now = yield* Clock.currentTimeMillis;
-              const due = now + defaultScheduleWorkerOptions.pollMilliseconds;
-              const pending = yield* state.storage.getAlarm();
-              const armed =
-                pending === null || pending > due
-                  ? due
-                  : alarmEvents === 0 && pending < now - heldAlarmMilliseconds
-                    ? now
-                    : pending;
-              if (pending === null || pending > due) yield* state.storage.setAlarm(due);
-              else if (armed !== pending) yield* rearm(now, pending);
-              return { at: now, pending, armed } satisfies WakeAlarm;
-            }),
-          );
+          if (yield* lifetime.isBackgroundStopped) return yield* alarm.stop;
+          return yield* source === "job"
+            ? Effect.scoped(provide(alarm.look(next, overdue)))
+            : alarm.change;
         }),
       alarm: () =>
         Effect.gen(function* () {
-          if (yield* lifetime.isBackgroundStopped) return yield* stop;
-          if (yield* activity.isIdle) return yield* stop;
-          yield* Effect.acquireRelease(
-            Effect.sync(() => {
-              alarmEvents += 1;
-            }),
-            () =>
-              Effect.sync(() => {
-                alarmEvents -= 1;
-              }),
-          );
-          yield* alarms.withPermits(1)(
-            Effect.gen(function* () {
-              yield* state.storage.setAlarm(
-                (yield* Clock.currentTimeMillis) + scheduleRecoveryMilliseconds,
-              );
-            }),
-          );
+          if (yield* lifetime.isBackgroundStopped) return yield* alarm.stop;
+          if (yield* activity.isIdle) return yield* alarm.stop;
+          yield* alarm.begin;
           yield* dispatchBackground(run, state.waitUntil);
-          if (!heartbeat) yield* dispatchBackground(restore, state.waitUntil);
-          yield* Effect.scoped(arm).pipe(
+          yield* Effect.scoped(provide(alarm.plan(next))).pipe(
             lifetime.background,
             report,
             Effect.scoped,
@@ -325,47 +205,14 @@ const makePlacedScheduleCoordinator = Effect.gen(function* () {
   });
 }).pipe(Effect.provide(cloudAuthDatabase), Effect.orDie);
 
-const makeRetiredScheduleCoordinator = Effect.gen(function* () {
+// external: Each scheduled run has an object of this class, and its class name can't change. Until
+// October 2026 one of them was the coordinator. It may still have an alarm, and during a deploy the
+// version before still calls `retire`.
+const makeScheduledRunHolder = Effect.gen(function* () {
   const jobs = yield* cloudBackgroundJobs;
-  const report = yield* cloudSentry;
   return Effect.gen(function* () {
     const state = yield* Cloudflare.DurableObjectState;
-    const lifetime = yield* previewLifetime;
-    const heartbeat = Effect.gen(function* () {
-      const now = yield* Clock.currentTimeMillis;
-      yield* state.storage.setAlarm(now + scheduleRecoveryMilliseconds);
-      yield* Effect.annotateCurrentSpan({
-        "executor.schedule.heartbeat.at": now,
-        "executor.schedule.heartbeat.armed": now + scheduleRecoveryMilliseconds,
-      });
-    });
-    // Keeps the next alarm at most a minute away. It never moves an earlier one later, so frequent
-    // wakes cannot postpone it, and brings a later one in, such as old code's alarm for an hourly
-    // schedule, so a revert never waits for it. One well past its time is held by the runtime
-    // (cloudflare/workerd#7330); writing it again for now schedules it.
-    const keep = Effect.gen(function* () {
-      const now = yield* Clock.currentTimeMillis;
-      const due = now + scheduleRecoveryMilliseconds;
-      const pending = yield* state.storage.getAlarm();
-      const armed =
-        pending === null || pending > due
-          ? due
-          : pending < now - heldAlarmMilliseconds
-            ? now
-            : pending;
-      if (armed !== pending) yield* state.storage.setAlarm(armed);
-      yield* Effect.annotateCurrentSpan({
-        "executor.schedule.heartbeat.at": now,
-        "executor.schedule.heartbeat.armed": armed,
-        ...(pending === null ? {} : { "executor.schedule.heartbeat.pending": pending }),
-      });
-    });
-    const forward = Effect.scoped(report(jobs.request("schedule-wake"))).pipe(
-      Effect.catch(() => Effect.logError("Retired coordinator forward failed")),
-    );
     let heldSince: number | undefined;
-    const retired = (wake: "wake" | "alarm") =>
-      Effect.withSpan("schedule.retired", { attributes: { "executor.schedule.wake": wake } });
     return {
       hold: (work: ScheduledWork) =>
         Effect.gen(function* () {
@@ -386,27 +233,18 @@ const makeRetiredScheduleCoordinator = Effect.gen(function* () {
           );
         }),
       stayAwake: () => Effect.void,
-      retire: () => keep.pipe(Effect.withSpan("schedule.retire")),
-      wake: () => keep.pipe(Effect.andThen(forward), retired("wake")),
-      alarm: () =>
-        Effect.gen(function* () {
-          if (yield* lifetime.isBackgroundStopped) {
-            yield* state.storage.deleteAlarm();
-            return;
-          }
-          yield* heartbeat;
-          yield* forward;
-        }).pipe(retired("alarm")),
+      retire: () => Effect.void,
+      alarm: () => Effect.void,
     };
   });
 });
 
 export class ScheduleCoordinator extends Cloudflare.DurableObject<
   ScheduleCoordinator,
-  Effect.Success<Effect.Success<typeof makeRetiredScheduleCoordinator>>
+  Effect.Success<Effect.Success<typeof makeScheduledRunHolder>>
 >()("ScheduleCoordinator") {}
 
-export const ScheduleCoordinatorLive = ScheduleCoordinator.make(makeRetiredScheduleCoordinator);
+export const ScheduleCoordinatorLive = ScheduleCoordinator.make(makeScheduledRunHolder);
 
 class PlacedScheduleCoordinator extends Cloudflare.DurableObject<
   PlacedScheduleCoordinator,
@@ -424,7 +262,9 @@ export const cloudSchedules = Effect.gen(function* () {
   const lifetime = yield* previewLifetime;
   const cleanup = yield* EventCleanup;
   const wake = (source: WakeSource) =>
-    Effect.scoped(report(Effect.suspend(() => coordinator.getByName(coordinatorName).wake()))).pipe(
+    Effect.scoped(
+      report(Effect.suspend(() => coordinator.getByName(coordinatorName).wake(source))),
+    ).pipe(
       Effect.flatMap((alarm) =>
         alarm === undefined
           ? Effect.void

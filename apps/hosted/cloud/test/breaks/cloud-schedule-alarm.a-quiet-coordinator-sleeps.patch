@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/schedule-alarm.ts b/apps/hosted/cloud/src/implementation/schedule-alarm.ts
+--- a/apps/hosted/cloud/src/implementation/schedule-alarm.ts
++++ b/apps/hosted/cloud/src/implementation/schedule-alarm.ts
+@@ -72,7 +72,7 @@
+         Effect.gen(function* () {
+           const now = yield* Clock.currentTimeMillis;
+           const pending = yield* storage.getAlarm();
+-          if (pending === null || held(now, pending)) return yield* change;
++          if (pending !== undefined) return yield* change;
+           if (pending <= (yield* soonest))
+             return { at: now, pending, armed: pending } satisfies WakeAlarm;
+           const seen = yield* Effect.all([next, overdue], { concurrency: "unbounded" }).pipe(

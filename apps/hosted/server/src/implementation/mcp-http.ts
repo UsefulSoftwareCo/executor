@@ -191,6 +191,7 @@ const requestToolMode = Effect.flatMap(RequestToolMode, (mode) =>
 const namedSettings = (url: URL) => ({
   mode: namedApprovalMode(url),
   toolMode: namedToolMode(url),
+  connection: requestedMcpAddress(url)?.connection,
 });
 const RequestPartition = Context.Reference<string | undefined>("hosted/McpRequestPartition", {
   defaultValue: () => undefined,

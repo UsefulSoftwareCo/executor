@@ -64,10 +64,12 @@ const joined = (items: readonly ReactNode[]) =>
 export function CredentialHosts({
   hosts,
   lead,
+  tail = "",
   after,
 }: {
   readonly hosts: readonly string[];
   readonly lead: string;
+  readonly tail?: string | undefined;
   readonly after?: string | undefined;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -77,8 +79,8 @@ export function CredentialHosts({
   if (!short)
     return (
       <span className="min-w-0">
-        {lead} {joined(hosts.map((host) => <NamedHost key={host} host={host} />))}.
-        {after !== undefined && ` ${after}`}
+        {lead} {joined(hosts.map((host) => <NamedHost key={host} host={host} />))}
+        {tail}.{after !== undefined && ` ${after}`}
       </span>
     );
   return (
@@ -96,7 +98,7 @@ export function CredentialHosts({
             ),
           ),
         )}
-        .{after !== undefined && ` ${after}`}{" "}
+        {tail}.{after !== undefined && ` ${after}`}{" "}
         <button
           type="button"
           aria-expanded={expanded}

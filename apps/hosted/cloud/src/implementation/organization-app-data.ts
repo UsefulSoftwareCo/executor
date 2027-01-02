@@ -161,6 +161,8 @@ export const organizationAppData = (options: {
 
   const remember: AppData["remember"] = (organization) =>
     Effect.gen(function* () {
+      // external: a run sleeps after its last step, so one that began on an older version meets this step when its removal is done.
+      if ((yield* options.removals.read(organization))?.status === "done") return false;
       if (mode === "paused") return yield* new OrganizationErasePaused({ organization });
       const record = yield* removalOf(organization);
       const folder = waitingFolder(organization);

@@ -16,7 +16,7 @@ export default {
     },
     "too-many-in-an-hour-stop-by-themselves": {
       title:
-        "when more than ten erases fall into one hour, none of an organization on hold starts, and it stays that way until an operator releases it for a number that fits",
+        "when more than ten erases fall into one hour or more than 50 organizations are due at once, none of an organization on hold starts until an operator releases it for a number that fits, and up to 50 that are due go on slowly without causing the stop themselves",
       invariant: "too-many-erases-stop-by-themselves",
     },
     "a-release-ends-only-the-stop-it-names": {

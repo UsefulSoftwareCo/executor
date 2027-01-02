@@ -1,8 +1,14 @@
 import { expect } from "@effect/vitest";
-import { hostedProduct, hostedTestHost, startFixedServer, tests } from "@executor-js/lab";
+import {
+  hostedProduct,
+  hostedTestHost,
+  sendPastLimit,
+  startFixedServer,
+  tests,
+} from "@executor-js/lab";
 import { HostedApi } from "@executor-js/hosted-server/contracts";
 import { organizationIconMaxBytes } from "@executor-js/hosted-server/organization-icon";
-import { Effect, Exit, Redacted, Schema, Stream } from "effect";
+import { Effect, Exit, Redacted, Schema } from "effect";
 import { Base64 } from "effect/encoding";
 import { type HttpClient, HttpClientRequest } from "effect/http";
 import declarations from "./request-too-large.verifies.ts";
@@ -10,18 +16,6 @@ import declarations from "./request-too-large.verifies.ts";
 const mebibyte = 1024 * 1024;
 const pastTheDefault = "a".repeat(Math.floor(1.5 * mebibyte));
 const workflowInputAtItsLimit = { text: "a".repeat(mebibyte - '{"text":""}'.length) };
-const filler = new TextEncoder().encode("a".repeat(64 * 1024));
-
-const bodyJustPast = (limit: number, head: string, tail: string) => {
-  const ends = [new TextEncoder().encode(head), new TextEncoder().encode(tail)] as const;
-  const fillers = Math.ceil(
-    (limit + filler.length - ends[0].length - ends[1].length) / filler.length,
-  );
-  return HttpClientRequest.bodyStream(
-    Stream.fromIterable([ends[0], ...Array.from({ length: fillers }, () => filler), ends[1]]),
-    { contentType: "application/json" },
-  );
-};
 
 const gzipped = (bytes: Uint8Array<ArrayBuffer>) =>
   Effect.promise(() =>
@@ -86,22 +80,24 @@ tests(declarations, {
       if (hostedProduct() !== "cloud") return;
       const host = yield* hostedTestHost;
       const http = yield* host.http({ credential: "none" });
-      const answer = yield* http.execute(
+      const answer = yield* sendPastLimit(
+        http,
         HttpClientRequest.post("/mcp").pipe(
           HttpClientRequest.setHeaders({
             authorization: `Bearer ${Redacted.value(host.administratorCredential)}`,
             accept: "application/json, text/event-stream",
           }),
-          bodyJustPast(
-            64 * mebibyte,
-            '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"call","arguments":{"calls":{"path":"tools.executor.skills","input":{"text":"',
-            '"}}}}}',
-          ),
         ),
+        {
+          limit: 64 * mebibyte,
+          head: '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"call","arguments":{"calls":{"path":"tools.executor.skills","input":{"text":"',
+          tail: '"}}}}}',
+        },
       );
-      const text = yield* answer.text;
-      expect(answer.status).toBe(413);
-      const refusal = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(McpRefusal))(text);
+      expect(answer).toMatchObject({ status: 413, beforeTheEnd: true });
+      const refusal = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(McpRefusal))(
+        answer.text,
+      );
       expect(refusal.id).toBeNull();
       expect(refusal.error.code).toBe(-32600);
       expect(refusal.error.message).toContain("larger than 64 MiB");
@@ -115,30 +111,37 @@ tests(declarations, {
       if (hostedProduct() !== "cloud") return;
       const host = yield* hostedTestHost;
       const http = yield* host.http({ credential: "none" });
-      const answer = yield* http.execute(
-        HttpClientRequest.post("/api/auth/request-password-reset").pipe(
-          bodyJustPast(mebibyte, '{"email":"nobody@example.com","redirectTo":"/","note":"', '"}'),
-        ),
+      const answer = yield* sendPastLimit(
+        http,
+        HttpClientRequest.post("/api/auth/request-password-reset"),
+        {
+          limit: mebibyte,
+          head: '{"email":"nobody@example.com","redirectTo":"/","note":"',
+          tail: '"}',
+        },
       );
-      const text = yield* answer.text;
-      expect([answer.status, text]).toEqual([
-        413,
-        expect.stringContaining(`"code":"REQUEST_BODY_TOO_LARGE"`),
-      ]);
+      expect(answer).toEqual({
+        status: 413,
+        text: expect.stringContaining(`"code":"REQUEST_BODY_TOO_LARGE"`),
+        beforeTheEnd: true,
+      });
     }),
   "api-refuses-a-body-over-the-default-limit": () =>
     Effect.gen(function* () {
       if (hostedProduct() !== "cloud") return;
       const host = yield* hostedTestHost;
       const http = yield* host.http();
-      const answer = yield* http.execute(
+      const answer = yield* sendPastLimit(
+        http,
         HttpClientRequest.post(
           `/api/organizations/${encodeURIComponent(host.organization.id)}/groups`,
-        ).pipe(bodyJustPast(mebibyte, '{"name":"', '"}')),
+        ),
+        { limit: mebibyte, head: '{"name":"', tail: '"}' },
       );
-      const text = yield* answer.text;
-      expect(answer.status).toBe(413);
-      const refusal = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ApiRefusal))(text);
+      expect(answer).toMatchObject({ status: 413, beforeTheEnd: true });
+      const refusal = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ApiRefusal))(
+        answer.text,
+      );
       expect(refusal.message).toContain("larger than 1 MiB");
       expect(refusal.message).toContain("Nothing was done.");
     }),

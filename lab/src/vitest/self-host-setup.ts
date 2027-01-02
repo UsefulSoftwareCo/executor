@@ -10,7 +10,7 @@ import {
   removeRunImage,
 } from "../implementation/self-host.ts";
 import { resultsDirectory } from "../contracts/run.ts";
-import { runImageLabels, runImageName } from "../contracts/run-image.ts";
+import { hostedTestsImages, runImageLabels, runImageName } from "../contracts/run-image.ts";
 
 export const hostedSelfHostImageVariable = "LAB_HOSTED_SELF_HOST_IMAGE";
 
@@ -27,11 +27,11 @@ export default async function setup(project: TestProject) {
     return;
   }
   const left = await Effect.runPromise(
-    removeLeftRunImages.pipe(Effect.provide(NodeServices.layer)),
+    removeLeftRunImages(hostedTestsImages).pipe(Effect.provide(NodeServices.layer)),
   );
   for (const name of left)
     process.stdout.write(`lab: removed ${name}, left behind by a run that was killed.\n`);
-  const image = runImageName(Date.now());
+  const image = runImageName(hostedTestsImages, Date.now());
   const built = await Effect.runPromise(
     buildSelfHostImage({
       checkout: repositoryRoot,
@@ -49,7 +49,7 @@ export default async function setup(project: TestProject) {
   project.provide("labHosted", { product: "self-host", image: built.image, registry });
   return async () => {
     const removed = await Effect.runPromise(
-      removeRunImage(image).pipe(Effect.provide(NodeServices.layer)),
+      removeRunImage(hostedTestsImages, image).pipe(Effect.provide(NodeServices.layer)),
     );
     process.stdout.write(
       removed

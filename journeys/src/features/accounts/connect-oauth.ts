@@ -89,6 +89,14 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "new-format-lists-hosts",
+      outcome: "works",
+      observed:
+        "For an app built with apps 2 or later, the form says that the app can read your sign-in and send it anywhere, and names the hosts the app lists for the connection, if it lists any. It says nothing there when the app's own OAuth client gets the token and nobody signs in.",
+      proof: "The hosts are those the app's version declares for the service.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
       id: "own-client-instead-of-executors",
       outcome: "works",
       observed:

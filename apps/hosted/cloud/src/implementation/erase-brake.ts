@@ -1,4 +1,4 @@
-import { erasesWithinAnHour } from "@executor-js/hosted-server";
+import { erasesNow } from "@executor-js/hosted-server";
 import { recordAs } from "@executor-js/utils/recorded-message";
 import { Cause, Clock, Duration, Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -8,6 +8,7 @@ const stops = "brake/stop";
 const releases = "brake/release";
 
 export const usualErasesPerHour = 10;
+const mostDueAtOnce = 50;
 
 const Stop = Schema.Struct({ written: Schema.Int, reason: Schema.String });
 const Release = Schema.Struct({ at: Schema.Int, written: Schema.Int, upTo: Schema.Int });
@@ -81,7 +82,7 @@ export const eraseBrake = <E>(store: {
       yield* saveStop(Math.max(now, stop + 1, release + 1), { written: now, reason });
     });
 
-  const holdsBack = (sql: SqlClient.SqlClient) =>
+  const check = (sql: SqlClient.SqlClient) =>
     Effect.gen(function* () {
       const { on, stop, release } = yield* read;
       const now = yield* Clock.currentTimeMillis;
@@ -90,20 +91,24 @@ export const eraseBrake = <E>(store: {
         yield* Effect.annotateCurrentSpan("executor.removal.brake_stop", stop);
         const saved = yield* readStop(stop);
         if (saved.written < now - day) yield* saveStop(stop, { ...saved, written: now });
-        return true;
+        return { stopped: true, usual: 0 };
       }
       const released = release === 0 ? null : yield* readRelease(release);
       if (released !== null && released.written < now - day)
         yield* saveRelease(release, { ...released, written: now });
-      const usual = Math.max(
-        usualErasesPerHour,
-        released !== null && released.at > now - day ? released.upTo : 0,
+      const upTo = released !== null && released.at > now - day ? released.upTo : 0;
+      const usual = Math.max(usualErasesPerHour, upTo);
+      const atOnce = Math.max(mostDueAtOnce, upTo);
+      const { begun, due } = yield* erasesNow(sql);
+      if (begun <= usual && due <= atOnce) return { stopped: false, usual };
+      yield* pull(
+        begun > usual
+          ? `${begun} fell into one hour, more than ${usual}`
+          : `${due} are due at once, more than ${atOnce}`,
       );
-      const erases = yield* erasesWithinAnHour(sql);
-      if (erases <= usual) return false;
-      yield* pull(`${erases} fell into one hour, more than ${usual}`);
-      return true;
+      return { stopped: true, usual };
     });
+  const holdsBack = (sql: SqlClient.SqlClient) => Effect.map(check(sql), ({ stopped }) => stopped);
 
   const release = (stop: number, upTo: number) =>
     Effect.gen(function* () {
@@ -113,6 +118,6 @@ export const eraseBrake = <E>(store: {
       yield* saveRelease(stop, { at, written: at, upTo });
     });
 
-  return { isOn, pull, holdsBack, release };
+  return { isOn, pull, check, holdsBack, release };
 };
 export type EraseBrake = ReturnType<typeof eraseBrake<unknown>>;

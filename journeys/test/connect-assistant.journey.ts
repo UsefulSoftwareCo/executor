@@ -35,6 +35,17 @@ journey(steps, ({ local, web }) =>
       page.getByRole("article", { name: /Other|custom/i }).waitFor(),
     );
     yield* web.checkpoint("other");
+    yield* web.act("choose Muse", (page) => page.getByRole("button", { name: "Muse" }).click());
+    yield* web.act("see Muse's steps", (page) =>
+      page.getByRole("article", { name: "Muse setup" }).waitFor(),
+    );
+    const muse = yield* web.checkpoint("muse");
+    expect(muse).toContain(
+      "Create a Custom Connector named Executor for this remote MCP server: http://<loopback>/mcp.",
+    );
+    expect(muse).toContain("Click Connect in Muse and sign in to Executor, then approve.");
+    expect(muse).not.toContain("Choose your team");
+    expect(muse).not.toContain("Under Access");
   }),
 );
 
@@ -62,6 +73,19 @@ journey(copySetup, ({ local, web }) =>
     yield* web.checkpoint("command");
     expect(yield* web.read(...copied("Copy assistant setup"))).toBe(
       `claude mcp add --transport http executor '${local.origin}/mcp'`,
+    );
+    yield* web.act("choose Muse", (page) => page.getByRole("button", { name: "Muse" }).click());
+    yield* web.act("see Muse's steps", (page) =>
+      page.getByRole("article", { name: "Muse setup" }).waitFor(),
+    );
+    yield* web.act("copy Muse's message", (page) =>
+      page
+        .getByRole("article", { name: "Muse setup" })
+        .getByRole("button", { name: "Copy assistant setup" })
+        .click(),
+    );
+    expect(yield* web.read(...copied("Copy assistant setup"))).toBe(
+      `Create a Custom Connector named Executor for this remote MCP server: ${local.origin}/mcp. Use Streamable HTTP and OAuth, and register the app automatically. If your connect page says "Missing required parameters", create it again without the resource field. Show me the Connect button. After I approve, list Executor's tools to confirm the connection.`,
     );
   }),
 );

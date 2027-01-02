@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/webhook-sources.ts b/packages/sdk/src/implementation/webhook-sources.ts
+--- a/packages/sdk/src/implementation/webhook-sources.ts
++++ b/packages/sdk/src/implementation/webhook-sources.ts
+@@ -580,7 +580,7 @@
+           }),
+         );
+         for (const owner of new Set(putOff.map((row) => OwnerId.make(row.owner))))
+-          if (!(yield* suspended(owner))) return true;
++          if (yield* suspended(owner)) return false;
+         return false;
+       }),
+     tick: (limit: number, suspended: Suspended = neverSuspended) =>

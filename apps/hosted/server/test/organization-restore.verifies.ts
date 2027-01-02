@@ -26,8 +26,13 @@ export default {
     },
     "a-hold-is-erased-when-due": {
       title:
-        "a held organization's erase starts only on its date and 14 full days after its deletion, for at most 100 organizations a day",
+        "a held organization's erase starts only on its date and 14 full days after its deletion",
       invariant: "a-hold-is-erased-only-when-due",
+    },
+    "due-holds-are-erased-a-few-at-a-time": {
+      title:
+        "when many held organizations are due at once, at most five begin in an hour and 100 in a day, the longest overdue first, and the rest follow",
+      invariant: "due-holds-are-erased-a-few-at-a-time",
     },
   },
 } as const satisfies TestFile;

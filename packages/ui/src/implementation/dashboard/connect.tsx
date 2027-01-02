@@ -29,6 +29,11 @@ export const mcpSetupPrompt = (endpoint: string, docs: string, next: string) =>
 
 const shellQuote = (value: string): string => `'${value.replace(/'/g, `'"'"'`)}'`;
 
+const isConnectionEndpoint = (endpoint: string): boolean => {
+  const query = endpoint.indexOf("?");
+  return query !== -1 && new URLSearchParams(endpoint.slice(query + 1)).has("connection");
+};
+
 const tabClass =
   "h-10! w-full justify-start gap-6 border-b p-0 [&_[data-slot='tabs-trigger']]:h-full [&_[data-slot='tabs-trigger']]:flex-none [&_[data-slot='tabs-trigger']]:rounded-none [&_[data-slot='tabs-trigger']]:px-0 [&_[data-slot='tabs-trigger']]:text-[13px] [&_[data-slot='tabs-trigger']]:after:bottom-0";
 
@@ -198,7 +203,10 @@ const openAiPluginGuide = (name: "ChatGPT" | "Codex"): AssistantGuide => ({
     ),
 });
 
-const assistantGuides = (endpoint: string): Record<AssistantId, AssistantGuide> => ({
+const assistantGuides = (
+  endpoint: string,
+  local: boolean,
+): Record<AssistantId, AssistantGuide> => ({
   claude: {
     name: "Claude",
     logo: ClaudeLogo,
@@ -427,18 +435,24 @@ const assistantGuides = (endpoint: string): Record<AssistantId, AssistantGuide> 
       <>
         Send Muse this message.
         <MessageBlock
-          message={`Add Executor as a remote MCP server named executor at ${endpoint} (Streamable HTTP, OAuth). Start sign-in and show me the approval link. If you cannot add it, tell me where to add a custom MCP server in your settings. After I approve, list Executor's tools to confirm the connection.`}
+          message={`Create a Custom Connector named Executor for this remote MCP server: ${endpoint}. Use Streamable HTTP and OAuth, and register the app automatically. If your connect page says "Missing required parameters", create it again without the resource field. Show me the Connect button. After I approve, list Executor's tools to confirm the connection.`}
         />
       </>,
-      <>
-        Open the sign-in link or button Muse shows. Sign in to Executor, choose your team and
-        approve access.
-      </>,
+      local ? (
+        <>Click Connect in Muse and sign in to Executor, then approve.</>
+      ) : isConnectionEndpoint(endpoint) ? (
+        <>
+          Click Connect in Muse and sign in to Executor. Choose your team. Under Access, choose this
+          connection, then approve.
+        </>
+      ) : (
+        <>Click Connect in Muse and sign in to Executor. Choose your team, then approve.</>
+      ),
     ],
     screenshot: {
       src: museScreenshot,
       width: 780,
-      height: 90,
+      height: 163,
       alt: "A setup message typed into Muse's chat box",
       caption: "Where the message goes in Muse",
       wide: true,
@@ -464,7 +478,7 @@ const assistantGuides = (endpoint: string): Record<AssistantId, AssistantGuide> 
 });
 
 export const assistantName = (assistant: AssistantId): string =>
-  assistantGuides("")[assistant].name;
+  assistantGuides("", false)[assistant].name;
 
 export function AssistantChoices({
   selected,
@@ -473,7 +487,7 @@ export function AssistantChoices({
   readonly selected?: AssistantId;
   readonly onSelect: (assistant: AssistantId) => void;
 }) {
-  const guides = assistantGuides("");
+  const guides = assistantGuides("", false);
   return (
     <div
       className="flex flex-wrap gap-1.5 @md:grid @md:grid-cols-5"
@@ -502,8 +516,11 @@ export function AssistantChoices({
   );
 }
 
-export const useAssistantGuide = (endpoint: string, assistant: AssistantId): AssistantGuide =>
-  assistantGuides(endpoint)[assistant];
+export const useAssistantGuide = (
+  endpoint: string,
+  assistant: AssistantId,
+  local = false,
+): AssistantGuide => assistantGuides(endpoint, local)[assistant];
 
 export type { AssistantGuide };
 
@@ -568,11 +585,13 @@ export function AssistantGuideLink({
 export function AssistantSetupGuide({
   endpoint,
   assistant,
+  local = false,
 }: {
   readonly endpoint: string;
   readonly assistant: AssistantId;
+  readonly local?: boolean;
 }) {
-  const guide = useAssistantGuide(endpoint, assistant);
+  const guide = useAssistantGuide(endpoint, assistant, local);
   const Logo = guide.logo;
   return (
     <article
@@ -612,7 +631,13 @@ export function AssistantSetupGuide({
   );
 }
 
-export function AssistantInstallInstructions({ endpoint }: { readonly endpoint: string }) {
+export function AssistantInstallInstructions({
+  endpoint,
+  local = false,
+}: {
+  readonly endpoint: string;
+  readonly local?: boolean;
+}) {
   const [selected, setSelected] = useState<AssistantId>("claude");
   return (
     <section aria-labelledby="assistant-setup-title" className="@container min-w-0">
@@ -623,7 +648,7 @@ export function AssistantInstallInstructions({ endpoint }: { readonly endpoint: 
         <AssistantChoices selected={selected} onSelect={setSelected} />
       </div>
       <div className="mt-4">
-        <AssistantSetupGuide endpoint={endpoint} assistant={selected} />
+        <AssistantSetupGuide endpoint={endpoint} assistant={selected} local={local} />
       </div>
     </section>
   );
@@ -691,12 +716,14 @@ function SetupScreenshot({
 
 export function McpInstallInstructions({
   endpoint,
+  local = false,
   docs = publicDocsBaseUrl,
   next = "help me get my first app set up",
   token,
   children,
 }: {
   readonly endpoint: string;
+  readonly local?: boolean;
   readonly docs?: string;
   readonly next?: string;
   readonly token?: ReactNode;
@@ -747,7 +774,7 @@ export function McpInstallInstructions({
           )}
         </TabsList>
         <TabsContent value="assistant" className="mt-4">
-          <AssistantInstallInstructions endpoint={endpoint} />
+          <AssistantInstallInstructions endpoint={endpoint} local={local} />
         </TabsContent>
         <TabsContent value="prompt" className="mt-4">
           <p className="text-[13px] leading-5 text-muted-foreground">

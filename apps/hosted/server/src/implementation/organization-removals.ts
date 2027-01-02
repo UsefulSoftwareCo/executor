@@ -102,39 +102,47 @@ export const eraseHoldsWithoutOwner = (sql: SqlClient.SqlClient) =>
     Effect.asVoid,
   );
 
-const dueHoldsPerDay = 100;
+const Erases = Schema.Tuple([Schema.Struct({ begun: Schema.Int, due: Schema.Int })]);
 
-export const eraseDueHolds = (sql: SqlClient.SqlClient) =>
+export const erasesNow = (sql: SqlClient.SqlClient) =>
+  sql`select
+      count(*) filter (where (status <> 'held' and coalesce(erase_at, started_at)
+          > now() - interval '1 hour')
+        or (status = 'held' and not owned))::int as begun,
+      count(*) filter (where status = 'held' and owned and erase_at <= now() and started_at
+        <= now() - ${Duration.toMillis(organizationHoldPeriod)} * interval '1 millisecond')::int as due
+    from (select *, status = 'held' and exists (select 1 from member
+        where member."organizationId" = removal.organization_id and member.role = 'owner') as owned
+      from hosted_organization_removal removal) removal`.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Erases)),
+    Effect.map(([erases]) => erases),
+  );
+
+const dueHoldsPerDay = 100;
+// external: after a pause or an outage many are due at once, and erasing them all would trip the stop.
+const dueHoldsPerHour = 5;
+
+// external: erasing stops by itself once more than `within` erases of any kind have begun within an hour, so the due ones only take the room that is left.
+export const eraseDueHolds = (sql: SqlClient.SqlClient, within: number) =>
   Effect.gen(function* () {
     const full = sql`${Duration.toMillis(organizationHoldPeriod)} * interval '1 millisecond'`;
     // external: two runs of the job that overlap would each take a whole day's number.
     const [turn] =
       yield* sql`select pg_try_advisory_xact_lock(hashtext('erase-due-holds')) as mine`;
     if (turn?.mine !== true) return;
+    const { begun } = yield* erasesNow(sql);
     yield* sql`update hosted_organization_removal
       set status = 'erasing', instance_id = 'restartable-' || organization_id, erase_at = now()
       where status = 'held' and erase_at <= now() and started_at <= now() - ${full}
         and organization_id in (select due.organization_id from hosted_organization_removal due
           where due.status = 'held' and due.erase_at <= now() and due.started_at <= now() - ${full}
           order by due.erase_at, due.organization_id
-          limit greatest(0, ${dueHoldsPerDay} - (select count(*)
+          limit (select greatest(0, least(${within - begun}::bigint, ${dueHoldsPerDay} - count(*),
+              ${dueHoldsPerHour} - count(*) filter (where taken.erase_at > now() - interval '1 hour')))
             from hosted_organization_removal taken
             where (taken.status = 'erasing' or taken.finished_at > now() - interval '24 hours')
-              and taken.erase_at >= taken.started_at + ${full})))`;
+              and taken.erase_at >= taken.started_at + ${full}))`;
   }).pipe(sql.withTransaction);
-
-const Erases = Schema.Tuple([Schema.Struct({ erases: Schema.Int })]);
-
-export const erasesWithinAnHour = (sql: SqlClient.SqlClient) =>
-  sql`select count(*)::int as erases from hosted_organization_removal removal
-    where (status <> 'held' and coalesce(erase_at, started_at) > now() - interval '1 hour')
-      or (status = 'held' and ((erase_at <= now() and started_at
-          <= now() - ${Duration.toMillis(organizationHoldPeriod)} * interval '1 millisecond')
-        or not exists (select 1 from member where member."organizationId" = removal.organization_id
-          and member.role = 'owner')))`.pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(Erases)),
-    Effect.map(([{ erases }]) => erases),
-  );
 
 export const erasesOverADayLate = (sql: SqlClient.SqlClient) =>
   sql`select organization_id from hosted_organization_removal

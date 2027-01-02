@@ -43,6 +43,8 @@ import {
   storageInMemory,
   storagePlace,
 } from "./memory-storage.ts";
+import { holdSharedDatabases } from "./shared-databases.ts";
+import { startErrors } from "./start-errors.ts";
 
 const stackPath = ["apps", "hosted", "cloud"] as const;
 const frameworkBuild = ["scripts", "build-framework.ts"] as const;
@@ -352,6 +354,11 @@ export const startCloud = (options: CloudOptions) =>
       ...options.environment,
     };
     yield* Fiber.join(framework);
+    const holding = yield* Scope.fork(scope);
+    yield* holdSharedDatabases({
+      storage: join(dotAlchemy, runtimeStorageEntry),
+      home: join(options.directory, "shared-databases"),
+    }).pipe(Scope.provide(holding), Effect.mapError(fail("prepare")));
     const child = yield* spawner
       .spawn(
         ChildProcess.make("alchemy", ["dev", "--stage", cloudDefaults.stage], {
@@ -432,7 +439,7 @@ export const startCloud = (options: CloudOptions) =>
       if ((yield* Ref.get(planDone)) && (yield* Ref.get(pending)).size === 0)
         yield* Deferred.succeed(ready, undefined);
     });
-    const onLine = (raw: string) =>
+    const onLine = (readError: ReturnType<typeof startErrors>) => (raw: string) =>
       Effect.gen(function* () {
         const line = raw.replace(ansi, "");
         yield* log.writeAll(encoder.encode(`${line}\n`)).pipe(Effect.ignore);
@@ -461,13 +468,22 @@ export const startCloud = (options: CloudOptions) =>
         }
         if (planFailed.test(line) && (yield* Ref.getAndSet(failedLine, line)) === undefined)
           yield* child.kill({ killSignal: "SIGINT" }).pipe(Effect.ignore, Effect.forkIn(scope));
+        yield* readError(line);
         yield* settle;
       });
     const consume = (stream: typeof child.stdout) =>
       stream.pipe(
         Stream.decodeText,
         Stream.splitLines,
-        Stream.runForEach(onLine),
+        Stream.runForEach(
+          onLine(
+            startErrors({
+              scope,
+              isUp: (part) => Effect.map(Ref.get(workers), (all) => all[part] !== undefined),
+              report: (detail) => Deferred.fail(ready, fail("part-failed")(detail)),
+            }),
+          ),
+        ),
         Effect.ignore,
         Effect.forkIn(scope),
       );
@@ -511,6 +527,7 @@ export const startCloud = (options: CloudOptions) =>
       }),
       Effect.tapError(() => stop),
     );
+    yield* Scope.close(holding, Exit.void);
 
     const addresses = yield* Ref.get(workers);
     return {

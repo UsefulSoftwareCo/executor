@@ -34,7 +34,16 @@ const lateLinkStatus =
 const webhookStaysListed =
   "map and product disagree: after Remove webhook and Confirm removal (the page says Removal confirmed), the Webhooks tab still lists the subscription, as pushes stopped, instead of no longer listing it: the subscriptions list returns stopped rows (packages/sdk/src/implementation/webhooks.ts, list) and the tab draws every row with its status (packages/ui/src/implementation/dashboard/webhooks.tsx), seen on Local and Cloud";
 
+const newFormatAccount =
+  "needs a new-format app that asks for an account in the lab: the journeys' app is built in the earlier format. packages/dashboard-start/test/connect-form-ui.test.ts renders the form for an app built with apps 2, with and without hosts.";
+
 export const toolsAccountsBlocked: ReadonlyArray<Blocked> = [
+  ...(["local-web", "cloud-web", "self-host-web"] as const).flatMap((surface) =>
+    at(surface, newFormatAccount, [
+      "accounts.connect-account/new-format-lists-hosts",
+      "accounts.connect-oauth/new-format-lists-hosts",
+    ]),
+  ),
   ...at("cli", silentStart, ["connections.stdio/local-by-default"]),
   ...at("local-web", webhookStaysListed, ["automation.webhook-setup/remove"]),
   ...at("local-web", lateLinkStatus, [

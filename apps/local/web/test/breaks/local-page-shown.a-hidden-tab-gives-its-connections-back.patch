@@ -1,0 +1,9 @@
+diff --git a/apps/local/web/src/contracts/page-shown.ts b/apps/local/web/src/contracts/page-shown.ts
+--- a/apps/local/web/src/contracts/page-shown.ts
++++ b/apps/local/web/src/contracts/page-shown.ts
+@@ -82,4 +82,4 @@
+         Stream.ignore,
+         Stream.repeat(Schedule.spaced("15 seconds")),
+       )
+-    : Stream.never;
++    : live;

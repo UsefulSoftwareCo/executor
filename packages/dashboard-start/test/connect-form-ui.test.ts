@@ -17,9 +17,27 @@ const key = {
     properties: { key: { type: "string", title: "API key" } },
   },
 };
+const nothingSecret = {
+  type: "secrets",
+  label: "Public access",
+  fields: { type: "object", required: [], properties: {} },
+};
 const signIn = { type: "oauth2", discover: "https://notebook.example", response: {} };
+const machine = {
+  type: "oauth2",
+  grant: "client_credentials",
+  tokenUrl: "https://notebook.example/token",
+  scopes: [],
+  tokenEndpointAuthMethod: "client_secret_post",
+  response: {},
+};
 
-const form = (newFormat: boolean, auth: object, hosts: readonly string[] | undefined) => {
+const form = (
+  newFormat: boolean,
+  auth: object,
+  hosts: readonly string[] | undefined,
+  reconnects = false,
+) => {
   const provider = Schema.decodeUnknownSync(Provider)({
     id: "prv_notebook",
     definition: {
@@ -32,6 +50,7 @@ const form = (newFormat: boolean, auth: object, hosts: readonly string[] | undef
     createElement(AccountForm<null, never>, {
       provider,
       newFormat,
+      ...(reconnects ? { account: { method: "main" } } : {}),
       submitLabel: "Connect account",
       submit: () => Promise.resolve(Exit.succeed(null)),
       onSaved: () => undefined,
@@ -49,6 +68,11 @@ const form = (newFormat: boolean, auth: object, hosts: readonly string[] | undef
 };
 
 const hosts = ["api.notebook.example"];
+const reads = {
+  key: "The app can read these values and send them anywhere.",
+  signIn: "The app can read your Notebook sign-in and send it anywhere.",
+};
+const listed = (hosts: string) => ` It lists ${hosts} for this connection.`;
 
 tests(declarations, {
   "credential-notes-follow-the-format": property(
@@ -56,8 +80,12 @@ tests(declarations, {
     () =>
       Effect.sync(() => {
         for (const declared of [hosts, [], undefined]) {
-          expect(form(true, key, declared)).toEqual({ says: [], field: undefined });
-          expect(form(true, signIn, declared).says).toEqual([]);
+          const names = declared === hosts ? listed("api.notebook.example") : "";
+          expect(form(true, key, declared)).toEqual({
+            says: [reads.key + names],
+            field: undefined,
+          });
+          expect(form(true, signIn, declared).says).toEqual([reads.signIn + names]);
         }
         expect(form(false, key, hosts)).toEqual({
           says: [
@@ -76,6 +104,43 @@ tests(declarations, {
         });
         expect(form(false, signIn, undefined).says).toEqual([
           "The app can read your Notebook sign-in and send it anywhere. You can ask your agent to limit where it is sent.",
+        ]);
+      }),
+    { runs: 1 },
+  ),
+  "new-format-lists-hosts": property(
+    {},
+    () =>
+      Effect.sync(() => {
+        for (const [declared, named] of [
+          [["api.notebook.example"], "api.notebook.example"],
+          [
+            ["api.notebook.example", "files.pages.example"],
+            "api.notebook.example and files.pages.example",
+          ],
+          [["*.notebook.example"], "*.notebook.example (any host directly under notebook.example)"],
+          [["notebook.example:8443"], "notebook.example:8443"],
+        ] as const) {
+          expect(form(true, key, declared).says).toEqual([reads.key + listed(named)]);
+          expect(form(true, signIn, declared).says).toEqual([reads.signIn + listed(named)]);
+        }
+        expect(form(true, nothingSecret, hosts).says).toEqual([]);
+      }),
+    { runs: 1 },
+  ),
+  "new-format-machine-credential": property(
+    {},
+    () =>
+      Effect.sync(() => {
+        for (const reconnects of [false, true]) {
+          for (const declared of [hosts, [], undefined])
+            expect(form(true, machine, declared, reconnects).says).toEqual([]);
+          expect(form(true, signIn, hosts, reconnects).says).toEqual([
+            reads.signIn + listed("api.notebook.example"),
+          ]);
+        }
+        expect(form(false, machine, hosts).says).toEqual([
+          "Your Notebook sign-in is only sent to api.notebook.example.",
         ]);
       }),
     { runs: 1 },

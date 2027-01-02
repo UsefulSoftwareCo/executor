@@ -25,6 +25,11 @@ export const steps = onBoth({
       behavior: "connections.connect-assistant/custom-client",
       caption: "Other shows how to add Executor as a custom MCP server over HTTP",
     },
+    {
+      id: "muse",
+      behavior: "connections.connect-assistant/per-assistant-steps",
+      caption: "Muse's setup asks for a Custom Connector with this server's MCP URL",
+    },
   ],
 });
 

@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/shared-databases.ts b/lab/src/implementation/shared-databases.ts
+--- a/lab/src/implementation/shared-databases.ts
++++ b/lab/src/implementation/shared-databases.ts
+@@ -31,7 +31,7 @@
+             content: "export default { fetch: () => new Response(null) };",
+           },
+         ],
+-        bindings: [R2Bucket.local({ binding: "BUCKET" })],
++        bindings: [],
+       }),
+     ).pipe(Effect.provideContext(runtime));
+   });

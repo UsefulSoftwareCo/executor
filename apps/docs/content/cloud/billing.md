@@ -57,7 +57,7 @@ When a **Free** plan organization already has 3 members, **Add member** opens **
 - **Role restriction:** Regular **members** see **Billing access** with **Manage billing** and **Change plan** disabled and cannot view plan details or manage billing.
 - **Trial card requirement:** Starting the **Team** plan's 14-day trial through checkout requires a payment card.
 - **Enterprise self-service:** You cannot self-serve upgrade to **Enterprise** from the checkout screen; use **Contact sales**. The **Single sign-on** card in **Settings** is gated to Enterprise owners and admins in the dashboard.
-- **Organization deletion cancels billing:** Deleting a Cloud organization from **Settings → Delete organization** schedules cancellation of its paid billing subscription as part of background cleanup.
+- **Organization deletion cancels billing:** Deleting a Cloud organization from **Settings → Delete organization** cancels its paid plan, with no refund or credit. Restoring the organization doesn't bring a cancelled plan back, so check **Billing** after a restore.
 
 ## Related
 

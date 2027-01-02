@@ -40,7 +40,12 @@ import {
 } from "../contracts/mcp.ts";
 import { HostedBackground } from "../contracts/executor.ts";
 import { AuthFailureReason, AuthenticationUnavailable, Unauthorized } from "../contracts/auth.ts";
-import { recordAuthFailure, recordCaller, recordCredential } from "./auth-telemetry.ts";
+import {
+  recordAuthFailure,
+  recordCaller,
+  recordCredential,
+  recordMcpAddress,
+} from "./auth-telemetry.ts";
 import { OrganizationForbidden } from "../contracts/organization.ts";
 import { hashApiKey, isApiKey } from "./api-key-tokens.ts";
 import type { HostedOAuthOrigins } from "./mcp-oauth.ts";
@@ -193,6 +198,9 @@ const OAuthRow = Schema.Struct({
   connectionPolicy: Schema.NullOr(Schema.String),
   connectionRevoked: Schema.NullOr(Schema.Boolean),
   connectionToolMode: Schema.NullOr(Schema.String),
+  addressUser: Schema.NullOr(Schema.String),
+  addressResource: Schema.NullOr(Schema.String),
+  addressRevoked: Schema.NullOr(Schema.Boolean),
   urlOrganizations: Schema.String,
   headerOrganizations: Schema.String,
 });
@@ -202,6 +210,7 @@ const loadOAuth = (
   hash: string,
   url: string | null,
   header: string | null,
+  address: ConnectionId | null,
 ) =>
   sql`
   select
@@ -255,6 +264,9 @@ const loadOAuth = (
     mc.policy as "connectionPolicy",
     mc.revoked as "connectionRevoked",
     mc."toolMode" as "connectionToolMode",
+    named."userId" as "addressUser",
+    named.resource as "addressResource",
+    named.revoked as "addressRevoked",
     ${matches(sql, url)} as "urlOrganizations",
     ${matches(sql, header)} as "headerOrganizations"
   from "oauthAccessToken" t
@@ -269,6 +281,7 @@ const loadOAuth = (
   left join member m on m."userId" = g."userId" and m."organizationId" = g.resource
   left join organization o on o.id = g.resource
   left join "mcpConnection" mc on mc.id = g.connection
+  left join "mcpConnection" named on named.id = ${address}
   where t.token = ${hash}`.pipe(Effect.mapError(() => unavailable));
 
 const oauthAccess = (
@@ -276,16 +289,17 @@ const oauthAccess = (
   { origin, resourceOrigins }: HostedOAuthOrigins,
   accepted: readonly GrantTarget["kind"][],
   token: string,
-  request: BearerRequest,
+  request: BearerRequest & Pick<McpUrlSettings, "connection">,
 ) =>
   Effect.gen(function* () {
     const header = request.headers.get("x-executor-organization");
     yield* recordCredential({ kind: "oauth_access_token" });
     const hash = yield* storedHash(token);
     const url = request.organization ?? null;
+    const address = request.connection ?? null;
     const shared = yield* SharedOAuthRows;
-    const asked = JSON.stringify([hash, url, header]);
-    const rows = shared?.get(asked) ?? (yield* loadOAuth(sql, hash, url, header));
+    const asked = JSON.stringify([hash, url, header, address]);
+    const rows = shared?.get(asked) ?? (yield* loadOAuth(sql, hash, url, header, address));
     shared?.set(asked, rows);
     if (rows[0] === undefined) return yield* unauthorized("unknown");
     const row = yield* Schema.decodeUnknownEffect(OAuthRow)(rows[0]).pipe(
@@ -425,6 +439,20 @@ const oauthAccess = (
     );
     if (requested !== undefined && requested !== organization)
       return yield* forbidden("organization_mismatch", "organization_mismatch");
+    if (address !== null)
+      yield* recordMcpAddress(
+        address === connection
+          ? "own"
+          : audience.kind === "mcp" && audience.connection === address
+            ? "consented"
+            : row.addressRevoked !== false
+              ? "gone"
+              : row.addressUser !== row.subject || row.addressResource !== organization
+                ? "elsewhere"
+                : connection === undefined
+                  ? "unbound"
+                  : "other",
+      );
     return {
       kind: audience.kind,
       userId: row.subject,

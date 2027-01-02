@@ -24,7 +24,7 @@ import {
   type AccountId,
   type AppId,
   type Json,
-  type OwnerId,
+  OwnerId,
 } from "../contracts/shared.ts";
 import { query, transaction, type Query } from "./database.ts";
 import { lockApp, storedApp } from "./stored-apps.ts";
@@ -63,6 +63,7 @@ const retryDelay = (retries: number) => Math.min(30_000 * 2 ** (retries - 1), 3_
 type Suspended = (owner: OwnerId) => Effect.Effect<boolean, StorageError>;
 const neverSuspended: Suspended = () => Effect.succeed(false);
 const suspendedRetryMs = 3_600_000;
+const putOffLimit = 100;
 
 export const setupCompleted = (
   tx: Query,
@@ -560,6 +561,28 @@ export const makeWebhookSources = (
           return yield* view({ ...existing, ...fields });
         }),
       ),
+    due: (suspended: Suspended = neverSuspended) =>
+      Effect.gen(function* () {
+        const time = new Date(yield* now);
+        const row = yield* query(() =>
+          db.findFirst("webhookSources", {
+            select: ["id"],
+            where: (b) => b.and(b("status", "!=", "ready"), b("leaseUntil", "<=", time)),
+          }),
+        );
+        if (row !== null) return true;
+        const putOff = yield* query(() =>
+          db.findMany("webhookSources", {
+            select: ["owner"],
+            where: (b) => b.and(b("status", "=", "pending"), b("lease", "is", null)),
+            orderBy: ["leaseUntil", "asc"],
+            limit: putOffLimit,
+          }),
+        );
+        for (const owner of new Set(putOff.map((row) => OwnerId.make(row.owner))))
+          if (!(yield* suspended(owner))) return true;
+        return false;
+      }),
     tick: (limit: number, suspended: Suspended = neverSuspended) =>
       Effect.gen(function* () {
         const time = new Date(yield* now);

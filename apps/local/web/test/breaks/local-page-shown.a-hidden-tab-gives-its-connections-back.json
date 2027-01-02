@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A hidden list tab still opens a live connection."
+}

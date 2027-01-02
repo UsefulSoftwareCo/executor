@@ -1,9 +1,9 @@
 ---
 title: Organization settings
-description: "Rename an organization, change its URL slug or icon, switch between organizations, create another on Cloud, or permanently delete one."
+description: "Rename an organization, change its URL slug or icon, switch between organizations, create another on Cloud, or delete one and restore it within 14 days."
 ---
 
-**Organization settings** (`/org/<slug>/organization`, opened from **Settings** in the sidebar) lets owners and admins update an organization's **Organization name**, **Organization icon**, and **Organization URL** (slug), and lets Cloud owners permanently **Delete organization**. You can switch organizations from the sidebar switcher without affecting active MCP connections.
+**Organization settings** (`/org/<slug>/organization`, opened from **Settings** in the sidebar) lets owners and admins update an organization's **Organization name**, **Organization icon**, and **Organization URL** (slug), and lets Cloud owners **Delete organization**. You can switch organizations from the sidebar switcher without affecting active MCP connections.
 
 Available on **Self-host** and **Cloud**. Creating additional organizations and deleting an organization are available on **Cloud** only. Local Executor has no organizations.
 
@@ -57,10 +57,12 @@ On Cloud, only an organization **Owner** can preview deletion. To start deletion
 
 1. Open **Settings** (`/org/<slug>/organization`) and scroll to the **Delete organization** card. Review the app and account counts shown there.
 2. Click **Delete organization**.
-3. In the confirmation dialog, type the organization's exact slug into **Confirm organization URL**.
+3. In the confirmation dialog, type the organization's exact slug to confirm.
 4. Click **Delete organization** to confirm.
 
-Deletion is permanent. Once Executor accepts it, members immediately lose access. Executor then removes the organization and its apps, versions, accounts, credentials, MCP connections, and uploaded icon, unregisters its webhooks, and cancels any active paid billing subscription as part of background cleanup. Queued or running workflows can block the deletion.
+Once Executor accepts the deletion, everyone loses access and the organization's apps, agents, schedules, and webhooks stop. Any paid plan is cancelled, with no refund or credit. Queued or running workflows can block the deletion.
+
+An owner can restore the organization for 14 days: open **Account settings → Profile** (`/account/profile`), find it under the deleted organizations, and select **Restore**. A cancelled plan stays cancelled, so check **Billing** afterwards. After 14 days, or at once if an owner selects **Erase now** and types the organization's slug to confirm, Executor erases the organization's apps and their data, accounts, and credentials. That can't be undone. Copies in backups and caches can remain for a while longer. Executor keeps invoices and a record that the organization was deleted.
 
 ## Example
 

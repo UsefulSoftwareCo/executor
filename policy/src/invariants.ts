@@ -404,9 +404,23 @@ export const invariants = {
   },
   "connect-form-notes-follow-the-format": {
     file: "packages/dashboard-start/test/connect-form-ui.test.ts",
-    rule: "The connect form's notes on where credentials are sent, the line below the fields and the mark beside each secret field, are shown for apps of the earlier format, as their hosts declare. For an app built with apps 2 or later the form shows neither, for pasted values and for a sign-in, whatever hosts its provider lists.",
+    rule: "The connect form shows the earlier format's notice on where credentials are sent, and its marks Hidden from app and Readable by app beside each secret field, only for apps of that format, as their hosts declare. For an app built with apps 2 or later it shows neither that notice nor those marks, for pasted values and for a sign-in, whatever hosts its provider lists. Its own line there promises no limit.",
     whyNoSurface:
       "The journeys' app is built in the earlier format, so no journey opens the connect form of an app built with apps 2. The test renders the form for both formats, with and without hosts.",
+    imports: ["./connect-form-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
+  },
+  "connect-form-new-format-lists-hosts": {
+    file: "packages/dashboard-start/test/connect-form-ui.test.ts",
+    rule: "The connect form of an app built with apps 2 or later says that the app can read the pasted values or the person's sign-in and send them anywhere, and then names the hosts its provider lists, joined as in the earlier format. Without hosts, or with an empty list, it is the first sentence alone. A form that asks for nothing secret has no such line.",
+    whyNoSurface:
+      "The journeys' app is built in the earlier format, so no journey opens the connect form of an app built with apps 2. The test renders the form with one host, several, a wildcard, a port and none.",
+    imports: ["./connect-form-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
+  },
+  "connect-form-new-format-machine-credential": {
+    file: "packages/dashboard-start/test/connect-form-ui.test.ts",
+    rule: "Where an app built with apps 2 or later uses the client credentials grant, nobody signs in: Executor keeps the client secret and the app gets an access token. The connect form therefore has no line about the person's sign-in, on connect and on reconnect, whatever hosts the provider lists. Apps of the earlier format keep their notice.",
+    whyNoSurface:
+      "The journeys' app is built in the earlier format, so no journey opens the connect form of an app built with apps 2. The test renders the form for connect and for reconnect, with and without hosts.",
     imports: ["./connect-form-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
   },
   "dashboard-workflow-start-scoped-first-pages": {
@@ -2050,6 +2064,20 @@ export const invariants = {
       "../src/implementation/result-room.ts",
     ],
   },
+  "cloud-quiet-coordinator-sleeps": {
+    file: "apps/hosted/cloud/test/schedule-alarm.test.ts",
+    rule: "While nothing is due, Cloud's schedule coordinator makes one full pass an hour, no more and no fewer, also when it takes over an alarm set for a later day. The cron's look each minute reads when something is due next and starts no pass.",
+    whyNoSurface:
+      "A pass that finds nothing shows nowhere. The test drives the coordinator's alarm through hours and counts.",
+    imports: ["../testing/sleeping-coordinator.ts"],
+  },
+  "cloud-due-work-starts-while-the-coordinator-sleeps": {
+    file: "apps/hosted/cloud/test/schedule-alarm.test.ts",
+    rule: "On Cloud a schedule or a saved delivery starts within two seconds of its time and a webhook source's retry or a subscription's end within a minute, also when the coordinator was replaced. When the wake after a change is lost, the alarm is gone or held by the runtime, or storage can't be read, work starts within about a minute of that being over.",
+    whyNoSurface:
+      "A request can't lose a wake, hold the runtime's alarm or stop storage at a chosen moment. The test does each and measures when the work starts.",
+    imports: ["../testing/sleeping-coordinator.ts"],
+  },
   "cloud-mcp-keep-alives-survive-a-deploy": {
     file: "apps/hosted/cloud/test/mcp-keep-alive.test.ts",
     rule: "The gateway in front of Cloud MCP sessions tells each session that it sends the keep-alives, and a session leaves them to it only then. So while a deploy has old and new versions of the two running together, an idle connection still gets one every five seconds, and two at most.",
@@ -2705,6 +2733,22 @@ export const invariants = {
       "fumadb-effect/pglite",
     ],
   },
+  "a-look-sees-what-a-pass-would-take": {
+    file: "packages/sdk/test/quiet-checks.test.ts",
+    rule: "For a host that sleeps between passes, one read says whether a pass would take a webhook source now, and another whether it would end a subscription that ran out. A source that isn't due yet, a source that is set up and a source put off while its owner is suspended don't count. Once the owner is back, its source counts again at once.",
+    whyNoSurface:
+      "Only the host asks, between two passes; what people see is the work itself, done on time. The test saves each state and compares the answer with what a pass takes.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/events.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/storage.ts",
+      "../src/implementation/webhook-sources.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "ready-run-wakes-the-scheduler-now": {
     file: "packages/sdk/test/scheduled-run-wake.test.ts",
     rule: "While a run is ready to resume, the scheduler's next wake is now, whether the run's expiry is unset, past or still to come.",
@@ -2881,6 +2925,13 @@ export const invariants = {
       "../testing/organization-app-data.ts",
     ],
   },
+  "finished-removal-outlives-an-update": {
+    file: "apps/hosted/cloud/test/woken-organization-removal.test.ts",
+    rule: "The run of an organization's removal sleeps for 25 hours after its last step and then cancels the billing once more. If Cloud was updated meanwhile, a removal that is already done goes straight on to that, whatever the setting says. A removal that isn't done, is gone or can't be read still has to list its apps first.",
+    whyNoSurface:
+      "The run wakes 25 hours after the removal, on a newer version, for an organization nobody can open any more. The test wakes the real run with the steps an earlier version had stored.",
+    imports: ["../testing/woken-organization-removal.ts"],
+  },
   "app-data-is-erased-only-where-chosen": {
     file: "apps/hosted/cloud/test/organization-app-data.test.ts",
     rule: "The setting decides whose app data is erased: nobody's, that of organizations that were kept for their owners first, or everybody's. While it says paused, a run stops before it ends or erases anything but the plan. App data is never erased for an organization whose removal hasn't started.",
@@ -3003,7 +3054,7 @@ export const invariants = {
   },
   "too-many-erases-stop-by-themselves": {
     file: "apps/hosted/cloud/test/organization-erase-setting.test.ts",
-    rule: "When more erases fall into one hour than deletions normally do, the job starts none of them and erasing stops by itself. It goes on once an operator releases it for a number that fits.",
+    rule: "When more erases begin within one hour than deletions normally do, or more held organizations are due at once than a pause or an outage explains, the job starts none of them and erasing stops by itself. It goes on once an operator releases it for a number that fits. Fewer that are due together don't stop it: they begin only as far as that number of erases an hour leaves room.",
     whyNoSurface: "No surface shows the job. The test runs it over a real database.",
     imports: ["../testing/erase-brake.ts", "../testing/organization-erase-setting.ts"],
   },
@@ -5071,6 +5122,26 @@ export const invariants = {
       "The template is the lab's own preparation, not the product. A suite cannot start its runs at an exact interleaving, and a race it loses shows as a different failure each time.",
     imports: ["../src/implementation/published-directory.ts"],
   },
+  "cloud-start-processes-never-lock-each-other-out": {
+    file: "lab/test/cloud-start.test.ts",
+    rule: "From before the first of Cloud's processes starts until all of them are up, the lab keeps the databases that they share open, the local runtime's cache and R2, so processes that open them at the same moment all start, in a new storage directory as in one that an earlier Cloud left.",
+    whyNoSurface:
+      "Several processes sharing one SQLite file is how Cloud runs locally, not the product: on Cloudflare the cache and R2 are the platform's. A journey shows only the rare run where two of them met, as a Cloud that never started.",
+    imports: [
+      "../src/implementation/shared-databases.ts",
+      "../src/implementation/fresh-connections.ts",
+      "@alchemy.run/cloudflare-runtime/core",
+      "@alchemy.run/cloudflare-runtime/core/bindings",
+      "@effect/platform-node",
+    ],
+  },
+  "cloud-start-ends-with-the-error-a-part-reported": {
+    file: "lab/test/cloud-start.test.ts",
+    rule: "When the local runtime reports that it could not start a part of Cloud, and that part is not up, the lab's start of Cloud ends with the whole reported error in its message. Nothing else ends it before its limit: not the time it takes, not an error a build or the product's own code prints, and not an error of a part that is up.",
+    whyNoSurface:
+      "How the lab waits for Cloud is not the product. A journey run shows it only when a part fails to start, and then as a wait of ten minutes that names the part without its error.",
+    imports: ["../src/implementation/start-errors.ts"],
+  },
   "postgres-log-beside-the-product-log": {
     file: "lab/test/postgres-log.test.ts",
     rule: "The lab's Postgres writes its log beside the log of the product it serves, named after it (cloud.log gives cloud-postgres.log), with the time of every connection it receives, so whatever keeps a run's product log, such as a failed gate run's evidence, keeps the database's log too; a line Postgres prints is in that file once the lab has read it, and a line it never prints is named when Postgres's output ends.",
@@ -5673,6 +5744,20 @@ export const invariants = {
   "hosted-run-images-outlive-only-killed-runs": {
     file: "lab/test/run-image.test.ts",
     rule: "A run of the hosted tests removes an image of an earlier run only if the whole name is one that a run makes, the image's label repeats exactly that name, the run started more than a day ago and no container uses it, running or stopped. Images of other tests, other people and runs that may still be going stay.",
+    whyNoSurface:
+      "The image belongs to the test tooling, not the product. The test gives the rule made-up images.",
+    imports: ["../src/contracts/run-image.ts"],
+  },
+  "journeys-run-image-is-its-own": {
+    file: "lab/test/run-image.test.ts",
+    rule: "Each run of the journeys names its self-host image with its start and a random part, not with its checkout, so another run in the same checkout can't take the name away when it builds.",
+    whyNoSurface:
+      "The image belongs to the test tooling, not the product. Only two runs beside each other in one checkout would show a shared name.",
+    imports: ["../src/contracts/run-image.ts"],
+  },
+  "journeys-run-images-outlive-only-killed-runs": {
+    file: "lab/test/run-image.test.ts",
+    rule: "A run of the journeys removes an image of an earlier run only by the rule of the hosted tests, and only if its name is one that a journeys run makes. Images that journeys once named after their checkout carry no run's mark and stay, as do those of the hosted tests.",
     whyNoSurface:
       "The image belongs to the test tooling, not the product. The test gives the rule made-up images.",
     imports: ["../src/contracts/run-image.ts"],
@@ -8670,7 +8755,14 @@ export const invariants = {
   },
   "a-hold-is-erased-only-when-due": {
     file: "apps/hosted/server/test/organization-restore.test.ts",
-    rule: "Erasing a held organization starts by itself only when its date has come and 14 full days have passed since it was deleted, by the database's clock. At most 100 run or finish within 24 hours, also when earlier ones could not start. Those an owner erased before their date don't count towards that number.",
+    rule: "Erasing a held organization starts by itself only when its date has come and 14 full days have passed since it was deleted, by the database's clock.",
+    whyNoSurface:
+      "No setting turns holds on yet, and it happens 14 days after a deletion. The test moves the saved dates.",
+    imports: ["../testing/organization-restore.ts"],
+  },
+  "due-holds-are-erased-a-few-at-a-time": {
+    file: "apps/hosted/server/test/organization-restore.test.ts",
+    rule: "When many held organizations are due at once, for example after a pause, at most five of them begin within an hour and at most 100 run or finish within 24 hours. The others follow as soon as those numbers allow, the longest overdue first. Those an owner erased before their date don't count.",
     whyNoSurface:
       "No setting turns holds on yet, and it happens 14 days after a deletion. The test moves the saved dates.",
     imports: ["../testing/organization-restore.ts"],
@@ -9089,6 +9181,13 @@ export const invariants = {
     whyNoSurface:
       "The type check names every declared error without a message, so a journey has no simple way to meet one. The test asks the dashboard's own messages about made-up errors.",
     imports: ["../src/contracts/errors.ts"],
+  },
+  "local-hidden-tab-gives-its-connections-back": {
+    file: "apps/local/web/test/page-shown.test.ts",
+    rule: "A hidden Local dashboard tab gives back live connections. An app title read repeats after 15 seconds and gives up after five. When a tab returns, a storage outage or a missing answer is shown after ten seconds.",
+    whyNoSurface:
+      "A title read has to hang, fail or answer at an exact moment. A controlled clock drives the live reads and the deadline.",
+    imports: ["../src/contracts/page-shown.ts"],
   },
   "connect-an-account-opens-its-form": {
     file: "apps/local/web/test/account-connection-link.test.ts",
@@ -9577,6 +9676,12 @@ export const invariants = {
     rule: "Each request reads the connection's current approval requirement, so a grant recorded with another approval mode is refused while its connection requires browser approval.",
     whyNoSurface:
       "The test changes the stored connection after the sign-in, which no surface can do.",
+    imports: ["@executor-js/mcp-auth", "../testing/auth-database-host.ts"],
+  },
+  "mcp-request-records-its-address-kind": {
+    file: "apps/hosted/cloud/test/mcp-address-kind.test.ts",
+    rule: "A request at a URL that names a connection records on its span how that connection relates to its sign-in: its own, the one it consented at, another one of that person's, somebody else's, or none; a request at the plain URL records nothing.",
+    whyNoSurface: "The value is only in the host's own traces, which no surface shows.",
     imports: ["@executor-js/mcp-auth", "../testing/auth-database-host.ts"],
   },
   "connection-approval-fixed-at-creation": {

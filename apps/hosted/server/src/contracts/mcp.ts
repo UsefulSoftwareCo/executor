@@ -126,6 +126,7 @@ export class McpApprovalForbidden extends Schema.TaggedError<McpApprovalForbidde
 export interface McpUrlSettings {
   readonly mode?: ApprovalMode | undefined;
   readonly toolMode?: ToolMode | undefined;
+  readonly connection?: ConnectionId | undefined;
 }
 
 export interface ConnectionOwner {
