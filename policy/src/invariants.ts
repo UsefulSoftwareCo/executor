@@ -5734,6 +5734,20 @@ export const invariants = {
       "The image belongs to the test tooling, not the product. The test gives the rule made-up images.",
     imports: ["../src/contracts/run-image.ts"],
   },
+  "journeys-run-image-is-its-own": {
+    file: "lab/test/run-image.test.ts",
+    rule: "Each run of the journeys names its self-host image with its start and a random part, not with its checkout, so another run in the same checkout can't take the name away when it builds.",
+    whyNoSurface:
+      "The image belongs to the test tooling, not the product. Only two runs beside each other in one checkout would show a shared name.",
+    imports: ["../src/contracts/run-image.ts"],
+  },
+  "journeys-run-images-outlive-only-killed-runs": {
+    file: "lab/test/run-image.test.ts",
+    rule: "A run of the journeys removes an image of an earlier run only by the rule of the hosted tests, and only if its name is one that a journeys run makes. Images that journeys once named after their checkout carry no run's mark and stay, as do those of the hosted tests.",
+    whyNoSurface:
+      "The image belongs to the test tooling, not the product. The test gives the rule made-up images.",
+    imports: ["../src/contracts/run-image.ts"],
+  },
   "patched-copy-installs-with-no-network": {
     file: "lab/test/patched-copy.test.ts",
     rule: "A patched copy installs its dependencies without running their install scripts, which would reach the network (dugite downloads git from GitHub), and carries over from the checkout what those scripts downloaded there, and then runs the install scripts that download nothing (embedded Postgres's, which links its libraries) so that the copy's Postgres starts, so a break can be proven where nothing reaches beyond loopback.",

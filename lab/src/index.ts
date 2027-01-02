@@ -86,6 +86,8 @@ export {
 export {
   buildSelfHostImage,
   copySelfHostVolume,
+  removeLeftRunImages,
+  removeRunImage,
   SelfHostFailed,
   selfHostDefaults,
   startSelfHost,

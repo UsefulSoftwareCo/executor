@@ -25,8 +25,8 @@ import {
   isRunImage,
   leftRunImages,
   runImageLabel,
-  runImageRepository,
   type FoundImage,
+  type RunImageRepository,
 } from "../contracts/run-image.ts";
 import { scaled, scaledText } from "../contracts/time-scale.ts";
 import { containerLoss, killedExitCode, noteKilledContainer } from "./memory-kills.ts";
@@ -370,50 +370,53 @@ const labelsOf = (name: string) =>
   );
 
 // external: without force, Docker refuses to remove an image's last name while a container uses it, and --no-prune keeps it from removing other images.
-export const removeRunImage = (name: string) =>
+export const removeRunImage = (repository: RunImageRepository, name: string) =>
   Effect.gen(function* () {
-    if (!isRunImage({ name, labels: yield* labelsOf(name) })) return false;
+    if (!isRunImage(repository, { name, labels: yield* labelsOf(name) })) return false;
     return yield* docker("build", ["image", "rm", "--no-prune", name]).pipe(Effect.isSuccess);
   });
 
-const runImagesHere = Effect.gen(function* () {
-  const names = yield* docker("build", [
-    "image",
-    "ls",
-    "--filter",
-    `label=${runImageLabel}`,
-    "--format",
-    "{{.Repository}}:{{.Tag}}",
-    runImageRepository,
-  ]);
-  const found: Array<FoundImage> = [];
-  for (const name of names.split("\n").filter((line) => line !== "")) {
-    const labels = yield* labelsOf(name);
-    const hasContainer = yield* docker("build", [
-      "container",
+const runImagesHere = (repository: RunImageRepository) =>
+  Effect.gen(function* () {
+    const names = yield* docker("build", [
+      "image",
       "ls",
-      "--all",
-      "--quiet",
       "--filter",
-      `ancestor=${name}`,
-    ]).pipe(
-      Effect.map((ids) => ids !== ""),
-      Effect.orElseSucceed(() => true),
-    );
-    found.push({ name, labels, hasContainer });
-  }
-  return found;
-});
+      `label=${runImageLabel}`,
+      "--format",
+      "{{.Repository}}:{{.Tag}}",
+      repository,
+    ]);
+    const found: Array<FoundImage> = [];
+    for (const name of names.split("\n").filter((line) => line !== "")) {
+      const labels = yield* labelsOf(name);
+      const hasContainer = yield* docker("build", [
+        "container",
+        "ls",
+        "--all",
+        "--quiet",
+        "--filter",
+        `ancestor=${name}`,
+      ]).pipe(
+        Effect.map((ids) => ids !== ""),
+        Effect.orElseSucceed(() => true),
+      );
+      found.push({ name, labels, hasContainer });
+    }
+    return found;
+  });
 
-export const removeLeftRunImages = Effect.gen(function* () {
-  const left = leftRunImages(
-    yield* runImagesHere.pipe(Effect.orElseSucceed(() => [])),
-    yield* Clock.currentTimeMillis,
-  );
-  const removed: Array<string> = [];
-  for (const name of left) if (yield* removeRunImage(name)) removed.push(name);
-  return removed;
-});
+export const removeLeftRunImages = (repository: RunImageRepository) =>
+  Effect.gen(function* () {
+    const left = leftRunImages(
+      repository,
+      yield* runImagesHere(repository).pipe(Effect.orElseSucceed(() => [])),
+      yield* Clock.currentTimeMillis,
+    );
+    const removed: Array<string> = [];
+    for (const name of left) if (yield* removeRunImage(repository, name)) removed.push(name);
+    return removed;
+  });
 
 export interface SelfHostInstance {
   readonly url: string;
