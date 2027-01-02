@@ -17,6 +17,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.browse-accounts/search` (works): journey `browse-accounts.search`
 - `accounts.connect-account/connect-with-fields` (works): journey `connect-account.connect`
 - `accounts.connect-account/name-account` (works): journey `connect-account.name`
+- `accounts.connect-account/new-format-lists-hosts` (works): blocked: needs a new-format app that asks for an account in the lab: the journeys' app is built in the earlier format. packages/dashboard-start/test/connect-form-ui.test.ts renders the form for an app built with apps 2, with and without hosts.
 - `accounts.connect-account/rejected-credentials` (refuses): journey `connect-account.rejected`
 - `accounts.connect-account/setup-guide` (works): journey `connect-account.connect`
 - `accounts.connect-account/validate-credentials` (works): journey `connect-account.connect`
@@ -28,6 +29,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/desktop-return` (works): blocked: the pieces exist and the journey is not written: lab's OAuth provider stand-in (provider: "github"), which the harness also starts beside a desktop journey, and the desktop driver, which sees what the app hands to the system browser. The journey would start Connect in the desktop window, approve in the browser the desktop opened, and see the window return to the app
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `connect-oauth.ended`
+- `accounts.connect-oauth/new-format-lists-hosts` (works): blocked: needs a new-format app that asks for an account in the lab: the journeys' app is built in the earlier format. packages/dashboard-start/test/connect-form-ui.test.ts renders the form for an app built with apps 2, with and without hosts.
 - `accounts.connect-oauth/oauth-client-details` (works): journey `connect-oauth.sign-in`
 - `accounts.connect-oauth/sign-in-at-service` (works): journey `connect-oauth.sign-in`
 - `accounts.manage-account/check-health` (works): journey `manage-account.health`
@@ -131,6 +133,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `install.update-keeps-data/apps-and-accounts-stay` (works): journey `older-data.local-beta-100`, `older-data.local-beta-120`, `older-data.local-beta-85`
 - `local.open-dashboard/cli-opens-dashboard` (works): journey `open-dashboard.cli-opens-browser`
 - `local.open-dashboard/desktop-opens-browser` (works): blocked: blocked on the background server's start supervisor (apps/local/server/src/implementation/service-client.ts, ensure) as it was before #6645: it replaced a server that was starting but had not answered its info probe within 2 s three times in a row, started another, and gave up after 2 minutes; the window then showed the page that says the local server did not start, and File › Open in browser answered Could not open Executor in your browser instead of handing the dashboard to the system browser. Since #6645 ("Wait for a background server that is still starting") a server registers as starting until it can answer, and the supervisor waits for such a server for up to 30 unanswered probes, about a minute, starting none of its own meanwhile; a ready server that stops answering is still replaced after three. desktop-local.open-in-browser has not been run against that yet. Before #6645 it ran into the old behaviour in the gate's former CPU-starved admission cell with 4 workers (cell 3), running alone in its unit: 1 of 10, 0 of 10, and 5 of 10 when every run took seed 20362053 (in each of the five failing runs the server's diagnostics show four starts failing at the lock stage and the desktop giving up at 2 minutes; a server answered 2.5 to 6.3 s after that in three of them, never in two; the app never ran the system opener); 0 of 100 runs of its whole file in the same cell. The journey, its recordings and its proven break are in the parent of the commit titled "Block desktop-local.open-in-browser on F4, which it reached in the CPU-starved cell with four workers" on branch ci-revamp-desktop-r4
+- `local.open-dashboard/hidden-tabs-leave-room` (works): journey `open-dashboard.many-tabs`
 - `local.open-dashboard/page-that-fails-to-load-offers-reload` (fails): journey `open-dashboard.page-fails`
 - `local.open-dashboard/pair-link-connects-browser` (works): journey `open-dashboard.connect`, `open-dashboard.service-pair-browser`
 - `local.open-dashboard/server-down-offers-retry` (fails): journey `open-dashboard.server-down`
@@ -154,6 +157,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.run-tool/approval-in-dashboard` (works): journey `run-tool.approval`
 - `tools.run-tool/invalid-json-refused` (refuses): journey `run-tool.invalid-json`
 - `tools.run-tool/json-input` (works): journey `run-tool.form`
+- `tools.run-tool/returned-tab` (works): journey `run-tool.returned-tab`
 - `tools.run-tool/run-with-form` (works): journey `run-tool.form`
 - `tools.run-tool/tool-fails` (fails): journey `run-tool.fails`
 
@@ -174,6 +178,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.browse-accounts/search` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `accounts.connect-account/connect-with-fields` (works): journey `hosted-connect-account.connect-cloud`
 - `accounts.connect-account/name-account` (works): journey `hosted-connect-account.name-cloud`
+- `accounts.connect-account/new-format-lists-hosts` (works): blocked: needs a new-format app that asks for an account in the lab: the journeys' app is built in the earlier format. packages/dashboard-start/test/connect-form-ui.test.ts renders the form for an app built with apps 2, with and without hosts.
 - `accounts.connect-account/rejected-credentials` (refuses): journey `hosted-connect-account.rejected-cloud`
 - `accounts.connect-account/setup-guide` (works): journey `hosted-connect-account.connect-cloud`
 - `accounts.connect-account/validate-credentials` (works): journey `hosted-connect-account.connect-cloud`
@@ -183,6 +188,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-oauth/choose-saved-client` (works): journey `hosted-connect-oauth.two-clients-cloud`
 - `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-cloud`
+- `accounts.connect-oauth/new-format-lists-hosts` (works): blocked: needs a new-format app that asks for an account in the lab: the journeys' app is built in the earlier format. packages/dashboard-start/test/connect-form-ui.test.ts renders the form for an app built with apps 2, with and without hosts.
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-cloud`
 - `accounts.connect-oauth/old-client-may-not-allow-redirect` (works): blocked: only production Cloud has a previous account callback, and only its October 2026 storage migration left clients saved without one; a journey's Cloud starts empty and no surface can create such a client. sdk-oauth-old-client-reconnect covers which accounts are told
 - `accounts.connect-oauth/own-client-instead-of-executors` (works): blocked: a server offers a sign-in of Executor's own only with its operator's OAuth client, which is fixed to a public service's sign-in address; the journeys' servers have none and sign in only at the provider stand-in. dashboard-own-client covers what the form then shows
@@ -421,6 +427,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.browse-accounts/search` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
 - `accounts.connect-account/connect-with-fields` (works): journey `hosted-connect-account.connect-self-host`
 - `accounts.connect-account/name-account` (works): journey `hosted-connect-account.name-self-host`
+- `accounts.connect-account/new-format-lists-hosts` (works): blocked: needs a new-format app that asks for an account in the lab: the journeys' app is built in the earlier format. packages/dashboard-start/test/connect-form-ui.test.ts renders the form for an app built with apps 2, with and without hosts.
 - `accounts.connect-account/rejected-credentials` (refuses): journey `hosted-connect-account.rejected-self-host`
 - `accounts.connect-account/setup-guide` (works): journey `hosted-connect-account.connect-self-host`
 - `accounts.connect-account/validate-credentials` (works): journey `hosted-connect-account.connect-self-host`
@@ -430,6 +437,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-oauth/choose-saved-client` (works): journey `hosted-connect-oauth.two-clients-self-host`
 - `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-self-host`
+- `accounts.connect-oauth/new-format-lists-hosts` (works): blocked: needs a new-format app that asks for an account in the lab: the journeys' app is built in the earlier format. packages/dashboard-start/test/connect-form-ui.test.ts renders the form for an app built with apps 2, with and without hosts.
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-self-host`
 - `accounts.connect-oauth/own-client-instead-of-executors` (works): blocked: a server offers a sign-in of Executor's own only with its operator's OAuth client, which is fixed to a public service's sign-in address; the journeys' servers have none and sign in only at the provider stand-in. dashboard-own-client covers what the form then shows
 - `accounts.connect-oauth/sign-in-at-service` (works): journey `hosted-oauth.sign-in-self-host`

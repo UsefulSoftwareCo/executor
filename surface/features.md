@@ -202,6 +202,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `setup-guide` works: Setup guide shows the app's own instructions for getting the credentials.
 - behavior `setup-guide` proof: The guide text matches what the app's version provides.
 - behavior `setup-guide` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `new-format-lists-hosts` works: For an app built with apps 2 or later, the form says below the fields that the app can read these values and send them anywhere, and names the hosts the app lists for the connection, if it lists any.
+- behavior `new-format-lists-hosts` proof: The hosts are those the app's version declares for the service.
+- behavior `new-format-lists-hosts` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `name-account` works: After connecting, Name this account lets you give the account a label.
 - behavior `name-account` proof: The Accounts page shows the label.
 - behavior `name-account` only on: `local-web`, `cloud-web`, `self-host-web`
@@ -295,6 +298,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `oauth-client-details` works: When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add. When a client saved for the service is not used because the service does not confirm the app's sign-in address, the form says so and asks for its details once more.
 - behavior `oauth-client-details` proof: Copy redirect URL copies the address that the service then returns to.
 - behavior `oauth-client-details` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `new-format-lists-hosts` works: For an app built with apps 2 or later, the form says that the app can read your sign-in and send it anywhere, and names the hosts the app lists for the connection, if it lists any. It says nothing there when the app's own OAuth client gets the token and nobody signs in.
+- behavior `new-format-lists-hosts` proof: The hosts are those the app's version declares for the service.
+- behavior `new-format-lists-hosts` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `own-client-instead-of-executors` works: When Connect finds that no sign-in of Executor's own works with the app, the form says that the app needs your own OAuth client, without an error, and lets you choose a saved one or enter the details of a new one.
 - behavior `own-client-instead-of-executors` proof: The notice names the service to create the client with, when the app declares its sign-in address, and the form shows the redirect URL to register.
 - behavior `own-client-instead-of-executors` only on: `cloud-web`, `self-host-web`
@@ -2069,6 +2075,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `server-down-offers-retry` fails: When the local server is not running, the page says Server unavailable and offers Retry.
 - behavior `server-down-offers-retry` proof: Retry succeeds once the server is started again.
 - behavior `server-down-offers-retry` only on: `local-web`
+- behavior `hidden-tabs-leave-room` works: However many dashboard tabs are open in the background, another one loads. A background tab keeps its title current and is live again once it is shown.
+- behavior `hidden-tabs-leave-room` proof: With seven tabs in the background the eighth shows the Apps page, and a renamed app has its new name in its tab's title and, once shown, in the list.
+- behavior `hidden-tabs-leave-room` only on: `local-web`
 - behavior `page-that-fails-to-load-offers-reload` fails: When the files of a page cannot be loaded, it says This page couldn’t load, with Reload page and a link to Apps.
 - behavior `page-that-fails-to-load-offers-reload` proof: Reload page shows the page once its files can be loaded.
 - behavior `page-that-fails-to-load-offers-reload` only on: `local-web`
@@ -3136,3 +3145,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `approval-in-dashboard` proof: The tool runs only after approval, and declining leaves the service unchanged.
 - behavior `tool-fails` fails: A tool that fails shows the service's error instead of a result.
 - behavior `tool-fails` proof: The call is recorded as failed.
+- behavior `returned-tab` works: A tab that was in the background keeps the input typed there. Run tool waits until the tab has read again which accounts it runs as. A run submitted with different accounts than those linked is refused.
+- behavior `returned-tab` proof: Two accounts of one service traded places while the tab was hidden, and one was later replaced and deleted. The tab names the accounts as they are now before the tool can run, the tool reports the same ones, and the input is still filled in. A call held while the accounts swap is refused until the person runs it again.
+- behavior `returned-tab` only on: `local-web`

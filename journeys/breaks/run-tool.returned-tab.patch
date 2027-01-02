@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/dashboard.ts b/apps/local/server/src/implementation/dashboard.ts
+--- a/apps/local/server/src/implementation/dashboard.ts
++++ b/apps/local/server/src/implementation/dashboard.ts
+@@ -774,7 +774,7 @@
+             { app: params.app, tool: payload.tool, kind: payload.kind },
+             Effect.andThen(browserOnly(config, auth), resolved(params.app)).pipe(
+               Effect.tap(({ accounts }) =>
+-                shownAccounts === undefined || Equal.equals(shownAccounts, accounts)
++                shownAccounts === undefined || Equal.equals(accounts, accounts)
+                   ? Effect.void
+                   : Effect.fail(new DashboardAccountsChanged()),
+               ),

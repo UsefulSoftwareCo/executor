@@ -1,7 +1,8 @@
-import { activeId } from "@executor-js/sdk";
+import { activeId, isNewFormat } from "@executor-js/sdk";
 import type { AppId } from "@executor-js/sdk";
 import { AsyncResult } from "effect/reactivity";
 import { Failure } from "../components/common.tsx";
+import { useHydrated } from "@executor-js/ui/hooks/hydrated";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AccountNotFound,
@@ -24,6 +25,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Key01Icon } from "@hugeicons/core-free-icons";
 import {
   callToolAtom,
+  checkingAccounts,
   toolDetailAtom,
   toolsAtom,
   toolCatalogAtom,
@@ -67,8 +69,15 @@ function AccountSetup({
   );
 }
 
+const activeAccounts = (entry: RequirementAccounts<DashboardAccount>) => {
+  if (entry.requirement.cardinality !== "many") return entry;
+  const fitting = entry.using.filter((account) => account.provider === entry.requirement.provider);
+  return fitting.length === 0 ? entry : { ...entry, using: fitting };
+};
+
 export function AppTools(props: AppToolsProps) {
-  const readiness = appToolReadiness(props.app, props.requirements);
+  const requirements = props.requirements.map(activeAccounts);
+  const readiness = appToolReadiness(props.app, requirements);
   switch (readiness.state) {
     case "not-deployed":
       return (
@@ -95,7 +104,7 @@ export function AppTools(props: AppToolsProps) {
         </p>
       );
     case "ready":
-      return <LiveAppTools {...props} />;
+      return <LiveAppTools {...props} requirements={requirements} />;
   }
 }
 
@@ -146,6 +155,15 @@ function WriteFailure(props: FailureProps<DashboardError>) {
 }
 
 function LiveAppTools({ app, requirements, selected }: AppToolsProps) {
+  const hydrated = useHydrated();
+  const checking = useAtomValue(checkingAccounts) || !hydrated;
+  const checksAccounts = !isNewFormat(app) && requirements.length > 0;
+  const shown = (scope: "user" | "app") =>
+    Object.fromEntries(
+      requirements
+        .filter((entry) => entry.requirement.scope === scope)
+        .map(({ slot, using }) => [slot, using.map((account) => account.id)]),
+    );
   const navigate = useNavigate();
   const catalog = { app: app.id, version: activeId(app) };
   const atom = toolsAtom(catalog);
@@ -188,11 +206,15 @@ function LiveAppTools({ app, requirements, selected }: AppToolsProps) {
       renderAction={(tool) => (
         <ToolRunner
           key={tool.name}
+          accountsRefreshing={checksAccounts && checking}
           tool={tool.name}
           call={callToolAtom({
             app: app.id,
             version: activeId(app) ?? undefined,
             tool: tool.name,
+            ...(checksAccounts
+              ? { shownAccounts: { app: shown("app"), user: shown("user") } }
+              : {}),
             kind: tool.readOnly === true ? "query" : "mutation",
           })}
           approval={(requestId) => toolRunApprovalAtoms({ app: app.id, requestId })}

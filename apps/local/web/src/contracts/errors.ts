@@ -13,7 +13,7 @@ import type { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import type { HttpClientError } from "effect/http";
 import { pageOutdated } from "@executor-js/dashboard-start/build-change";
 import { Sse } from "effect/encoding";
-import type { LiveConnectionLost } from "./api.ts";
+import type { LiveConnectionLost } from "./page-shown.ts";
 
 type Groups =
   | (typeof LocalAppManagementApi.groups)[keyof typeof LocalAppManagementApi.groups]
@@ -122,6 +122,8 @@ const errorMessage = Match.type<DashboardError>().pipe(
         "Session ended",
         "Restart Executor desktop, or run the CLI’s pair command and open its link.",
       ),
+    DashboardAccountsChanged: () =>
+      message("The linked accounts changed.", "Check the accounts shown and run the tool again."),
     DashboardForbidden: () =>
       message("Open this server directly", "Use the dashboard at http://127.0.0.1:4312."),
     AppNotDeployed: () =>

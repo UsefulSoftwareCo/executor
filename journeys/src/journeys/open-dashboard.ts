@@ -133,6 +133,35 @@ export const serverDown = {
   ],
 } as const satisfies Journey;
 
+export const manyTabs = {
+  id: "open-dashboard.many-tabs",
+  feature: "local.open-dashboard",
+  surface: "local-web",
+  title: "A new dashboard tab loads while seven others are open in the background",
+  instance: "local",
+  proves: ["local.open-dashboard/hidden-tabs-leave-room"],
+  checkpoints: [
+    {
+      id: "first-tab",
+      behavior: "local.open-dashboard/hidden-tabs-leave-room",
+      caption: "The first tab, before seven others are opened",
+      unordered: {
+        items: 'link "Open ',
+        because: "the Apps page lists apps in id order, and Local mints app ids at random",
+      },
+    },
+    {
+      id: "returned",
+      behavior: "local.open-dashboard/hidden-tabs-leave-room",
+      caption: "The first tab is live again once it is shown",
+      unordered: {
+        items: 'link "Open ',
+        because: "the Apps page lists apps in id order, and Local mints app ids at random",
+      },
+    },
+  ],
+} as const satisfies Journey;
+
 export const pageFails = {
   id: "open-dashboard.page-fails",
   feature: "local.open-dashboard",

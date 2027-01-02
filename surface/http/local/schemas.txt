@@ -486,6 +486,8 @@ CredentialsErrorEncoded.recovery.action: string
 CredentialsErrorEncoded.recovery.instructions: string
 CredentialsErrorEncoded.recovery: closed object
 CredentialsErrorEncoded: closed object
+DashboardAccountsChangedEncoded._tag: "DashboardAccountsChanged"
+DashboardAccountsChangedEncoded: closed object
 DashboardForbiddenEncoded description: This browser cannot use the current dashboard address. Open Executor directly at its local dashboard address and return to account setup.
 DashboardForbiddenEncoded._tag: "DashboardForbidden"
 DashboardForbiddenEncoded.message: string

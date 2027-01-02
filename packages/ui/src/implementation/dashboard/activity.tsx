@@ -342,6 +342,8 @@ export const failureReason = (call: ToolCall): string | undefined => {
       return "No account is linked to the app for this call.";
     case "AccountNotFound":
       return "An account the call needed no longer exists.";
+    case "DashboardAccountsChanged":
+      return "The linked accounts changed, so the tool did not run.";
     case "AccountSelectionInvalid":
       return "The linked accounts do not match what the app requires.";
     case "AccountChoiceUnsupported":

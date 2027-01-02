@@ -18,6 +18,7 @@ import {
   appLinkApps,
   callerAccounts,
   linkAccount,
+  localActor,
   requireScopedRequirement,
   unlinkAccount,
 } from "./app-accounts.ts";
@@ -46,7 +47,7 @@ import {
   isDeployed,
   withDeploymentsRead,
 } from "@executor-js/sdk/core";
-import { Effect, Layer, Result, Schema, Stream, Context } from "effect";
+import { Effect, Equal, Layer, Result, Schema, Stream, Context } from "effect";
 import type { SqlClient } from "effect/sql";
 import { ApprovalResponse, approvalElicitation } from "apps/contracts";
 import { type AppUiPages, type UiFailed } from "apps/ui/contracts";
@@ -68,6 +69,7 @@ import {
   DashboardAccess,
   DashboardApi,
   DashboardForbidden,
+  DashboardAccountsChanged,
   DashboardUnauthorized,
   ToolDiscoveryTimedOut,
   OAuthCallbackPath,
@@ -364,6 +366,9 @@ export const dashboard = (
     return {
       apps,
       links,
+      userLinks: all.flatMap(({ app, requirement, account, subject }) =>
+        subject === localActor ? [{ app, requirement, account }] : [],
+      ),
       appLinks,
       accounts: display,
       ...(setup.length === 0 ? {} : { setup }),
@@ -762,12 +767,17 @@ export const dashboard = (
           Effect.tap(() => wakeWebhookSources),
         ),
       )
-      .handle("runTool", ({ params, payload }) =>
+      .handle("runTool", ({ params, payload: { shownAccounts, ...payload } }) =>
         toolCallLog
           .call(
             { source: "dashboard" },
             { app: params.app, tool: payload.tool, kind: payload.kind },
             Effect.andThen(browserOnly(config, auth), resolved(params.app)).pipe(
+              Effect.tap(({ accounts }) =>
+                shownAccounts === undefined || Equal.equals(shownAccounts, accounts)
+                  ? Effect.void
+                  : Effect.fail(new DashboardAccountsChanged()),
+              ),
               Effect.tap(({ app, accounts }) =>
                 recordCallDetails({
                   version:

@@ -179,4 +179,5 @@ export {
   withVariables,
 } from "./implementation/stdio-app.ts";
 export { appOfBeta123 } from "./implementation/retired-local-command.ts";
+export { sendPastLimit } from "./implementation/past-limit.ts";
 export { isolateFetch } from "./implementation/isolate-fetch.ts";

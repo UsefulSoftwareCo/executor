@@ -76,6 +76,7 @@ import {
   unlinkAccountAtom,
 } from "../../contracts/records.ts";
 import { DesktopAppActions, DesktopAppSection } from "@executor-js/ui/dashboard/desktop-app";
+import { ToolDraftScope } from "@executor-js/ui/dashboard/tool-runner";
 import { AppTools } from "./app-tools.tsx";
 import {
   AppOverview,
@@ -250,11 +251,23 @@ function NewFormatSettings({ app }: { readonly app: AppId }) {
   );
 }
 
+const toolLinks = (id: AppId, data: DashboardOverview) => {
+  const accounts = new Map(data.accounts.map((account) => [account.id, account]));
+  const rows = (links: NonNullable<DashboardOverview["userLinks"]>) =>
+    links.flatMap((link) => {
+      const account = accounts.get(link.account);
+      return link.app === id && account !== undefined
+        ? [{ requirement: link.requirement, account }]
+        : [];
+    });
+  return { app: rows(data.appLinks), user: rows(data.userLinks ?? []) };
+};
+
 const noLinkRows = Atom.make(AsyncResult.success([]));
 const todaysLinks = <A extends ReadonlyArray<unknown>, E>(
   atom: Query<A, E>,
-  newFormat: boolean,
-): Query<A, E> => (newFormat ? (noLinkRows as unknown as Query<A, E>) : atom);
+  skip: boolean,
+): Query<A, E> => (skip ? (noLinkRows as unknown as Query<A, E>) : atom);
 
 const newFormatViews: ReadonlySet<AppView> = new Set(["runs", "calls"]);
 
@@ -275,7 +288,6 @@ export function AppDetailPage({
     shouldBlockFn: () => skillDirty && !window.confirm("Discard your unsaved changes?"),
     enableBeforeUnload: skillDirty,
   });
-  usePreload(appAtom(id), appLinksAtom(id), userLinksAtom(id));
   const query = useQuery(appAtom(id));
   const app = Option.isSome(query.data) ? query.data.value.app : listedApp(overview, id);
   const newFormat = app !== undefined && isNewFormat(app);
@@ -284,8 +296,10 @@ export function AppDetailPage({
     ? query.data.value.needsSetup
     : overview.setup?.find((item) => item.app === id);
   const waitingForSetup = needsSetup !== null && needsSetup !== undefined;
-  const appLinks = useQuery(todaysLinks(appLinksAtom(id), newFormat));
-  const userLinks = useQuery(todaysLinks(userLinksAtom(id), newFormat));
+  const skipLists = newFormat || (tab === "tools" && overview.userLinks !== undefined);
+  usePreload(appAtom(id), ...(skipLists ? [] : [appLinksAtom(id), userLinksAtom(id)]));
+  const appLinks = useQuery(todaysLinks(appLinksAtom(id), skipLists));
+  const userLinks = useQuery(todaysLinks(userLinksAtom(id), skipLists));
   const missing = (forEveryone: boolean) => (
     <div className="space-y-3 p-5 text-sm text-muted-foreground">
       <p>
@@ -458,10 +472,13 @@ export function AppDetailPage({
             pending={pending}
           >
             {({ current, appRows, userRows }) => {
-              const linked = {
-                app: withSummaries(appRows, overview.accounts),
-                user: withSummaries(userRows, overview.accounts),
-              };
+              const linked =
+                tab === "tools" && overview.userLinks !== undefined
+                  ? toolLinks(id, overview)
+                  : {
+                      app: withSummaries(appRows, overview.accounts),
+                      user: withSummaries(userRows, overview.accounts),
+                    };
               const requirements = requirementAccounts(current.app, linked);
               const version = String(activeId(current.app));
               const ready = missingRequirements(requirements).length === 0;
@@ -488,8 +505,12 @@ export function AppDetailPage({
                   />,
                 );
               if (tab === "tools")
-                return gate(
-                  <AppTools app={current.app} requirements={requirements} selected={tool} />,
+                return (
+                  <ToolDraftScope key={version}>
+                    {gate(
+                      <AppTools app={current.app} requirements={requirements} selected={tool} />,
+                    )}
+                  </ToolDraftScope>
                 );
               if (tab === "workflows")
                 return gate(<AppResources app={current.app} view="workflows" />);

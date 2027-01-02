@@ -404,9 +404,23 @@ export const invariants = {
   },
   "connect-form-notes-follow-the-format": {
     file: "packages/dashboard-start/test/connect-form-ui.test.ts",
-    rule: "The connect form's notes on where credentials are sent, the line below the fields and the mark beside each secret field, are shown for apps of the earlier format, as their hosts declare. For an app built with apps 2 or later the form shows neither, for pasted values and for a sign-in, whatever hosts its provider lists.",
+    rule: "The connect form shows the earlier format's notice on where credentials are sent, and its marks Hidden from app and Readable by app beside each secret field, only for apps of that format, as their hosts declare. For an app built with apps 2 or later it shows neither that notice nor those marks, for pasted values and for a sign-in, whatever hosts its provider lists. Its own line there promises no limit.",
     whyNoSurface:
       "The journeys' app is built in the earlier format, so no journey opens the connect form of an app built with apps 2. The test renders the form for both formats, with and without hosts.",
+    imports: ["./connect-form-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
+  },
+  "connect-form-new-format-lists-hosts": {
+    file: "packages/dashboard-start/test/connect-form-ui.test.ts",
+    rule: "The connect form of an app built with apps 2 or later says that the app can read the pasted values or the person's sign-in and send them anywhere, and then names the hosts its provider lists, joined as in the earlier format. Without hosts, or with an empty list, it is the first sentence alone. A form that asks for nothing secret has no such line.",
+    whyNoSurface:
+      "The journeys' app is built in the earlier format, so no journey opens the connect form of an app built with apps 2. The test renders the form with one host, several, a wildcard, a port and none.",
+    imports: ["./connect-form-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
+  },
+  "connect-form-new-format-machine-credential": {
+    file: "packages/dashboard-start/test/connect-form-ui.test.ts",
+    rule: "Where an app built with apps 2 or later uses the client credentials grant, nobody signs in: Executor keeps the client secret and the app gets an access token. The connect form therefore has no line about the person's sign-in, on connect and on reconnect, whatever hosts the provider lists. Apps of the earlier format keep their notice.",
+    whyNoSurface:
+      "The journeys' app is built in the earlier format, so no journey opens the connect form of an app built with apps 2. The test renders the form for connect and for reconnect, with and without hosts.",
     imports: ["./connect-form-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
   },
   "dashboard-workflow-start-scoped-first-pages": {
@@ -9167,6 +9181,13 @@ export const invariants = {
     whyNoSurface:
       "The type check names every declared error without a message, so a journey has no simple way to meet one. The test asks the dashboard's own messages about made-up errors.",
     imports: ["../src/contracts/errors.ts"],
+  },
+  "local-hidden-tab-gives-its-connections-back": {
+    file: "apps/local/web/test/page-shown.test.ts",
+    rule: "A hidden Local dashboard tab gives back live connections. An app title read repeats after 15 seconds and gives up after five. When a tab returns, a storage outage or a missing answer is shown after ten seconds.",
+    whyNoSurface:
+      "A title read has to hang, fail or answer at an exact moment. A controlled clock drives the live reads and the deadline.",
+    imports: ["../src/contracts/page-shown.ts"],
   },
   "connect-an-account-opens-its-form": {
     file: "apps/local/web/test/account-connection-link.test.ts",

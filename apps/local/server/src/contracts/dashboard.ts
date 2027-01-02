@@ -33,6 +33,7 @@ import {
   AccountNotFound,
   AccountRequired,
   AccountSelectionInvalid,
+  AppAccounts,
   MarkdownUnavailable,
   AppHostUnavailable,
   DeployLimitReached,
@@ -149,6 +150,11 @@ export const DashboardForbidden = UserFacingError.define({
   },
 });
 export type DashboardForbidden = typeof DashboardForbidden.Type;
+export class DashboardAccountsChanged extends Schema.TaggedError<DashboardAccountsChanged>()(
+  "DashboardAccountsChanged",
+  {},
+  { httpApiStatus: 409, description: "The linked accounts changed." },
+) {}
 export class ToolDiscoveryTimedOut extends Schema.TaggedError<ToolDiscoveryTimedOut>()(
   "ToolDiscoveryTimedOut",
   { app: AppId },
@@ -407,6 +413,9 @@ export const DashboardOverview = Schema.Struct({
       requirements: Schema.optionalKey(Schema.Array(Schema.String)),
     }),
   ),
+  userLinks: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ app: AppId, requirement: Schema.String, account: AccountId })),
+  ),
   appLinks: Schema.Array(
     Schema.Struct({
       app: AppId,
@@ -635,9 +644,11 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
           kind: Schema.optional(ToolKind),
           input: Json,
           version: Schema.optional(VersionId),
+          shownAccounts: Schema.optionalKey(AppAccounts),
         }),
         success: BrowserToolRun,
         error: [
+          DashboardAccountsChanged,
           StorageError,
           CredentialsError,
           AppNotFound,
