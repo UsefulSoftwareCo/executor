@@ -8010,6 +8010,34 @@ export const invariants = {
       "The deploy succeeds either way. Starting today's deploy first only aborts a transaction and records a failed deploy in traces.",
     imports: ["../testing/deploy-routing.ts"],
   },
+  "cloud-new-format-build-retries-without-preview": {
+    file: "apps/hosted/cloud/test/new-format-build-memory.test.ts",
+    rule: "A build of an apps 2 app that ran out of memory on Cloud is made once more without the preview, whose bundle takes several times the memory of the app's own. The app goes live, and the deploy's warning says that its listing shows no preview and why.",
+    whyNoSurface:
+      "Only Cloudflare enforces the builder Worker's memory limit, so no local surface can make a build run out. The test runs the builder's own route and compiler, measures the compiler's memory and stops a build above 128 MB as Cloudflare does.",
+    imports: ["../testing/new-format-build-memory.ts"],
+  },
+  "cloud-new-format-build-memory-retry-is-single": {
+    file: "apps/hosted/cloud/test/new-format-build-memory.test.ts",
+    rule: "Cloud builds an apps 2 app a second time only when the first build ran out of memory, and never a third time. When a limit stops the second build too, the answer says that the build ran out of memory, that no new version went live and what to change, and that deploy made and changed nothing. Any other lost build keeps the answer that the outcome is unknown.",
+    whyNoSurface:
+      "Only Cloudflare enforces the builder Worker's memory limit, so no local surface can make a build run out.",
+    imports: ["../testing/new-format-build-memory.ts"],
+  },
+  "cloud-new-format-deploy-after-build-stays-unknown": {
+    file: "apps/hosted/cloud/test/new-format-build-memory.test.ts",
+    rule: "Once the build is stored, the app's code may run. An app host that runs out of memory from then on leaves the outcome unknown: nothing is built again, and the answer says that the new version may be live.",
+    whyNoSurface:
+      "Only Cloudflare enforces the builder Worker's memory limit, so no local surface can make a build run out.",
+    imports: ["../testing/new-format-build-memory.ts"],
+  },
+  "apps-host-own-build-is-never-retried": {
+    file: "apps/hosted/cloud/test/new-format-build-memory.test.ts",
+    rule: "Local and self-host build apps 2 apps in the process that runs them, so a build without an answer proves nothing about the app. They send each build once and keep the answer that the outcome is unknown.",
+    whyNoSurface:
+      "No self-host or Local run can be made to answer a build with Cloudflare's memory error.",
+    imports: ["../testing/new-format-build-memory.ts"],
+  },
   "cloud-build-memory-retry-is-lean": {
     file: "apps/hosted/cloud/test/lean-retry.test.ts",
     rule: "Cloud compiles an app a second time only when the first build ran out of memory, asks that second build to use less memory, and answers with whatever it gives. A second build stopped by the memory or CPU limit answers with the memory failure. No other failure is retried.",

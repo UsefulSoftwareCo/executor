@@ -8913,6 +8913,8 @@
 @executor-js/sdk  appsPlatformSetting  value: "EXECUTOR_APPS_PLATFORM"
 @executor-js/sdk  boundBuildMessage  const
 @executor-js/sdk  boundBuildMessage  signature: (message: string) => string
+@executor-js/sdk  buildOutOfMemory  const
+@executor-js/sdk  buildOutOfMemory  value: "The build ran out of memory. Executor tried once more, and that build was stopped too. None of the app's code ran and no new version went live, so a version that was live before still is. Memory grows with all the code and data the app imports, .json files included. Import less of a large package, or load large data while the app runs instead of importing it."
 @executor-js/sdk  builtPageSourcePrefix  const
 @executor-js/sdk  builtPageSourcePrefix  value: "ui/dist/"
 @executor-js/sdk  callFailurePresentation  const

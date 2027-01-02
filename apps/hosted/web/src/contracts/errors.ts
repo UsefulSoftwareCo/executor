@@ -1,7 +1,7 @@
 import { CatalogFeedUnavailable } from "@executor-js/catalog/contracts";
 import { failureWords } from "@executor-js/ui/contracts/failure-words";
 import { registryErrorMessage } from "@executor-js/ui/contracts/registry-error";
-import { mayHaveWrittenFailure } from "@executor-js/sdk";
+import { buildOutOfMemory, mayHaveWrittenFailure } from "@executor-js/sdk";
 import type { HostedApi } from "@executor-js/hosted-server/contracts";
 import type {
   HostedAppsHostApi,
@@ -87,8 +87,10 @@ const errorMessage = Match.type<HostedError>().pipe(
     AppSkillNotFound: () => "This skill file is no longer available. Reload the app's skills.",
     VersionNotFound: () => "This version is no longer available. Reload the app and try again.",
     SkillDefinitionInvalid: ({ file }) => `Fix the skill definition in ${file} and deploy again.`,
-    VersionBuildFailed: () =>
-      "The app could not be built. Check its source or try a different catalog entry.",
+    VersionBuildFailed: ({ reason }) =>
+      reason === buildOutOfMemory
+        ? reason
+        : "The app could not be built. Check its source or try a different catalog entry.",
     BuildMemoryExceeded: (error) => `${error.description} ${error.recovery.action}`,
     MarkdownUnavailable: (error) => `${error.description} ${error.recovery.action}`,
     AppHostUnavailable: (error) =>

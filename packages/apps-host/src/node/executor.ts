@@ -43,6 +43,7 @@ import {
   noteDeploymentsUnread,
   AppHostUnavailable,
   BuildMemoryExceeded,
+  failedBeforeSaving,
   setupHelp,
   setupHelpProblems,
   type MarkdownReader,
@@ -310,6 +311,17 @@ const withoutAssurance = <E>(app: App, error: E) =>
           message: `${error.description} ${error.recovery.action}`,
         })
       : error;
+
+const createdNothing = <E>(error: E, removed: boolean) =>
+  Schema.is(VersionBuildFailed)(error) && error.recovery !== undefined
+    ? removed
+      ? new VersionBuildFailed({
+          ...error,
+          message: error.message,
+          recovery: failedBeforeSaving(),
+        })
+      : withoutRecovery(error)
+    : error;
 
 const refusal = (app: Pick<App, "owner" | "name">, reason: string) =>
   new VersionBuildFailed({ owner: app.owner, name: app.name, reason, message: reason });
@@ -962,6 +974,17 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
           ...(redeployed.warnings === undefined ? {} : { warnings: redeployed.warnings }),
         };
       });
+    const orRemoving =
+      (created: Pick<App, "id" | "owner">) =>
+      <A, E, R>(work: Effect.Effect<A, E, R>) =>
+        work.pipe(
+          Effect.catch((error) =>
+            wrapped.apps.remove({ app: created.id, owner: created.owner }).pipe(
+              Effect.isSuccess,
+              Effect.flatMap((removed) => Effect.fail(createdNothing(error, removed))),
+            ),
+          ),
+        );
     const unversionedDeploy: Executor["apps"]["deploy"] = (input) =>
       Effect.gen(function* () {
         const files: SourceFiles =
@@ -1007,9 +1030,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         });
         return yield* activated(plane.deploy({ app: created, files, commit: null })).pipe(
           Effect.flatMap((result) => answered(undefined, result)),
-          Effect.tapError(() =>
-            wrapped.apps.remove({ app: created.id, owner: created.owner }).pipe(Effect.ignore),
-          ),
+          orRemoving(created),
         );
       });
     const deploy: Executor["apps"]["deploy"] = (input) =>
@@ -1362,17 +1383,15 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                 .pipe(Effect.catchTag("Unversioned", () => executor.apps.copy(input)));
             const id = AppId.make(`app_${crypto.randomUUID()}`);
             yield* executor.apps.copyAs({ ...input, id, save: true });
-            const removeCopy = wrapped.apps
-              .remove({ app: id, owner: input.owner })
-              .pipe(Effect.ignore);
+            const copied = { id, owner: input.owner };
             const saved = yield* executor.apps
               .workspace({ app: id, owner: input.owner })
-              .pipe(Effect.tapError(() => removeCopy));
+              .pipe(orRemoving(copied));
             const { format, ...app } = (yield* unversionedDeploy({
               owner: input.owner,
               app: id,
               files: saved.files,
-            }).pipe(Effect.tapError(() => removeCopy))).app;
+            }).pipe(orRemoving(copied))).app;
             return typeof from === "string" || "package" in from ? app : { ...app, format };
           }),
         activate: (input) =>

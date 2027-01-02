@@ -94,6 +94,23 @@ where memory runs out varies between runs, and depends on the code as well as it
 | 6.1 MB | 0 of 7 | 0 of 7 |
 | 6.4 MB | 0 of 7 | 5 of 7 |
 
+Apps for apps 2 and later build in the `AppsBuilder` Worker, one at a time. There, the preview takes
+the most memory: its bundle compiles all of Effect, React and the app from their separate files.
+esbuild's heap at its largest, for the apps in `packages/apps-next/test-apps`:
+
+| Bundle | Memory |
+|---|---|
+| Server code of a small app | 24 to 32 MB |
+| Its page | 12 MB |
+| Its preview | 177 MB |
+| Server code of 200 files and 3.4 MB of TypeScript | 148 MB |
+
+Minifying less, leaving out the metafile or marking Effect free of side effects left the preview
+between 170 and 204 MB. So a build that ran out of memory is made once more without the preview
+(`x-executor-build-lean`), and the deploy warns that the listing shows none. An app without a preview
+builds the same way again, in a new isolate. Moving data from `.ts` into `.json` files saves nothing
+there (131 and 130 MB for 4.6 MB of data).
+
 Do not give esbuild's Go heap a soft limit (`GOMEMLIMIT`). A lean build once had one of 80 MiB.
 Near what a build needs, Go collects almost without pause: a 2.7 MB app that builds in 3 seconds
 without a limit ran into the Worker's 30 second CPU limit with it, and took 96 seconds when allowed

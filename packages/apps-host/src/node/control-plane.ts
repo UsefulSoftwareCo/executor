@@ -37,6 +37,7 @@ import {
   appsMajorOfSource,
   isNewFormatMajor,
   compiledFileFailure,
+  failedBeforeSaving,
   versionBuildFailed,
 } from "@executor-js/sdk/core";
 import type {
@@ -1501,6 +1502,7 @@ export const makeControlPlane = (options: {
         const failed = (
           stage: "source" | "dependencies" | "compile" | "migrate" | "declaration",
           message: string,
+          recovery?: VersionBuildFailed["recovery"],
         ) =>
           new VersionBuildFailed({
             owner: app.owner,
@@ -1508,6 +1510,7 @@ export const makeControlPlane = (options: {
             reason: message,
             stage,
             message: `App build failed at the ${stage} stage: ${message}`,
+            ...(recovery === undefined ? {} : { recovery }),
           });
         const builtInPage = takesBuiltInBuild(files.map((file) => file.path));
         const source = textFiles(
@@ -1544,6 +1547,12 @@ export const makeControlPlane = (options: {
           { concurrency: 2 },
         );
         if (!built.ok) {
+          if (built.error.outOfMemory === true)
+            return yield* failed(
+              "compile",
+              built.error.message,
+              failedBeforeSaving({ id: app.id, hasVersion: undefined }),
+            );
           const tooLarge = built.error.tooLargeFile;
           const refused =
             tooLarge === undefined || source[tooLarge] === undefined

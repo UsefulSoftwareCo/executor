@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/node/control-plane.ts
++++ b/packages/apps-host/src/node/control-plane.ts
+@@ -1648,7 +1648,7 @@
+           yield* Effect.logWarning("The app built with a warning", { app: app.id, warning });
+         yield* deployStep("build stored; asking the app host to describe it");
+         const described = yield* running.describe(app.id, build).pipe(
+-          Effect.mapError(hostFailed),
++          Effect.mapError((error) => failed("compile", error.message)),
+           Effect.timeoutOrElse({
+             duration: Duration.millis(appLoadLimit.ms),
+             orElse: () =>

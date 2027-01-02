@@ -631,6 +631,7 @@ export const buildApp = async (
     readonly builtInPages?: boolean | undefined;
     readonly pageMode?: "files" | "surface" | "surface-then-files" | undefined;
     readonly signal?: AbortSignal | undefined;
+    readonly lean?: boolean | undefined;
   },
 ): Promise<Outcome> => {
   const started = Date.now();
@@ -1106,8 +1107,11 @@ export const buildApp = async (
     let preview: BuiltPreview | undefined;
     let previewWarning: string | undefined;
     if (takesPage && takesPreview(files)) {
-      step("preview build began");
-      if (pageVendor === undefined)
+      step(options.lean === true ? "preview left out" : "preview build began");
+      if (options.lean === true)
+        previewWarning =
+          "The preview (preview.ts) was not built, so the app's listing shows none: the build ran out of memory with it.";
+      else if (pageVendor === undefined)
         previewWarning =
           "The preview (preview.ts) was not built: this Executor ships no page vendor set to build it with.";
       else

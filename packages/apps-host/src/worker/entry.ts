@@ -96,6 +96,7 @@ import {
   platformStops,
   type PlatformStopReport,
   buildOwnerHeader,
+  leanBuildHeader,
   HostPaths,
   type BuildOutcome,
   type RecordsHealth,
@@ -4858,6 +4859,7 @@ export const buildRouteWith =
     const outcome = await fairTurn(owner, (signal) =>
       buildApp(files, {
         signal,
+        lean: request.headers.get(leanBuildHeader) !== null,
         registry: env.NPM_REGISTRY,
         apps: env.APPS_PACKAGE,
         vendor:

@@ -56,6 +56,8 @@ export interface BuildFailure {
   readonly message: string;
   /** The app's own file the build refused to compile because it is over the compiled-file limit. */
   readonly tooLargeFile?: string | undefined;
+  /** The platform stopped the build, and the one retry after it, for using too much memory. */
+  readonly outOfMemory?: true | undefined;
 }
 
 export type BuildOutcome =
@@ -195,6 +197,8 @@ type Route =
 const segment = /^[A-Za-z0-9_-]+$/u;
 
 export const buildOwnerHeader = "x-executor-build-owner";
+/** Asks for a build without the parts an app can go live without, which takes less memory. */
+export const leanBuildHeader = "x-executor-build-lean";
 
 export const HostPaths = {
   build: (build: string) => `/builds/${encodeURIComponent(build)}`,

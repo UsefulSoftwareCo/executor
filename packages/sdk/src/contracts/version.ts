@@ -104,6 +104,13 @@ export const BuildStage = Schema.Literals([
 export const nothingDeployed = "This deploy created and changed nothing.";
 
 /**
+ * What a deploy of an app built with apps 2 or later says when its build, and the one retry after
+ * it, were stopped for using too much memory. The builder only builds: it stores and starts nothing.
+ */
+export const buildOutOfMemory =
+  "The build ran out of memory. Executor tried once more, and that build was stopped too. None of the app's code ran and no new version went live, so a version that was live before still is. Memory grows with all the code and data the app imports, .json files included. Import less of a large package, or load large data while the app runs instead of importing it.";
+
+/**
  * The recovery of a deploy whose build failed before a version was made. `app` is the existing app
  * the deploy was for, with whether it has a version yet where that is known; without one, the
  * deploy was to create it.
