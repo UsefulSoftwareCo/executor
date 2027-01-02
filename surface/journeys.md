@@ -942,6 +942,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `skills.read-skills/local-catalog-instructions` (works): journey `read-skills.mcp`
 - `skills.read-skills/read-skill` (works): journey `read-skills.mcp`
 - `skills.read-skills/unknown-skill` (refuses): journey `read-skills.mcp`
+- `skills.run-script/asks-for-approval` (works): journey `run-script.run`
+- `skills.run-script/changed-script` (refuses): journey `run-script.changed`
+- `skills.run-script/runs-with-input` (works): journey `run-script.run`
 - `tools.execute/built-format-outlives-a-failure` (works): none
 - `tools.execute/chained-calls` (works): journey `execute.chained-mcp`
 - `tools.execute/limits` (refuses): journey `execute.limits-mcp`

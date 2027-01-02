@@ -53,6 +53,7 @@ import * as openDashboard from "./open-dashboard.ts";
 import * as readSkills from "./read-skills.ts";
 import * as renameApp from "./rename-app.ts";
 import * as rotateApiKey from "./rotate-api-key.ts";
+import * as runScript from "./run-script.ts";
 import * as runTool from "./run-tool.ts";
 import * as scheduledRunApprovals from "./scheduled-run-approvals.ts";
 import * as schedules from "./schedules.ts";
@@ -244,6 +245,8 @@ export const journeys: ReadonlyArray<Journey> = [
   execute.errorCli,
   execute.pauseMcp,
   execute.pauseCli,
+  runScript.run,
+  runScript.changed,
   executorApp.manage,
   executorApp.checkOwnAccount,
   executorApp.feedbackOff,

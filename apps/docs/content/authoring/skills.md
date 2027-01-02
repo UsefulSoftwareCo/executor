@@ -22,6 +22,7 @@ Create one folder per skill under `skills/` containing a required `SKILL.md` and
 
 - Each `SKILL.md` starts with YAML frontmatter containing `name` (must match the directory name) and `description`.
 - Optional frontmatter keys are `license`, `compatibility`, `metadata`, and `allowed-tools`. The parsed skill exposes string entries from `metadata` and joins a YAML list of tool names with spaces. The original `SKILL.md` retains all fields, including nested maps and lists.
+- Put programs that agents run often in `scripts/`, such as `skills/triage/scripts/open-issues.js`. An agent runs one with [`execute`](/docs/mcp/code-mode#run-a-script-saved-in-a-skill), which binds the caller's JSON value to `input`. Describe that input in `SKILL.md`, and check it at the top of the script.
 - Omit `skills` from `defineApp` to load `skills/` automatically. If you supply an explicit `skills` array in `defineApp` (including `[]`), it replaces automatic discovery—call `folderSkills({ files: ctx.files })` (or `{ files: ctx.files, path: "guides" }`) from `apps/skills` to include packaged folders alongside other skills.
 
 ### 2. Load remote skills lazily with `dynamicSkills`

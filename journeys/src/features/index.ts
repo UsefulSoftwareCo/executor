@@ -60,6 +60,7 @@ import { feature as toolsFindAndCall } from "./tools/find-and-call.ts";
 import { feature as toolsRunTool } from "./tools/run-tool.ts";
 import { feature as skillsEditSkills } from "./skills/edit-skills.ts";
 import { feature as skillsReadSkills } from "./skills/read-skills.ts";
+import { feature as skillsRunScript } from "./skills/run-script.ts";
 import { feature as automationSchedules } from "./automation/schedules.ts";
 import { feature as automationWebhookSetup } from "./automation/webhook-setup.ts";
 import { feature as automationWebhooks } from "./automation/webhooks.ts";
@@ -144,7 +145,7 @@ export const featureMap: FeatureMap = {
     accountsOauthClients,
   ],
   tools: [toolsBrowseTools, toolsExecute, toolsExecutorApp, toolsFindAndCall, toolsRunTool],
-  skills: [skillsEditSkills, skillsReadSkills],
+  skills: [skillsEditSkills, skillsReadSkills, skillsRunScript],
   automation: [
     automationSchedules,
     automationWebhookSetup,
