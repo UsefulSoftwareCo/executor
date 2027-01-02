@@ -142,6 +142,7 @@ export const makeWorkflowRuns = (
   crypto: HostCrypto,
   declarations: Declarations,
   backend?: WorkflowRuntime,
+  resolveAccountEach?: ReturnType<typeof makeOAuth>["resolveSelectedEach"],
 ) => {
   const db = database(storage);
   const read = (run: WorkflowRunId, app?: AppId) =>
@@ -232,7 +233,7 @@ export const makeWorkflowRuns = (
         return yield* failure(row.status === "terminated" ? "terminated" : "conflict");
       const state = yield* captured(row);
       return {
-        ...(yield* resolveForRun(state, resolveAccount).pipe(
+        ...(yield* resolveForRun(state, resolveAccount, resolveAccountEach).pipe(
           Effect.provideService(CurrentActor, state.actor),
         )),
         hostApi: declarations.hostApi(state.version),
@@ -468,7 +469,7 @@ export const makeWorkflowRuns = (
       let row = yield* find();
       if (row === null) {
         const state = inherited ?? (yield* snapshot(db, input));
-        const bound = yield* resolve(state, resolveAccount).pipe(
+        const bound = yield* resolve(state, resolveAccount, undefined, resolveAccountEach).pipe(
           Effect.provideService(CurrentActor, actor),
         );
         const parsed = yield* safe(

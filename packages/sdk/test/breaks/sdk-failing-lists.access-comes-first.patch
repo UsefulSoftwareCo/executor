@@ -1,10 +1,17 @@
 --- a/packages/sdk/src/implementation/listings.ts
 +++ b/packages/sdk/src/implementation/listings.ts
-@@ -670,7 +670,6 @@
+@@ -734,11 +734,9 @@
          const checkedAt = yield* Clock.currentTimeMillis;
          const age = checkedAt - kept.value.at;
          if (age >= 0 && age < policy.freshMillis) {
--          yield* authorize;
-           yield* Effect.annotateCurrentSpan("executor.declarations.cache", "failed");
-           if (checkedAt >= kept.value.retryAt) yield* refresh(0);
-           return yield* Effect.fail(kept.value.error);
+-          if ((yield* authorize) === "ready") {
+-            yield* Effect.annotateCurrentSpan("executor.declarations.cache", "failed");
+-            if (checkedAt >= kept.value.retryAt) yield* refresh(0);
+-            return yield* Effect.fail(kept.value.error);
+-          }
++          yield* Effect.annotateCurrentSpan("executor.declarations.cache", "failed");
++          if (checkedAt >= kept.value.retryAt) yield* refresh(0);
++          return yield* Effect.fail(kept.value.error);
+         }
+       }
+       const shared = (load: PendingLoad | undefined) =>

@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -659,6 +659,7 @@
+               error: outcome.failure,
+             });
+         }
++        if (failed[0] !== undefined) return yield* Effect.fail(failed[0].error);
+         if (accounts.length > 0 && resolved.length === 0 && failed[0] !== undefined)
+           return yield* Effect.fail(failed[0].error);
+         for (const entry of failed)

@@ -11825,6 +11825,18 @@ export const invariants = {
       "No test host can make the database refuse one step of a deploy. The test runs the real deploy path and storage with a stand-in for the compiler.",
     imports: ["../testing/failed-deploys.ts"],
   },
+  "many-account-slot-isolates-oauth-failure": {
+    file: "packages/sdk/test/multi-account-oauth-isolation.test.ts",
+    rule: "In a many-account slot, one account whose OAuth grant expired or failed renewal is isolated as degraded while healthy accounts still resolve and check as partial, whereas a single-account slot, a many-account slot with zero healthy accounts, or a storage/authorization failure still fails.",
+    whyNoSurface:
+      "Testing live token renewal refusal, transient OAuthRenewalFailed, single-account vs many-account slots, and StorageError non-isolation directly against resolveWithDegraded and usableSelected requires an in-process OAuth stand-in and controlled clock.",
+    imports: [
+      "../testing/oauth-callbacks.ts",
+      "../src/contracts/oauth.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/tools.ts",
+    ],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;

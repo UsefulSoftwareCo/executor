@@ -3434,6 +3434,13 @@ export const makeOAuth = (
     readonly account: StoredAccount;
     readonly provider: ProviderDefinition;
   };
+  type UsableSelectionSlot = {
+    readonly required: {
+      readonly cardinality: "one" | "many";
+      readonly definition: ProviderDefinition;
+    };
+    readonly accounts: ReadonlyArray<StoredAccount>;
+  };
   const grantedIds = (checks: ReadonlyArray<UsableCheck>) => [
     ...new Set(
       checks
@@ -3446,35 +3453,41 @@ export const makeOAuth = (
       ? Effect.succeed([])
       : query(() => db.findMany("oauthGrants", { where: (b) => b("id", "in", ids) }))
     ).pipe(Effect.map((rows) => new Map(rows.map((row) => [row.id, row] as const))));
+  const usableOne = ({ account, provider }: UsableCheck, grants: ReadonlyMap<string, GrantRow>) =>
+    Effect.gen(function* () {
+      yield* Effect.annotateCurrentSpan("oauth.provider.id", account.provider);
+      const reconnect = (reason: ReconnectReason) =>
+        Effect.map(reconnectRequired("oauth.usable", account.id, reason), Result.fail);
+      if (provider.auth[account.method]?.type === "secrets") {
+        if (pointsToOnePassword(account.encryptedCredentials))
+          return yield* reconnect("one_password");
+        return Result.succeed<void>(undefined);
+      }
+      const row = grants.get(account.id);
+      if (row === undefined) return yield* reconnect("grant_missing");
+      if (row.status === "reconnect") return yield* reconnect("grant_unusable");
+      if (!row.status.startsWith("ready_")) return Result.succeed<void>(undefined);
+      const now = yield* Clock.currentTimeMillis;
+      const grant = yield* decrypt(account.id, row.encrypted, OAuthGrant);
+      const renewable = grant.grant === "client_credentials" || grant.refreshToken !== undefined;
+      if (
+        grant.expiresAt === undefined ||
+        grant.expiresAt > now + 30_000 ||
+        (!renewable && grant.expiresAt > now)
+      )
+        return Result.succeed<void>(undefined);
+      if (!renewable) return yield* reconnect("not_renewable");
+      if (protocol === undefined) return yield* reconnect("renewal_unconfigured");
+      const paused = grant.expiresAt > now ? undefined : renewalPaused(grant, now);
+      if (paused !== undefined) return yield* reconnect(paused);
+      return Result.succeed<void>(undefined);
+    });
   const usableWith = (checks: ReadonlyArray<UsableCheck>, grants: ReadonlyMap<string, GrantRow>) =>
     Effect.gen(function* () {
       yield* Effect.annotateCurrentSpan("oauth.usable.accounts", checks.length);
-      for (const { account, provider } of checks) {
-        yield* Effect.annotateCurrentSpan("oauth.provider.id", account.provider);
-        const reconnect = (reason: ReconnectReason) =>
-          reconnectRequired("oauth.usable", account.id, reason);
-        if (provider.auth[account.method]?.type === "secrets") {
-          if (pointsToOnePassword(account.encryptedCredentials))
-            return yield* reconnect("one_password");
-          continue;
-        }
-        const row = grants.get(account.id);
-        if (row === undefined) return yield* reconnect("grant_missing");
-        if (row.status === "reconnect") return yield* reconnect("grant_unusable");
-        if (!row.status.startsWith("ready_")) continue;
-        const now = yield* Clock.currentTimeMillis;
-        const grant = yield* decrypt(account.id, row.encrypted, OAuthGrant);
-        const renewable = grant.grant === "client_credentials" || grant.refreshToken !== undefined;
-        if (
-          grant.expiresAt === undefined ||
-          grant.expiresAt > now + 30_000 ||
-          (!renewable && grant.expiresAt > now)
-        )
-          continue;
-        if (!renewable) return yield* reconnect("not_renewable");
-        if (protocol === undefined) return yield* reconnect("renewal_unconfigured");
-        const paused = grant.expiresAt > now ? undefined : renewalPaused(grant, now);
-        if (paused !== undefined) return yield* reconnect(paused);
+      for (const check of checks) {
+        const result = yield* usableOne(check, grants);
+        if (Result.isFailure(result)) return result.failure;
       }
     }).pipe(
       Effect.withSpan("oauth.usable"),
@@ -3482,11 +3495,70 @@ export const makeOAuth = (
         Schema.is(OAuthReconnectRequired)(checked) ? Effect.fail(checked) : Effect.void,
       ),
     );
+  const usableSelectionWith = (
+    slots: ReadonlyArray<UsableSelectionSlot>,
+    grants: ReadonlyMap<string, GrantRow>,
+  ) =>
+    Effect.gen(function* () {
+      const checked = new Map<AccountId, Result.Result<void, OAuthReconnectRequired>>();
+      const checkAccount = (account: StoredAccount, provider: ProviderDefinition) =>
+        Effect.gen(function* () {
+          const cached = checked.get(account.id);
+          if (cached !== undefined) return cached;
+          const result = yield* usableOne({ account, provider }, grants);
+          checked.set(account.id, result);
+          return result;
+        });
+      yield* Effect.annotateCurrentSpan(
+        "oauth.usable.accounts",
+        slots.reduce((total, { accounts }) => total + accounts.length, 0),
+      );
+      let partial = false;
+      for (const { required, accounts } of slots) {
+        if (required.cardinality === "many") {
+          if (accounts.length === 0) continue;
+          let usableCount = 0;
+          let firstFailure: OAuthReconnectRequired | undefined;
+          for (const account of accounts) {
+            const result = yield* checkAccount(account, required.definition);
+            if (Result.isSuccess(result)) usableCount += 1;
+            else if (firstFailure === undefined) firstFailure = result.failure;
+          }
+          if (usableCount === 0 && firstFailure !== undefined) return firstFailure;
+          if (firstFailure !== undefined) partial = true;
+          continue;
+        }
+        for (const account of accounts) {
+          const result = yield* checkAccount(account, required.definition);
+          if (Result.isFailure(result)) return result.failure;
+        }
+      }
+      return partial ? ("partial" as const) : ("ready" as const);
+    }).pipe(
+      Effect.withSpan("oauth.usable"),
+      Effect.flatMap((checked) =>
+        Schema.is(OAuthReconnectRequired)(checked) ? Effect.fail(checked) : Effect.succeed(checked),
+      ),
+    );
+  const selectionChecks = (slots: ReadonlyArray<UsableSelectionSlot>): ReadonlyArray<UsableCheck> =>
+    slots.flatMap(({ required, accounts }) =>
+      accounts.map((account) => ({ account, provider: required.definition })),
+    );
   const usableAll = (checks: ReadonlyArray<UsableCheck>) =>
     Effect.flatMap(usableGrants(grantedIds(checks)), (grants) => usableWith(checks, grants));
   const usableEach = (selections: ReadonlyArray<ReadonlyArray<UsableCheck>>) =>
     Effect.flatMap(usableGrants(grantedIds(selections.flat())), (grants) =>
       Effect.forEach(selections, (checks) => Effect.result(usableWith(checks, grants))),
+    );
+  const usableSelected = (slots: ReadonlyArray<UsableSelectionSlot>) =>
+    Effect.flatMap(usableGrants(grantedIds(selectionChecks(slots))), (grants) =>
+      usableSelectionWith(slots, grants),
+    );
+  const usableSelectedEach = (selections: ReadonlyArray<ReadonlyArray<UsableSelectionSlot>>) =>
+    Effect.flatMap(
+      usableGrants(grantedIds(selections.flatMap((slots) => selectionChecks(slots)))),
+      (grants) =>
+        Effect.forEach(selections, (slots) => Effect.result(usableSelectionWith(slots, grants))),
     );
 
   const authorized = (accounts: readonly StoredAccount[]) =>
@@ -3566,7 +3638,7 @@ export const makeOAuth = (
       selectionAuthority(use, selection),
       selection.map(({ account }) => account),
     );
-  const resolveSelected = (
+  const resolveSelectedEach = (
     use: Exclude<CredentialUse, { readonly kind: "check" }>,
     selected: ReadonlyArray<
       {
@@ -3587,21 +3659,47 @@ export const makeOAuth = (
           : [yield* authority, supplied];
       const recheck = selectionAuthorized(use, selected);
       return yield* Effect.forEach(selected, ({ account, provider }) =>
-        Effect.gen(function* () {
-          const credential = yield* resolveAuthorized(
-            use.kind,
-            account,
-            provider,
-            checked,
-            { contested: false },
-            undefined,
-            recheck,
-          );
-          return (definition: ProviderDefinition) =>
-            invocationAccount(account, definition, credential, firstPartyClients);
-        }),
+        resolveAuthorized(
+          use.kind,
+          account,
+          provider,
+          checked,
+          { contested: false },
+          undefined,
+          recheck,
+        ).pipe(
+          Effect.map(
+            (credential) =>
+              Result.succeed((definition: ProviderDefinition) =>
+                invocationAccount(account, definition, credential, firstPartyClients),
+              ) as Result.Result<
+                (definition: ProviderDefinition) => ReturnType<typeof invocationAccount>,
+                OAuthReconnectRequired | OAuthRenewalFailed
+              >,
+          ),
+          Effect.catchTags({
+            OAuthReconnectRequired: (error) => Effect.succeed(Result.fail(error)),
+            OAuthRenewalFailed: (error) => Effect.succeed(Result.fail(error)),
+          }),
+        ),
       ).pipe(Effect.provideService(GrantReadAhead, readAhead));
     });
+  const resolveSelected = (
+    use: Exclude<CredentialUse, { readonly kind: "check" }>,
+    selected: ReadonlyArray<
+      {
+        readonly account: StoredAccount;
+        readonly provider: ProviderDefinition;
+      } & AccountUses
+    >,
+    authority: Effect.Effect<
+      ReadonlySet<AccountId> | undefined,
+      StorageError | AccountUseRefused
+    > = selectionAuthority(use, selected),
+  ) =>
+    Effect.flatMap(resolveSelectedEach(use, selected, authority), (results) =>
+      Effect.forEach(results, Effect.fromResult),
+    );
   const selectionGrants = (
     selected: ReadonlyArray<{
       readonly account: StoredAccount;
@@ -3841,10 +3939,13 @@ export const makeOAuth = (
     findOAuth,
     resolve: (account: StoredAccount, provider: ProviderDefinition) => resolve(account, provider),
     resolveSelected,
+    resolveSelectedEach,
     renewRejected,
     brokeredAccounts,
     usableAll,
     usableEach,
+    usableSelected,
+    usableSelectedEach,
     revokeRemoved,
     revokeGrant,
   };

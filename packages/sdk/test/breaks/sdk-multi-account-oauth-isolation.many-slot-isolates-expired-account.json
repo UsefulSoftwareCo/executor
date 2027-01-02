@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "One expired or failing OAuth account in a many-account slot would abort credential resolution for the whole app, locking out healthy accounts linked to the same slot."
+}
