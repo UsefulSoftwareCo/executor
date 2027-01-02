@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Dropping the closed flag publishes an open document, so undeclared keys are accepted and the strict test's additionalProperties assertion fails."
+}
