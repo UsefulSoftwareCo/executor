@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log-turns.ts b/apps/hosted/server/src/implementation/tool-call-log-turns.ts
+--- a/apps/hosted/server/src/implementation/tool-call-log-turns.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-turns.ts
+@@ -36,7 +36,7 @@
+         Effect.andThen(takeTurn(sql, organization, limits.atOnce)),
+         Effect.flatMap((taken) => {
+           reading.started = taken;
+-          return taken ? Effect.asSome(read) : Effect.succeedNone;
++          return taken || !taken ? Effect.asSome(read) : Effect.succeedNone;
+         }),
+       ),
+     );

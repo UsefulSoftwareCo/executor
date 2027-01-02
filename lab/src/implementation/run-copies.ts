@@ -15,6 +15,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { readdir, rm } from "node:fs/promises";
 import { hostname, setPriority, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
@@ -134,6 +135,13 @@ export const makeRunCopy = (prefix: string, within = tmpdir()) => {
     return directory ?? mkdtempSync(join(within, prefix));
   }
   return directory ?? mkdtempSync(join(within, prefix));
+};
+
+export const removeRunCopy = async (directory: string) => {
+  const names = stat(directory)?.isDirectory() === true ? await readdir(directory) : [];
+  for (const name of names)
+    if (name !== recordFile) await rm(join(directory, name), { recursive: true, force: true });
+  await rm(directory, { recursive: true, force: true });
 };
 
 const decodeRun = Schema.decodeUnknownOption(Schema.fromJsonString(Run));

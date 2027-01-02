@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A host without a builder of its own sends a build without an answer again."
+}

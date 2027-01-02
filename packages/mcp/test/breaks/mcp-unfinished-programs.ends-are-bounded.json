@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If ended approvals are kept without limit, a server without programs, which removes none by age, holds on to them all."
+}

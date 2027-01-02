@@ -18,8 +18,12 @@ const detail = Schema.Literals([
 ]);
 
 const kernelLine = Schema.Literals([
-  "Out of memory: Killed process 75890 (chrome-headless) total-vm:1518373304kB",
-  "Out of memory: Killed process 20437 (workerd) total-vm:16612512kB",
+  "oom-kill:constraint=CONSTRAINT_NONE,task_memcg=/user.slice/session-33.scope,task=chrome-headless,pid=75890,uid=1000",
+  "oom-kill:constraint=CONSTRAINT_NONE,task_memcg=/system.slice/docker-ee8c1f0338b3.scope,task=workerd,pid=20437,uid=1000",
+]);
+const place = Schema.Literals([
+  "1 in the run's own cgroup /user.slice/session-33.scope, which holds every journey of the run",
+  "in the container executor-lab-1f0338b36e14, which this journey started",
 ]);
 
 tests(declarations, {
@@ -31,11 +35,17 @@ tests(declarations, {
       detail,
       aborted: Schema.Array(request).check(Schema.isBetweenLength(0, 2)),
       count: Schema.Literals([0, 1, 2, 3]),
+      allSuspected: Schema.Boolean,
+      places: Schema.Array(place).check(Schema.isBetweenLength(1, 2)),
       lines: Schema.Array(kernelLine).check(Schema.isBetweenLength(0, 2)),
     },
-    ({ passed, kind, at, detail, aborted, count, lines }) =>
+    ({ passed, kind, at, detail, aborted, count, allSuspected, places, lines }) =>
       Effect.sync(() => {
-        const kills = { count, lines: count === 0 ? [] : lines };
+        const suspected = allSuspected ? count : 0;
+        const kills =
+          count === 0
+            ? { count, suspected, places: [], lines: [] }
+            : { count, suspected, places, lines };
         const verdict = journeyVerdict(
           passed ? { passed } : { passed, surfaced: { at, kind }, detail },
           aborted,
@@ -52,10 +62,14 @@ tests(declarations, {
         expect(verdict.status).toBe("failed");
         if (verdict.status !== "failed") return;
         expect(verdict.failure).toEqual({ at: passed ? "end" : at, kind: "environment" });
-        expect(verdict.detail).toContain("for lack of memory while this journey ran");
+        expect(verdict.detail).toContain("so this run has no verdict on the product");
+        if (allSuspected) expect(verdict.detail).not.toContain("The kernel killed");
+        else expect(verdict.detail).toContain("for lack of memory while this journey ran");
         expect(verdict.detail).toContain("no verdict, whether it passed or failed");
         for (const line of kills.lines) expect(verdict.detail).toContain(`kernel: ${line}`);
-        if (kills.lines.length === 0) expect(verdict.detail).toContain("/proc/vmstat counted");
+        for (const place of kills.places) expect(verdict.detail).toContain(`killed: ${place}`);
+        if (kills.lines.length === 0)
+          expect(verdict.detail).toContain("The kernel log is not readable here");
         if (!passed) {
           expect(verdict.detail).toContain(`${kind} at ${at}`);
           expect(verdict.detail).toContain(detail);

@@ -132,7 +132,7 @@ const mainEdits = [
   [`      appDomains.status,\n`, `      appDomains.status,\n      cloudAppsHostUi,\n`],
   [
     `    return {\n      ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),\n`,
-    `    return {\n      ...appsHostAccountsRpc(executor, memoMap),\n      ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),\n`,
+    `    return {\n      ...appsHostAccountsRpc(executor, memoMap, reportErrors),\n      ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),\n`,
   ],
   [
     `          ? HttpRouter.add(\n              "GET",\n              route,\n              forwardWhenNamed(appAuthDecision)(appUi.signIn(dashboard(null))),\n            ).pipe(\n`,

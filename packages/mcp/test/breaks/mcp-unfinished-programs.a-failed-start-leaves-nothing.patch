@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/executions.ts b/packages/mcp/src/implementation/executions.ts
+index f3db89c995..33f76648c2 100644
+--- a/packages/mcp/src/implementation/executions.ts
++++ b/packages/mcp/src/implementation/executions.ts
+@@ -929,7 +929,7 @@ export const makeExecutions = (
+               if (origin === "execute") live.held.add(run.progress.held);
+               return watch(run).pipe(
+                 Effect.andThen(restore(Effect.andThen(starting, running))),
+-                Effect.onError(() => stop(run)),
++                Effect.onInterrupt(() => stop(run)),
+               );
+             }),
+           );

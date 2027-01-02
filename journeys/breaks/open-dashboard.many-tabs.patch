@@ -1,0 +1,12 @@
+diff --git a/apps/local/web/src/contracts/api.ts b/apps/local/web/src/contracts/api.ts
+--- a/apps/local/web/src/contracts/api.ts
++++ b/apps/local/web/src/contracts/api.ts
+@@ -76,7 +76,7 @@
+             : AsyncResult.fail(frame.error),
+         ),
+       );
+-      const stream = page.hidden
++      const stream = false
+         ? whileHidden(live, name === "app")
+         : returning
+           ? onReturn(live)

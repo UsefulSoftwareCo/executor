@@ -144,6 +144,14 @@ export const toolCallSteps = {
     "How a list of tool calls is read where one database thread serves every request and no statement can be stopped (PGlite). Other requests wait for the statement that is running, so a step aims at stepMs and starts small enough for a disk that has nothing cached. The whole range is read at once only when Postgres expects it to cost no more than wholeCost, about a thousand pages read in order. Counting stops after countMs. A request runs several statements, so after each step the log waits pauseMs for them.",
 } as const;
 
+export const toolCallTurns = {
+  atOnce: 3,
+  waitMs: 45_000,
+  retryMs: 500,
+  reason:
+    "How many reads of the tool call log one organization runs at once. Each keeps a database connection for up to several seconds, and every organization shares those. A read that finds all atOnce turns taken tries again about every retryMs, and fails as busy after waitMs, before clients that allow a request a minute give up.",
+} as const;
+
 export const ToolCallLogBusy = UserFacingError.define({
   tag: "ToolCallLogBusy",
   status: 503,

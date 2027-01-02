@@ -8,7 +8,7 @@ import {
 import * as AlchemyPlugin from "@alchemy.run/cloudflare-runtime/core/Plugin";
 import { Internet, InternetLive } from "@alchemy.run/cloudflare-runtime/core/globals/Internet";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ConfigProvider, Duration, Effect, FileSystem, Layer, Path, Schema } from "effect";
+import { ConfigProvider, Duration, Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import type { BuildFailure } from "../contracts/host-api.ts";
 import {
@@ -30,6 +30,7 @@ import {
   copyShippedVendorSetsIntoTheInstanceStore,
 } from "./host-client.ts";
 import { localProcesses } from "./local-process.ts";
+import { appWorkerIdleSeconds, appWorkerLimit } from "@executor-js/sdk/app-workers";
 import { appsPackage, hostModules, shippedVendor } from "./host-modules.ts";
 import { PAGE_VENDOR_FILE } from "../contracts/page-vendor.ts";
 import { shippedPageFiles } from "./page-vendor-files.ts";
@@ -134,6 +135,8 @@ export const startAppsHost = (options: {
       yield* shippedPageFiles(shippedDirectory),
     );
     const limits = options.hostLimits ?? defaultHostLimits;
+    const workers = yield* appWorkerLimit;
+    const idleSeconds = yield* appWorkerIdleSeconds;
     const secret = crypto.randomUUID();
     const services = yield* Effect.context<never>();
     const output = (text: string) => {
@@ -205,6 +208,8 @@ export const startAppsHost = (options: {
           JsonBinding.local("WAKE_LIMIT_PER_HOUR", limits.wakesPerHour),
           JsonBinding.local("WAKE_SPACING_MS", limits.wakeSpacingMs),
           JsonBinding.local("STARTS_AT_ONCE", limits.startsAtOnce),
+          JsonBinding.local("APP_WORKERS", Option.getOrNull(workers)),
+          JsonBinding.local("APP_WORKER_IDLE_SECONDS", Option.getOrNull(idleSeconds)),
           JsonBinding.local("FIRST_RESPONSE_MS", limits.firstResponseMs),
           JsonBinding.local("FIRST_RESPONSE_CEILING_MS", limits.firstResponseCeilingMs),
           JsonBinding.local("DATABASE_BYTES_LIMIT", limits.databaseBytes),

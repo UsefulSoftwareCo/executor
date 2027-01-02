@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/remote-app-runner.ts
++++ b/packages/sdk/src/implementation/remote-app-runner.ts
+@@ -524,7 +524,7 @@
+           if (called)
+             return room === undefined || !isLarge(answer) || !fitsInMessage(answer)
+               ? Effect.succeed(answer)
+-              : packInParts(answer).pipe(Effect.flatMap(keptUntil(room)));
++              : packInParts(answer);
+           return packs === undefined || answer.length < largeAnswerChars
+             ? Effect.succeed(answer)
+             : packs === "parts"

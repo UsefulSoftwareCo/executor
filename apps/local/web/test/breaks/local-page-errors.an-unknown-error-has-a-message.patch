@@ -1,0 +1,12 @@
+diff --git a/apps/local/web/src/contracts/errors.ts b/apps/local/web/src/contracts/errors.ts
+index 5a27473380..a8fc4bdb73 100644
+--- a/apps/local/web/src/contracts/errors.ts
++++ b/apps/local/web/src/contracts/errors.ts
+@@ -399,6 +399,6 @@ const messageOf = (error: DashboardError): FailureMessage => {
+ export const failureMessage = (cause: Cause.Cause<PageError>): FailureMessage =>
+   Option.match(Cause.findErrorOption(cause), {
+     onSome: (error) =>
+-      isRefusal(error) ? unfinished() : failureWords(FailureMessage, error, messageOf, unfinished),
++      isRefusal(error) ? unfinished() : messageOf(error),
+     onNone: unfinished,
+   });

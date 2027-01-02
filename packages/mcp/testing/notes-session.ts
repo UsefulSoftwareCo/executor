@@ -13,7 +13,7 @@ const notes = {
   name: "Notes",
   activeVersion: version,
 };
-const protocol = "2025-06-18";
+const defaultProtocol = "2025-06-18";
 const keptCharacters = 200_000;
 
 const read = async (response: Response, answered: { characters: number; largestPiece: number }) => {
@@ -34,6 +34,7 @@ export const notesSession = (
   mode: "model" | "native" | "automatic",
   limits: Partial<McpLimits> = {},
   toolMode: ToolMode = defaultToolMode,
+  protocol: string = defaultProtocol,
 ) =>
   Effect.gen(function* () {
     const unused = Effect.die("not used by this test");
@@ -108,13 +109,33 @@ export const notesSession = (
       },
       {},
     );
-    const ask = (method: string, params: unknown) =>
-      send(1, method, params, {
-        "mcp-session-id": session,
-        "mcp-protocol-version": protocol,
-      });
+    const ask = (method: string, params: object) =>
+      protocol >= "2026-07-28"
+        ? send(
+            1,
+            method,
+            {
+              ...params,
+              _meta: {
+                "io.modelcontextprotocol/protocolVersion": protocol,
+                "io.modelcontextprotocol/clientCapabilities": {},
+                "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+              },
+            },
+            {
+              "mcp-protocol-version": protocol,
+              "mcp-method": method,
+              ...("uri" in params ? { "mcp-name": String(params.uri) } : {}),
+              ...("name" in params ? { "mcp-name": String(params.name) } : {}),
+            },
+          )
+        : send(1, method, params, {
+            "mcp-session-id": session,
+            "mcp-protocol-version": protocol,
+          });
     return {
       http: host.http,
+      programs: host.programs,
       call: (name: string, args: unknown) =>
         Effect.map(ask("tools/call", { name, arguments: args }), ({ text }) => text),
       measured: (name: string, args: unknown) =>
@@ -126,6 +147,7 @@ export const notesSession = (
           }),
         ),
       list: Effect.map(ask("tools/list", {}), ({ text }) => text),
+      prompt: (name: string) => Effect.map(ask("prompts/get", { name }), ({ text }) => text),
       read: (uri: string) => Effect.map(ask("resources/read", { uri }), ({ text }) => text),
     };
   });

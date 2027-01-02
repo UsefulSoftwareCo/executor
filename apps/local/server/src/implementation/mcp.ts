@@ -27,6 +27,7 @@ import {
   refusedMcpRequest,
   type McpBackend,
   type McpLimits,
+  nativePageNotFound,
 } from "@executor-js/mcp";
 import { recordCallDetails, type ToolCallCaller } from "@executor-js/sdk/tool-call-log";
 import type { LocalToolCallLog } from "./tool-call-log.ts";
@@ -45,6 +46,7 @@ import {
   type ToolInvocationOptions,
   type ToolKind,
   type ToolName,
+  type ToolPending,
   type ToolResumeResult,
 } from "@executor-js/sdk/core";
 import { appVersion, versionRequirementAccounts } from "./app-accounts.ts";
@@ -192,7 +194,7 @@ export const localMcpBackend = <G extends Error>(
     });
   const recordResume = <E, R>(
     requestId: ApprovalRequestId,
-    work: Effect.Effect<ToolResumeResult, E, R>,
+    work: Effect.Effect<ToolResumeResult | typeof ToolPending.Type, E, R>,
   ) =>
     Effect.gen(function* () {
       if (log === undefined || (yield* LoggedMcpCall)) return yield* work;
@@ -330,7 +332,7 @@ export const localMcp = (
                 readPage: (input: { readonly slug: string; readonly uri: string }) =>
                   Effect.flatMap(
                     RequestBackend,
-                    (b) => b.nativeApps?.readPage(input) ?? Effect.succeed(undefined),
+                    (b) => b.nativeApps?.readPage(input) ?? Effect.succeed(nativePageNotFound),
                   ),
                 served: Effect.flatMap(
                   RequestBackend,

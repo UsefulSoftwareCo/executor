@@ -1,0 +1,20 @@
+diff --git a/packages/apps-host/src/node/page-serve.ts b/packages/apps-host/src/node/page-serve.ts
+--- a/packages/apps-host/src/node/page-serve.ts
++++ b/packages/apps-host/src/node/page-serve.ts
+@@ -113,14 +113,14 @@
+ const stylesheetReferences = (text: string) => {
+   const references: Array<string> = [];
+   const opening = /url\(\s*/giu;
+-  const quoted = /(?:"([^"]*)"|'([^']*)')\s*\)/uy;
++  const quoted = /"([^"]*)"\s*\)/uy;
+   const bare = /([^)\s]*)\s*/uy;
+   let unclosedUntil = 0;
+   while (opening.exec(text) !== null) {
+     quoted.lastIndex = opening.lastIndex;
+     const value = quoted.exec(text);
+     if (value !== null) {
+-      references.push((value[1] ?? value[2] ?? "").trim());
++      references.push((value[1] ?? "").trim());
+       opening.lastIndex = quoted.lastIndex;
+       continue;
+     }

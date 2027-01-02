@@ -13,5 +13,9 @@ export default {
       title: "a run that is asked to stop gives up its copy before it ends",
       invariant: "a-stopped-run-gives-up-its-copy",
     },
+    "a-half-removed-copy-can-still-be-cleared": {
+      title: "a run that is killed while it removes its copy leaves the rest to the next clearing",
+      invariant: "a-half-removed-run-copy-keeps-its-record",
+    },
   },
 } as const satisfies TestFile;

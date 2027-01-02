@@ -2,6 +2,7 @@ import { activeId, type App, type AppId, type WebhookId } from "@executor-js/sdk
 import type { ComponentType } from "react";
 import type { FailureProps } from "../../contracts/dashboard.ts";
 import type { makeResourceAtoms } from "../../contracts/resources.ts";
+import { useDashboard } from "./context.tsx";
 import { Button } from "../components/button.tsx";
 import { AppWorkflows } from "./app-workflows.tsx";
 import { AppWebhooks, WebhookSourceConfigurations } from "./webhooks.tsx";
@@ -18,13 +19,16 @@ export function AppResources<R, E, T extends { readonly app: AppId }>({
   resources,
   target,
   setupHref,
+  canManage = true,
   Failure,
 }: AppResourcesProps & {
   readonly resources: ReturnType<typeof makeResourceAtoms<R, E, T>>;
   readonly target: T;
   readonly setupHref: (id: WebhookId) => string;
+  readonly canManage?: boolean | undefined;
   readonly Failure: ComponentType<FailureProps<NoInfer<E>>>;
 }) {
+  const { AppLink } = useDashboard();
   if (view === "workflows") {
     const version = activeId(app);
     const bindings = resources.workflowBindings(target, version ?? undefined);
@@ -59,6 +63,18 @@ export function AppResources<R, E, T extends { readonly app: AppId }>({
   return (
     <AppWebhooks
       query={hooks.query}
+      sources={hooks.sources}
+      accountsLink={
+        Object.values(app.requirements.accounts).some(
+          ({ scope }) => canManage || scope !== "app",
+        ) && (
+          <Button asChild variant="outline">
+            <AppLink app={app.id} view="accounts">
+              View accounts
+            </AppLink>
+          </Button>
+        )
+      }
       retry={hooks.retry}
       Failure={Failure}
       setupLink={(hook) => (

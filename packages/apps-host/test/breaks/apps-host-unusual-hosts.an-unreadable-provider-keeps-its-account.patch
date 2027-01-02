@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/node/pages.ts b/packages/apps-host/src/node/pages.ts
+--- a/packages/apps-host/src/node/pages.ts
++++ b/packages/apps-host/src/node/pages.ts
+@@ -220,7 +220,6 @@ export const pagesRoutes = (options: {
+         description.accounts
+           .filter(
+             (declaration) =>
+-              unreadableProvider(declaration) === undefined &&
+               declaration.provider.checked === true,
+           )
+           .map((declaration) => declaration.name),

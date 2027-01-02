@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A dashboard that could not ask would show a running app as one that was never deployed."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a key were handed out although nobody can read what the account is for, a run would go on with an account that the app's owner sees as broken."
+}

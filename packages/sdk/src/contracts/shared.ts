@@ -1,9 +1,15 @@
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { callPresentation, MayHaveWritten } from "./call-presentation.ts";
+import { withoutNul } from "./text-input.ts";
 /** Shared contract primitives: IDs, ownership, JSON, pagination and write-only secrets. */
 import { Schema } from "effect";
 import { HttpApiMiddleware } from "effect/http-api";
-export { AccountId, HttpUrl } from "apps/contracts";
+import { AccountId as AppAccountId } from "apps/contracts";
+export { HttpUrl } from "apps/contracts";
+
+/** Id of a saved account, prefix `acc_`. */
+export const AccountId = AppAccountId.check(withoutNul);
+export type AccountId = typeof AccountId.Type;
 
 /**
  * Everything a tool consumes or produces crosses the boundary as a JSON
@@ -25,7 +31,7 @@ export type JsonObject = typeof JsonObject.Type;
  */
 const Id = <const P extends string>(prefix: Parameters<typeof Schema.brand<P>>[0]) =>
   Schema.String.pipe(
-    Schema.check(Schema.isPattern(new RegExp(`^${prefix}_[\\s\\S]+$`, "u"))),
+    Schema.check(withoutNul, Schema.isPattern(new RegExp(`^${prefix}_[\\s\\S]+$`, "u"))),
     Schema.brand<P>(prefix),
   );
 

@@ -1,7 +1,7 @@
+import { emptyDatabase } from "@executor-js/lab";
 import { Effect, Fiber, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
 import { CurrentUserId } from "../src/contracts/auth.ts";
 import { HostedExecutor } from "../src/contracts/executor.ts";
 import { GroupDatabase } from "../src/contracts/groups.ts";
@@ -11,7 +11,7 @@ import { migrateToolCallLog } from "../src/implementation/tool-call-log-migratio
 import { listCalls } from "../src/implementation/tool-call-log-reads.ts";
 import { countInSteps, ToolCallLogSteps } from "../src/implementation/tool-call-log-walk.ts";
 
-export const databaseLayer = pgliteLayer();
+export const databaseLayer = emptyDatabase();
 export const mostCallsInStep = 500;
 
 const count = (rows: ReadonlyArray<object>) =>

@@ -1,0 +1,19 @@
+--- a/packages/apps-host/src/node/executor.ts
++++ b/packages/apps-host/src/node/executor.ts
+@@ -41,6 +41,7 @@
+   admitSourceFiles,
+   DescribedAppList,
+   noteDeploymentsUnread,
++  shownApp,
+   AppHostUnavailable,
+   BuildMemoryExceeded,
+   failedBeforeSaving,
+@@ -1460,7 +1461,7 @@
+             ids: [app.id],
+             ...(input.owner === undefined ? {} : { owner: input.owner }),
+           });
+-          return listed.find((candidate) => candidate.id === app.id) ?? app;
++          return listed.length > 0 ? yield* shownApp(executor, input) : app;
+         }),
+     },
+   };

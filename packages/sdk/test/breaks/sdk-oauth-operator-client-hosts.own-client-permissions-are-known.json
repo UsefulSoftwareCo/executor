@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A person who creates an OAuth client with the operator's shorter list is refused by the service, because the sign-in then asks for permissions the client does not have."
+}

@@ -8,6 +8,7 @@ import {
   cancelSelfHost,
   connectCloud,
   failedRequest,
+  renameAgent,
   revokeAgentSelfHost,
   throughConnection,
 } from "../src/journeys/hosted-authorize-client.ts";
@@ -202,3 +203,52 @@ journey(revokeAgentSelfHost, ({ client, hosted, web }) =>
     expect(Exit.isFailure(after)).toBe(true);
   }),
 );
+
+for (const declaration of [renameAgent.cloud, renameAgent.selfHost])
+  journey(declaration, ({ client, hosted, web }) =>
+    Effect.gen(function* () {
+      yield* openSignedIn(web, hosted, pathOf(yield* client.authorizationUrl()));
+      yield* seeConsent(web);
+      yield* connectAndLeave(web);
+      const agent = yield* client.connect;
+      yield* agent.call("search", { query: "notebook" });
+      yield* openSignedIn(web, hosted, `/org/${hosted.organization?.slug ?? ""}/connect`);
+      yield* web.act("rename the agent", async (page) => {
+        await page.getByRole("button", { name: "Rename Journey agent" }).click();
+        const name = page.getByRole("textbox", { name: "Agent name" });
+        await name.fill("Work laptop");
+      });
+      yield* web.checkpoint("rename");
+      const saveAndCheck = Effect.gen(function* () {
+        yield* web.act("save the name", async (page) => {
+          const dialog = page.getByRole("dialog");
+          await dialog.getByRole("button", { name: "Save name" }).click();
+          await dialog.waitFor({ state: "detached" });
+        });
+        yield* web.act("reload the connections page", (page) => page.reload());
+        yield* web.act("check which agent would lose access", async (page) => {
+          const dialog = page.getByRole("dialog");
+          await page
+            .getByRole("region", { name: "Connected agents" })
+            .getByRole("button", { name: /^Revoke /u })
+            .click();
+          await dialog.waitFor();
+        });
+      });
+      yield* saveAndCheck;
+      const revoke = yield* web.checkpoint("revoke");
+      expect(revoke).toContain("Revoke Work laptop?");
+      expect(revoke).toContain("Journey agent");
+      yield* web.act("cancel revoke and restore the reported name", async (page) => {
+        await page.keyboard.press("Escape");
+        await page.getByRole("dialog").waitFor({ state: "detached" });
+        await page.getByRole("button", { name: "Rename Work laptop" }).click();
+        await page.getByRole("button", { name: "Use original name" }).click();
+      });
+      yield* saveAndCheck;
+      const restored = yield* web.checkpoint("restored");
+      expect(restored).toContain("Revoke Journey agent?");
+      expect(restored).not.toContain("Work laptop");
+      yield* agent.call("search", { query: "notebook" });
+    }),
+  );

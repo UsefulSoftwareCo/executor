@@ -1,0 +1,47 @@
+- main:
+  - status
+- dialog "Connect Full access":
+  - heading "Connect Full access" [level=2]
+  - paragraph: This URL reaches every app. Make a new connection to limit what an agent sees.
+  - tablist "Setup method":
+    - tab "Assistant" [selected]
+    - tab "Prompt"
+    - tab "MCP URL"
+    - tab "Command"
+  - tabpanel "Assistant":
+    - region "Connect an assistant":
+      - heading "Connect an assistant" [level=2]
+      - group "Choose your assistant":
+        - button "Claude"
+        - button "ChatGPT"
+        - button "OpenCode"
+        - button "Claude Code"
+        - button "Codex"
+        - button "Devin"
+        - button "Grok Bot"
+        - button "Grok"
+        - button "Muse" [pressed]
+        - button "Other"
+      - article "Muse setup":
+        - heading "Add Executor to Muse" [level=3]
+        - paragraph: Chat message
+        - link "Open Muse":
+          - /url: https://muse.ai/
+        - list:
+          - listitem:
+            - text: Send Muse this message.
+            - paragraph: "Create a Custom Connector named Executor for this remote MCP server: http://<loopback>/mcp. Use Streamable HTTP and OAuth, and register the app automatically. If your connect page says \"Missing required parameters\", create it again without the resource field. Show me the Connect button. After I approve, list Executor's tools to confirm the connection."
+            - button "Copy assistant setup": Copy message
+          - listitem: Click Connect in Muse and sign in to Executor, then approve.
+        - figure "Where the message goes in Muse":
+          - 'button "Enlarge screenshot: Where the message goes in Muse"':
+            - img "A setup message typed into Muse's chat box"
+            - text: Enlarge
+          - text: Where the message goes in Muse
+  - paragraph:
+    - text: Executor keeps running in the background until you stop it. After you restart your computer, run
+    - code: executor
+    - text: or
+    - code: executor service start
+    - text: again.
+  - button "Close"

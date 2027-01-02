@@ -1,0 +1,13 @@
+diff --git a/packages/app-data/src/implementation/call-turns.ts b/packages/app-data/src/implementation/call-turns.ts
+index d3588571cf..80b783d3c7 100644
+--- a/packages/app-data/src/implementation/call-turns.ts
++++ b/packages/app-data/src/implementation/call-turns.ts
+@@ -21,7 +21,7 @@ export const callTurns = (confirmed: () => Promise<void>) => {
+     unconfirmed = waiting.calls === 0 ? 0 : unconfirmed + 1;
+     if (unconfirmed < startsPerConfirmation) return give();
+     unconfirmed = 0;
+-    void Promise.resolve().then(confirmed).then(give, give);
++    give();
+   };
+   return {
+     join: () => {

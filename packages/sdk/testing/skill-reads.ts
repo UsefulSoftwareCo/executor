@@ -1,8 +1,10 @@
+import { emptyDatabase } from "@executor-js/lab";
 import { Deferred, Effect, Fiber, Layer, Redacted } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { Statement } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
+import { HostDeclarationInvalid } from "apps/contracts";
 import { AppSlug } from "../src/contracts/app-slug.ts";
+import type { BlobStorage } from "../src/contracts/blobs.ts";
 import type { DeclarationCache } from "../src/contracts/declarations.ts";
 import type { ResourceLifecycle } from "../src/contracts/executor.ts";
 import {
@@ -15,14 +17,24 @@ import {
   StorageError,
   VersionId,
 } from "../src/contracts/shared.ts";
+import { SourceError } from "../src/contracts/source.ts";
+import { RetainedWorkerBuild } from "../src/contracts/worker-build.ts";
 import { createExecutor } from "../src/implementation/create.ts";
 import { database } from "../src/implementation/database.ts";
 import { makeDeclarationCache } from "../src/implementation/declarations.ts";
 import { markdownRefusals } from "../src/implementation/markdown.ts";
 import { memoryBlobStore } from "../src/implementation/memory-blobs.ts";
 import { runtimeAdapter } from "../src/implementation/runtime.ts";
+import { leaveOutSkills } from "../src/implementation/skill-source.ts";
+import { SourceAdmission } from "../src/implementation/source-room.ts";
 import { makeExecutorStorage } from "../src/implementation/storage.ts";
 import { writeVersionSource } from "../src/implementation/version-source.ts";
+import {
+  serverFilesModule,
+  serverFilesSource,
+  withUnpackedFiles,
+} from "../src/implementation/worker-bridge.ts";
+import { buildKey, encodeJson } from "../src/implementation/worker-build-storage.ts";
 import { memoryRepositories } from "../src/testing.ts";
 
 const owners = { acme: OwnerId.make("owner_acme"), globex: OwnerId.make("owner_globex") };
@@ -42,7 +54,12 @@ const versionId = (app: keyof typeof apps, version: "active" | "inactive") =>
 
 const turns = Effect.forEach(Array.from({ length: 20 }), () => Effect.yieldNow, { discard: true });
 
-export const ways = ["list", "bundle", "read"] as const;
+export const ways = ["list", "bundle", "read", "open"] as const;
+export const deploys = [
+  "a deploy that kept files in the entry",
+  "an earlier deploy",
+  "a deploy today",
+] as const;
 export interface SkillRead {
   readonly way: (typeof ways)[number];
   readonly app: "served" | "packaged";
@@ -52,7 +69,7 @@ export interface SkillRead {
 
 export const skillReads = Effect.gen(function* () {
   const services = yield* Layer.build(
-    Layer.mergeAll(pgliteLayer(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
+    Layer.mergeAll(emptyDatabase(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
   );
   return yield* Effect.gen(function* () {
     const storage = yield* makeExecutorStorage({ provider: "postgresql" });
@@ -115,8 +132,55 @@ export const skillReads = Effect.gen(function* () {
       ],
     });
 
-    return (setup: { readonly held?: "stored" | "shared" } = {}) =>
+    return (
+      setup: {
+        readonly held?: "stored" | "shared";
+        readonly refused?: {
+          readonly guide: string;
+          readonly apps: string;
+          readonly packedBy: (typeof deploys)[number];
+          readonly room: boolean;
+        };
+      } = {},
+    ) =>
       Effect.gen(function* () {
+        if (setup.refused !== undefined) {
+          const version = versionId("served", "active");
+          const files = [
+            { path: "index.ts", content: "export default {};" },
+            {
+              path: "package.json",
+              content: JSON.stringify({ dependencies: { apps: setup.refused.apps } }),
+            },
+            { path: "skills/guide/SKILL.md", content: setup.refused.guide },
+            {
+              path: "skills/intro/SKILL.md",
+              content: "---\nname: intro\ndescription: Works.\n---\n",
+            },
+          ] as never;
+          yield* writeVersionSource(blobs, version, files);
+          const { unpacked } = yield* leaveOutSkills(files);
+          yield* blobs.put(
+            yield* buildKey(BuildId.make(`bld_${version}`)),
+            yield* encodeJson(RetainedWorkerBuild, {
+              format: 2,
+              ...withUnpackedFiles(
+                {
+                  mainModule: "index.js",
+                  modules:
+                    setup.refused.packedBy === "a deploy that kept files in the entry"
+                      ? { "index.js": `const files = ${JSON.stringify(files)};` }
+                      : { [serverFilesModule]: serverFilesSource(files) },
+                },
+                files,
+                setup.refused.packedBy === "a deploy today" ? unpacked : [],
+              ),
+              framework: { version: setup.refused.apps, sha256: "0".repeat(64) },
+              database: false,
+              protocol: 1,
+            }),
+          );
+        }
         const events: Array<string> = [];
         const loading = yield* Deferred.make<void>();
         const answer = yield* Deferred.make<void>();
@@ -143,10 +207,18 @@ export const skillReads = Effect.gen(function* () {
           },
           git: memoryRepositories(),
           markdown: markdownRefusals,
-          blobs,
+          blobs: {
+            ...blobs,
+            get: (key) => {
+              if (key.endsWith("/worker.json")) events.push("read the build");
+              return blobs.get(key);
+            },
+          } satisfies BlobStorage,
           runtime: runtimeAdapter({
             skills: ({ build }: { readonly build: string }) =>
-              load(() => catalog(build.slice("bld_".length))),
+              setup.refused === undefined
+                ? load(() => catalog(build.slice("bld_".length)))
+                : Effect.fail(new HostDeclarationInvalid()),
           } as never),
           cache: {
             memory: {
@@ -197,6 +269,12 @@ export const skillReads = Effect.gen(function* () {
                 }),
           };
           const { skills } = executor;
+          if (input.way === "open")
+            return skills
+              .open(target as never, ({ skills: [first] }) =>
+                first === undefined ? undefined : { name: first.name, file: "SKILL.md" },
+              )
+              .pipe(Effect.map((page) => ({ version: page?.version, guide: page?.description })));
           return input.way === "read"
             ? skills
                 .read({ ...target, name: "guide" } as never)
@@ -208,9 +286,17 @@ export const skillReads = Effect.gen(function* () {
                 })),
               );
         };
+        const refused = setup.refused;
         return {
           events,
-          read,
+          read: (...input: Parameters<typeof read>) =>
+            read(...input).pipe(
+              Effect.provideService(SourceAdmission, () =>
+                refused?.room === false
+                  ? Effect.fail(new SourceError({ reason: "busy" }))
+                  : Effect.void,
+              ),
+            ),
           statements: <A, E>(work: Effect.Effect<A, E>) =>
             Effect.gen(function* () {
               const sent: Array<string> = [];

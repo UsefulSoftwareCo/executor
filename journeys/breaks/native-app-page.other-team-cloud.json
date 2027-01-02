@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "An app sign-in no longer checks that the token's grant is for the app's organization, so another organization's token approves it."
+}

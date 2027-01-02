@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import { Effect, Layer, Redacted, Result, Stream } from "effect";
 import { HttpRouter } from "effect/http";
 import { SqlClient } from "effect/sql";
@@ -11,7 +12,6 @@ import {
 } from "@executor-js/sdk/core";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryRegistry, memoryRepositories } from "@executor-js/sdk/testing";
-import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
 import {
   accountCapabilitiesAnswer,
   accountCapabilityParts,
@@ -375,6 +375,6 @@ export type Organization = Effect.Success<typeof makeOrganization>;
 export const withOrganization = <A, E>(body: (organization: Organization) => Effect.Effect<A, E>) =>
   Effect.flatMap(makeOrganization, body).pipe(
     Effect.provide(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
     ),
   );

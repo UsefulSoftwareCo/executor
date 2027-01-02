@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a refused token is kept as a refused client, the account is told its client was rejected and a reconnect gives up a client the service still accepts."
+}

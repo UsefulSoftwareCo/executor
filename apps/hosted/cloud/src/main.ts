@@ -23,6 +23,7 @@ import { expireIdleAgentGrants } from "@executor-js/app-management/data-steps";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { SqlClient } from "effect/sql";
 import {
+  OrganizationEraseBrake,
   OrganizationRemoval,
   OrganizationRemovalStart,
   dispatchOrganizationRemovals,
@@ -96,11 +97,7 @@ import {
   type BackgroundJob,
 } from "./infrastructure/background-jobs.ts";
 import { cloudLateDeliveries } from "./infrastructure/late-deliveries.ts";
-import {
-  cloudWebhookOverflow,
-  webhookOverflowBinding,
-} from "./infrastructure/webhook-overflow-binding.ts";
-import { savedDeliveriesPath } from "./contracts/webhook-overflow.ts";
+import { quietStreamsBinding } from "./infrastructure/quiet-streams-binding.ts";
 import { handledJob, jobCompleted, jobFailed } from "./contracts/job-outcome.ts";
 import { cloudEgress } from "./infrastructure/executor.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
@@ -164,6 +161,7 @@ import {
   deploymentClientMetadata,
 } from "./infrastructure/client-metadata.ts";
 import { AppErasure } from "./infrastructure/app-erasure-workflow.ts";
+import { cloudEraseBrake } from "./infrastructure/held-texts.ts";
 import { appDataSupervisors } from "./infrastructure/app-data.ts";
 import { cloudDevelopment } from "./contracts/development.ts";
 import { recordUnclassifiedRefusals, requestServices } from "@executor-js/hosted-server";
@@ -240,8 +238,9 @@ export const apiRuntime = Effect.suspend(() =>
     const removal = yield* OrganizationRemoval.pipe(
       Effect.provide(Layer.mergeAll(executor, auth.identity, billing)),
     );
-    const removals = Layer.merge(
+    const removals = Layer.mergeAll(
       Layer.succeed(OrganizationRemovalStart, startOrganizationRemoval(removal)),
+      Layer.succeed(OrganizationEraseBrake, yield* cloudEraseBrake),
       yield* cloudOrganizationRemovalRecovery,
     );
     const schedules = yield* cloudSchedules;
@@ -563,7 +562,6 @@ export const apiRuntime = Effect.suspend(() =>
       ),
     ).pipe(HttpRouter.provideRequest(auth.apiIdentity));
     const withLateDeliveries = yield* cloudLateDeliveries;
-    const overflow = yield* cloudWebhookOverflow;
     const appWebhookRoutes = Layer.mergeAll(
       HttpRouter.add(
         "*",
@@ -571,16 +569,7 @@ export const apiRuntime = Effect.suspend(() =>
         refusingRemovedOrganization(
           withSql,
           "executor_webhooks",
-        )(
-          overflow.saving === undefined
-            ? withLateDeliveries(hostedWebhookCallback)
-            : overflow.saving(hostedWebhookCallback, withLateDeliveries(hostedWebhookCallback)),
-        ),
-      ),
-      HttpRouter.add(
-        "POST",
-        `${savedDeliveriesPath}/:appId/:subscriptionId`,
-        overflow.replayed(hostedWebhookCallback),
+        )(withLateDeliveries(hostedWebhookCallback)),
       ),
       HttpRouter.add(
         "POST",
@@ -899,7 +888,7 @@ export default Api.make(
         ...(yield* billingBindings),
         ...(yield* coloBindings),
         ...(yield* doLocationHintBinding),
-        ...(yield* webhookOverflowBinding),
+        ...(yield* quietStreamsBinding),
         ...(yield* authRateLimitSwitchBindings),
         ...(origin === undefined ? {} : yield* clientMetadataBinding.pipe(Effect.orDie)),
         ...(origin === undefined ? {} : yield* appCatalogBinding),

@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+index b521a4df9f..6a0e697be7 100644
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4079,7 +4079,7 @@ export class AppHost extends DurableObject<Environment> {
+     };
+     const answer = await begin(mark.restorePoint);
+     if (!answer.keep) return mark;
+-    if (answer.saved === true) return { ...mark, keep: true };
++    if (answer.saved === true) return mark;
+     const restorePoint = mark.restorePoint ?? (await this.#restorePointWithoutMark(mark));
+     if (restorePoint === undefined || (await begin(restorePoint)).saved !== true)
+       throw new Error("the point the app can go back to is not saved yet");

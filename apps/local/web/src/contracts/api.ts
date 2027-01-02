@@ -12,10 +12,18 @@ import {
   DashboardOverview,
   DashboardTools,
 } from "@executor-js/local-server/contracts";
-import type { AppId, ApprovalRequestId, VersionId, Json, ToolName } from "@executor-js/sdk";
+import type {
+  AppAccounts,
+  AppId,
+  ApprovalRequestId,
+  VersionId,
+  Json,
+  ToolName,
+} from "@executor-js/sdk";
 import { Cause, Clock, Data, Effect, Option, Schedule, Schema, Stream } from "effect";
 import { HttpClientError } from "effect/http";
 import { AsyncResult, Atom, AtomHttpApi } from "effect/reactivity";
+import { LiveConnectionLost, visibility, whileHidden, onReturn } from "./page-shown.ts";
 import { accountNeedsSignIn } from "./dashboard.ts";
 import { acknowledgedLiveQuery, currentQuery } from "@executor-js/ui/contracts/mutations";
 import { settles } from "@executor-js/ui/hooks/settle";
@@ -30,48 +38,52 @@ export class DashboardClient extends AtomHttpApi.Service<DashboardClient>()("Das
   transformResponse: observeBrowserResponse,
 }) {}
 
-export class LiveConnectionLost extends Schema.TaggedError<LiveConnectionLost>()(
-  "LiveConnectionLost",
-  {},
-) {}
-
 type Snapshot<A, E> =
   | { readonly type: "snapshot"; readonly revision: number; readonly value: A }
   | { readonly type: "failure"; readonly revision: number; readonly error: E }
   | { readonly type: "heartbeat" };
 
-const liveStreamAtom = <A, Q, E, E2>(
+const liveStreamAtom = <A, Q extends { readonly _tag: string }, E, E2>(
+  name: string,
   query: Effect.Effect<Stream.Stream<Snapshot<A, Q>, E>, E2, DashboardClient>,
-) =>
-  DashboardClient.runtime
-    .atom(
-      Stream.concat(
-        Stream.make(AsyncResult.initial<A, Q>(true)),
-        Stream.unwrap(query).pipe(
-          Stream.timeout("45 seconds"),
-          Stream.concat(Stream.fail(new LiveConnectionLost())),
-          Stream.retry(
-            Schedule.spaced("1 second").pipe(
-              Schedule.while(
-                ({ input }) =>
-                  HttpClientError.isHttpClientError(input) ||
-                  Cause.isTimeoutError(input) ||
-                  Schema.is(LiveConnectionLost)(input),
-              ),
+) => {
+  const handled = new WeakSet<object>();
+  return DashboardClient.runtime
+    .atom((get) => {
+      const page = get(visibility);
+      const returning = page.returned && Option.isSome(get.self()) && !handled.has(page);
+      handled.add(page);
+      const live = Stream.unwrap(query).pipe(
+        Stream.timeout("45 seconds"),
+        Stream.concat(Stream.fail(new LiveConnectionLost())),
+        Stream.retry(
+          Schedule.spaced("1 second").pipe(
+            Schedule.while(
+              ({ input }) =>
+                HttpClientError.isHttpClientError(input) ||
+                Cause.isTimeoutError(input) ||
+                Schema.is(LiveConnectionLost)(input),
             ),
           ),
-          Stream.filter(
-            (frame): frame is Exclude<Snapshot<A, Q>, { type: "heartbeat" }> =>
-              frame.type !== "heartbeat",
-          ),
-          Stream.map((frame): AsyncResult.AsyncResult<A, Q> =>
-            frame.type === "snapshot"
-              ? AsyncResult.success(frame.value)
-              : AsyncResult.fail(frame.error),
-          ),
         ),
-      ),
-    )
+        Stream.filter(
+          (frame): frame is Exclude<Snapshot<A, Q>, { type: "heartbeat" }> =>
+            frame.type !== "heartbeat",
+        ),
+        Stream.map((frame): AsyncResult.AsyncResult<A, Q> =>
+          frame.type === "snapshot"
+            ? AsyncResult.success(frame.value)
+            : AsyncResult.fail(frame.error),
+        ),
+      );
+      const stream = page.hidden
+        ? whileHidden(live, name === "app")
+        : returning
+          ? onReturn(live)
+          : live;
+      if (returning && name !== "overview") return stream;
+      return Stream.concat(Stream.make(AsyncResult.initial<A, Q>(true)), stream);
+    })
     .pipe(
       Atom.map(
         (
@@ -86,17 +98,19 @@ const liveStreamAtom = <A, Q, E, E2>(
               ? AsyncResult.failure(result.cause)
               : AsyncResult.initial(result.waiting),
       ),
+      settles,
     );
+};
 
 const pageSnapshots = new WeakSet<AsyncResult.AsyncResult<unknown, unknown>>();
 
-export const liveQueryAtom = <A, I, Q, E, E2>(options: {
+export const liveQueryAtom = <A, I, Q extends { readonly _tag: string }, E, E2>(options: {
   readonly name: string;
   readonly key: object;
   readonly success: Schema.Codec<A, I>;
   readonly query: Effect.Effect<Stream.Stream<Snapshot<A, Q>, E>, E2, DashboardClient>;
 }) => {
-  const live = liveStreamAtom(options.query).pipe(settles);
+  const live = liveStreamAtom(options.name, options.query);
   const rendered = Atom.readable((get) => AsyncResult.value(get(live))).pipe(
     Atom.serializable({
       key: `local:live:${options.name}:${requestKey(options.key)}`,
@@ -127,6 +141,11 @@ const liveOverviewAtom = liveQueryAtom({
   success: DashboardOverview,
   query: Effect.flatMap(DashboardClient, (client) => client.dashboard.liveOverview()),
 });
+
+export const checkingAccounts = Atom.map(
+  liveOverviewAtom,
+  (read) => !AsyncResult.isSuccess(read) || pageSnapshots.has(read),
+);
 
 export const overviewAtom = acknowledgedLiveQuery(
   Atom.readable(
@@ -295,15 +314,22 @@ class CallKey extends Data.Class<{
   readonly app: AppId;
   readonly version?: VersionId | undefined;
   readonly tool: ToolName;
+  readonly shownAccounts?: AppAccounts;
   readonly kind: "query" | "mutation";
 }> {}
 const calls = Atom.family(({ app, ...target }: CallKey) =>
-  DashboardClient.runtime.fn((input: Json) =>
+  DashboardClient.runtime.fn((input: Json, get) =>
     Effect.flatMap(DashboardClient, (client) =>
-      client.dashboard.runTool({
-        params: { app },
-        payload: { ...target, input },
-      }),
+      client.dashboard
+        .runTool({
+          params: { app },
+          payload: { ...target, input },
+        })
+        .pipe(
+          Effect.tapErrorTag("DashboardAccountsChanged", () =>
+            Effect.sync(() => get.refresh(overviewAtom)),
+          ),
+        ),
     ),
   ),
 );

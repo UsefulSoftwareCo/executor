@@ -1,0 +1,12 @@
+diff --git a/lab/src/contracts/run-image.ts b/lab/src/contracts/run-image.ts
+--- a/lab/src/contracts/run-image.ts
++++ b/lab/src/contracts/run-image.ts
+@@ -28,7 +28,7 @@
+ export const isRunImage = (
+   repository: RunImageRepository,
+   { name, labels }: Pick<FoundImage, "name" | "labels">,
+-) => startOf(repository, name) !== undefined && labels[runImageLabel] === name;
++) => startOf(repository, name) !== undefined && labels[runImageLabel] !== undefined;
+ 
+ export const leftRunImages = (
+   repository: RunImageRepository,

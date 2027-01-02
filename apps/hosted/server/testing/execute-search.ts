@@ -4,6 +4,7 @@ import {
   withAppsHost,
   type AppsHostOptions,
 } from "@executor-js/apps-host/portable";
+import { emptyDatabase } from "@executor-js/lab";
 import {
   AccountId,
   AppId,
@@ -20,7 +21,6 @@ import { Digest, SecureRandom } from "effect/crypto";
 import { HttpEffect, HttpServer, type HttpServerRequest } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { migrateAppsHost } from "../../../../packages/apps-host/src/node/storage-migrations.ts";
-import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
 import type { ResourceLifecycle } from "../../../../packages/sdk/src/contracts/executor.ts";
 import { createExecutor } from "../../../../packages/sdk/src/implementation/create.ts";
 import { makeDeclarationCache } from "../../../../packages/sdk/src/implementation/declarations.ts";
@@ -424,7 +424,7 @@ export const executeSearchHost = (
   });
 
 export const executeSearchDatabase = Layer.mergeAll(
-  pgliteLayer(),
+  emptyDatabase(),
   SecureRandom.layerWebCrypto,
   Digest.layerWebCrypto,
 );

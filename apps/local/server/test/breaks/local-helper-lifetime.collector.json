@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An ignored input does not carry the lifetime of the server to its collector."
+}

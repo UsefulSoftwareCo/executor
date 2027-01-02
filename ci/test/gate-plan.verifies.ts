@@ -34,6 +34,11 @@ export default {
         "the apps 2 tests are planned exactly when a file of packages/apps-next or one its tests load from outside it changed, and every such outside file is in that list",
       invariant: "gate-apps-2-tests-run-for-what-they-load",
     },
+    "nothing-a-journey-loads-is-unplanned": {
+      title:
+        "every file the products, the lab and the journeys import by a relative path, however indirectly, plans at least one journey when it changes alone, and every file that the hosted products or the commands that run their tests import plans the hosted tests",
+      invariant: "gate-nothing-a-journey-loads-is-unplanned",
+    },
     "late-verdict-names-its-cause": {
       title:
         "a verdict past its limit names the last job it waited for and that job's step most over what the same step takes on the other machines of its kind",

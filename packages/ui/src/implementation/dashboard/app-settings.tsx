@@ -12,6 +12,7 @@ export function AppSettings({
   updates,
   independent = true,
   children,
+  afterUpdates = [],
   after = [],
 }: {
   readonly app: App;
@@ -22,6 +23,7 @@ export function AppSettings({
   readonly updates?: ReactNode;
   readonly independent?: boolean;
   readonly children?: ReactNode;
+  readonly afterUpdates?: ReadonlyArray<Query<unknown, unknown>>;
   readonly after?: ReadonlyArray<Query<unknown, unknown>>;
 }) {
   return (
@@ -65,20 +67,22 @@ export function AppSettings({
           </section>
         )}
         {updates}
-        {copyAction && (
-          <section
-            aria-label="Copy app"
-            className="flex flex-wrap items-center justify-between gap-5 rounded-lg border p-5"
-          >
-            <div className="min-w-0 flex-1 basis-48">
-              <h3 className="text-sm font-medium">Make a copy</h3>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                Create an independent app with its own code and data.
-              </p>
-            </div>
-            {copyAction}
-          </section>
-        )}
+        <AfterReads reads={afterUpdates}>
+          {copyAction && (
+            <section
+              aria-label="Copy app"
+              className="flex flex-wrap items-center justify-between gap-5 rounded-lg border p-5"
+            >
+              <div className="min-w-0 flex-1 basis-48">
+                <h3 className="text-sm font-medium">Make a copy</h3>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                  Create an independent app with its own code and data.
+                </p>
+              </div>
+              {copyAction}
+            </section>
+          )}
+        </AfterReads>
         {children}
         <AfterReads reads={after}>
           {deleteAction && (

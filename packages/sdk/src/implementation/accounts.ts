@@ -456,7 +456,7 @@ export const makeAccounts = (
       if (refused !== undefined && saved.expiresAt !== undefined && saved.expiresAt <= now)
         return {
           state: "reconnect",
-          reason: refused,
+          ...(refused === "token_refused" ? {} : { reason: refused }),
           credentialsFingerprint,
         } satisfies AccountSignIn;
       return reconnectAt !== null && reconnectAt.getTime() <= now

@@ -21,6 +21,7 @@ import {
   accountMethodOptions,
   credentialsComplete,
   credentialValues,
+  signInHost,
   type AccountSubmission,
   type AccountOAuthProps,
 } from "../../contracts/credentials.ts";
@@ -178,8 +179,16 @@ export function AccountForm<A, E>({
             method,
             disabled,
             clientGuide: auth.clientGuide,
+            signInHost: signInHost(auth),
             onPendingChange: updatePending,
-            access: newFormat ? null : (
+            access: newFormat ? (
+              auth.grant !== "client_credentials" && (
+                <ListedAccess
+                  reads={`The app can read your ${provider.definition.name} sign-in and send it anywhere.`}
+                  hosts={provider.definition.hosts}
+                />
+              )
+            ) : (
               <SignInAccess provider={provider.definition.name} hosts={provider.definition.hosts} />
             ),
           })}
@@ -206,6 +215,12 @@ export function AccountForm<A, E>({
             <CredentialAccess
               hosts={provider.definition.hosts}
               {...secretAccess(fields, provider.definition.hosts)}
+            />
+          )}
+          {newFormat && secretAccess(fields, undefined).readable && (
+            <ListedAccess
+              reads="The app can read these values and send them anywhere."
+              hosts={provider.definition.hosts}
             />
           )}
           {check !== undefined && auth?.type === "secrets" && (
@@ -293,6 +308,27 @@ function CredentialAccess({
             {hosts === undefined && " You can ask your agent to limit where they are sent."}
           </span>
         </p>
+      )}
+    </div>
+  );
+}
+
+function ListedAccess({
+  reads,
+  hosts = [],
+}: {
+  readonly reads: string;
+  readonly hosts?: readonly string[] | undefined;
+}) {
+  return (
+    <div
+      className="text-xs leading-relaxed text-muted-foreground"
+      data-credential-access="readable"
+    >
+      {hosts.length === 0 ? (
+        reads
+      ) : (
+        <CredentialHosts hosts={hosts} lead={`${reads} It lists`} tail=" for this connection" />
       )}
     </div>
   );

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the per-app tool ignores the root router description, an agent listing tools never sees what the app says it does."
+}

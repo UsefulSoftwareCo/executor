@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/webhook-http.ts b/packages/sdk/src/implementation/webhook-http.ts
+--- a/packages/sdk/src/implementation/webhook-http.ts
++++ b/packages/sdk/src/implementation/webhook-http.ts
+@@ -61,7 +61,7 @@ export const webhookCallback = (executor: {
+     const body = Result.isSuccess(read) ? read.success : undefined;
+     const announced = incoming.headers["content-length"] ?? "";
+     const size =
+-      body?.byteLength ?? (/^\d{1,15}$/u.test(announced) ? Number(announced) : undefined);
++      body?.byteLength ?? undefined;
+     if (size !== undefined) yield* Effect.annotateCurrentSpan("executor.webhook.body_bytes", size);
+     if (body === undefined || body.byteLength > defaultWebhookTransportLimits.maxBodyBytes) {
+       yield* refused(appId, "body-too-large");

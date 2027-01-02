@@ -43,6 +43,15 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "still-deleting",
+      outcome: "works",
+      observed:
+        "An app with many files stops at once and stays in the Apps list as Deleting… until its files and data are gone; the person can leave the page meanwhile.",
+      proof:
+        "The app's own page says it is being deleted and offers no tabs, and the app leaves the Apps list by itself.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
       id: "managed-app-kept",
       outcome: "refuses",
       observed:

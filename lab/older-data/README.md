@@ -3,8 +3,8 @@
 Each archive here is the whole data folder of a published beta of version 2, filled by that beta:
 `local-beta-<number>.tar.xz` by the command line's server, `self-host-beta-<number>.tar.xz` by the
 Docker image. The `older-data.*` journeys start this checkout on a copy of each and check what a
-person and an agent then see, so a change that loses or misreads older data fails the pull request
-that makes it. They need no network and no older version. A self-host copy runs at the address in its
+person and an agent then see. Run them before merging a change to saved data and in the full run
+before each beta. They need no network and no older version. A self-host copy runs at the address in its
 `facts.json`, so two runs of the same self-host journey on one machine collide.
 
 ## What is in one

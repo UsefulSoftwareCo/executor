@@ -40,6 +40,10 @@ export const recordSessionCredential = (principal: Principal) =>
 export const recordAuthFailure = (reason: AuthFailureReason) =>
   annotateRequestSpan({ "auth.failure.reason": reason });
 
+export const recordMcpAddress = (
+  kind: "own" | "consented" | "unbound" | "other" | "elsewhere" | "gone",
+) => annotateRequestSpan({ "executor.mcp.address": kind });
+
 export const recordNoSession = (headers: Headers) =>
   presentsSessionCookie(headers)
     ? Effect.andThen(recordCredential({ kind: "session" }), recordAuthFailure("unknown"))

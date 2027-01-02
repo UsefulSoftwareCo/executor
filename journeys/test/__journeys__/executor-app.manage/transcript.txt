@@ -20,7 +20,7 @@
           "path": "tools.executor.framework.release",
           "ok": true,
           "value": {
-            "version": "0.0.1-beta.168"
+            "version": "0.0.1-beta.170"
           }
         }
       ],
@@ -51,7 +51,7 @@
               },
               {
                 "path": "package.json",
-                "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.168\"\n  }\n}\n"
+                "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.170\"\n  }\n}\n"
               }
             ]
           }
@@ -113,7 +113,7 @@
               },
               {
                 "path": "package.json",
-                "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.168\"\n  }\n}\n"
+                "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.170\"\n  }\n}\n"
               }
             ]
           }
@@ -132,6 +132,10 @@
           "ok": true,
           "value": {
             "app": {
+              "format": {
+                "name": "v1",
+                "summary": "This app's format is v1 (apps 0.0.1)."
+              },
               "id": "<id:1>",
               "slug": "greeter",
               "code": "<id:2>",
@@ -176,7 +180,8 @@
         {
           "name": "tools.executor.apps.deploy",
           "outcome": "success",
-          "durationMs": "<duration>"
+          "durationMs": "<duration>",
+          "deployedFormat": "This app's format is v1 (apps 0.0.1)."
         }
       ]
     },

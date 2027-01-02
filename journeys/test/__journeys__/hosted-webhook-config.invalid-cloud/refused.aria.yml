@@ -59,7 +59,7 @@
       - /url: /org/<team-slug>/apps/<id:1>?view=versions
     - link "Settings":
       - /url: /org/<team-slug>/apps/<id:1>?view=settings
-  - paragraph: No webhook subscriptions.
+  - heading "No webhook subscriptions" [level=2]
   - group:
     - text: Webhook configuration for Vault as admin (Vault)
     - textbox "Webhook configuration for Vault as admin (Vault)": "[\"notes\"]"

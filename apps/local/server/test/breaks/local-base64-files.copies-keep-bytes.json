@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A copy of a deployed app leaves out the files that are stored rather than written out in its source."
+}

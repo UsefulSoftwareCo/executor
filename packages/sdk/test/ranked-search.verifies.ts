@@ -9,6 +9,11 @@ export default {
         "a search for a word that many other owners' tools hold too reads none of their tools or their entries in the word index",
       invariant: "tool-search-reads-only-its-own-listings",
     },
+    "tells-which-operations-take-an-account": {
+      title:
+        "asked whether an operation takes an account, the index answers from the app's newest listing that has the operation, reads no other app's tools, and says no for an operation outside the caller's scopes",
+      invariant: "tool-search-tells-which-operations-take-an-account",
+    },
     "work-grows-with-its-tools": {
       title:
         "no step of a search handles more rows than the searched tools have words, for each searched word, when Postgres counted its rows before the tools were stored or never did",

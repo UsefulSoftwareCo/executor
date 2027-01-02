@@ -7,12 +7,16 @@ import {
   cliOpens,
   cliOpensBrowser,
   connect,
+  manyTabs,
+  pageFails,
   pairWithoutServer,
   serverDown,
   servicePair,
   servicePairBrowser,
   unconnected,
 } from "../src/journeys/open-dashboard.ts";
+import { addBlank } from "./support/notebook.ts";
+import { showTab } from "./support/tabs.ts";
 
 const Session = Schema.Struct({ authenticated: Schema.Boolean });
 
@@ -164,5 +168,109 @@ journey(serverDown, ({ local, web }) =>
     yield* web.act("see the Apps page again", appsPage);
     const back = yield* web.checkpoint("retried");
     expect(back).not.toContain("Server unavailable");
+  }),
+);
+
+const titled = (page: Page, name: string) =>
+  page.locator(`xpath=//title[contains(., "${name}")]`).waitFor({ state: "attached" });
+
+journey(manyTabs, ({ local, cli, web }) =>
+  Effect.gen(function* () {
+    const app = yield* addBlank(cli, "Pantry");
+    const background: Array<Page> = [];
+    const inBackground = "The first tab is in the background, where it waits to be shown again";
+    const open = (tab: string, path: string, ready: (page: Page) => Promise<unknown>) =>
+      web.actWhileLoading(
+        `open the ${tab} tab and leave it in the background`,
+        inBackground,
+        async (page) => {
+          const opened = await page.context().newPage();
+          const loaded = await opened.goto(`${local.origin}${path}`).then(
+            () => true,
+            (error: unknown) => {
+              if (error instanceof Error && error.name === "TimeoutError") return false;
+              throw error;
+            },
+          );
+          if (loaded) {
+            await ready(opened);
+            await showTab(opened, "hidden");
+            background.push(opened);
+          }
+        },
+      );
+    yield* web.signIn(yield* local.signInLink);
+    yield* web.act("see the Apps page", appsPage);
+    yield* web.checkpoint("first-tab");
+    yield* web.act("leave the tab in the background", (page) => showTab(page, "hidden"));
+    const pantry = (page: Page) => titled(page, "Pantry");
+    const tabs = ["third", "fourth", "fifth", "sixth", "seventh", "eighth"];
+    for (const [tab, path, ready] of [
+      ["second", `/apps/${app.id}`, pantry] as const,
+      ...tabs.map((name) => [name, "", appsPage] as const),
+    ]) {
+      const before = background.length;
+      yield* open(tab, path, ready);
+      expect(background.length - before, `the ${tab} tab loads`).toBe(1);
+    }
+    const rename = (name: string) =>
+      Effect.gen(function* () {
+        const renamed = yield* HttpClient.execute(
+          HttpClientRequest.patch(`${local.origin}/v1/apps/${app.id}/name`).pipe(
+            HttpClientRequest.bearerToken(yield* local.apiKey),
+            HttpClientRequest.bodyJsonUnsafe({ name }),
+          ),
+        );
+        expect(renamed.status).toBe(200);
+      });
+    yield* rename("Larder");
+    yield* web.actWhileLoading("see the app's background tab take the new name", inBackground, () =>
+      Promise.all(background.slice(0, 1).map((page) => titled(page, "Larder"))),
+    );
+    yield* web.actWhileLoading(
+      "return to the first tab, which shows the new name",
+      inBackground,
+      async (page) => {
+        await showTab(page, "visible");
+        await page.getByRole("link", { name: "Open Larder" }).waitFor();
+      },
+    );
+    yield* rename("Cellar");
+    yield* web.act("see the next new name without doing anything", (page) =>
+      page.getByRole("link", { name: "Open Cellar" }).waitFor(),
+    );
+    yield* web.checkpoint("returned");
+  }),
+);
+
+const activityFiles = "**/assets/_dashboard.activity-*.js";
+const loadsTheView = /import\([^)]*_dashboard\.activity-/u;
+
+journey(pageFails, ({ local, web }) =>
+  Effect.gen(function* () {
+    yield* web.signIn(yield* local.signInLink);
+    yield* web.act("see the Apps page", appsPage);
+    yield* web.act("lose the file with the view of the Activity page", (page) =>
+      page.route(activityFiles, async (route) => {
+        const response = await route.fetch();
+        return loadsTheView.test(await response.text())
+          ? route.fulfill({ response })
+          : route.abort();
+      }),
+    );
+    yield* web.act("open Activity by its address", (page) => page.goto(`${local.origin}/activity`));
+    yield* web.act("see that something is wrong", (page) =>
+      page.getByText(/couldn’t load|went wrong/).waitFor(),
+    );
+    const failed = yield* web.checkpoint("failed");
+    expect(failed).toContain('button "Reload page"');
+    yield* web.act("let the file load again", (page) => page.unroute(activityFiles));
+    yield* web.act("press Reload page", (page) =>
+      page.getByRole("button", { name: "Reload page" }).click(),
+    );
+    yield* web.act("see Activity", (page) =>
+      page.getByRole("heading", { level: 1, name: "Activity" }).waitFor(),
+    );
+    yield* web.checkpoint("reloaded");
   }),
 );

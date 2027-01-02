@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Showing the missing client as a failed request tells people that something broke, when the app only needs a sign-in client that they create themselves."
+}

@@ -1,7 +1,7 @@
 import { migrateOrganizationRemovals, OrganizationId } from "@executor-js/hosted-server";
+import { emptyDatabase } from "@executor-js/lab";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { BillingUnavailable } from "../src/contracts/billing.ts";
 import {
   reconcileSeats,
@@ -68,4 +68,4 @@ export const checkSeats = (
       reports.push({ outcome, sent: sent.toSorted(), ended, unchecked: unchecked.toSorted() });
     }
     return reports;
-  }).pipe(Effect.provide(pgliteLayer()));
+  }).pipe(Effect.provide(emptyDatabase()));

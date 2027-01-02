@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Checking only the size of the call itself lets any number of calls wait, until the object runs out of memory."
+}

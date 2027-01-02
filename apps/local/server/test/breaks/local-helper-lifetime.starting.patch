@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/node.ts b/apps/local/server/src/node.ts
+--- a/apps/local/server/src/node.ts
++++ b/apps/local/server/src/node.ts
+@@ -43,7 +43,7 @@
+ export const withHelperGuard = Effect.provideService(
+   LocalHelperGuard,
+   process.platform === "linux" || process.platform === "darwin"
+-    ? `(read -r unused <&4; kill -"$0" -$$) </dev/null >/dev/null 2>&1 3>&- &
++    ? `(read -r unused <&4; grep -q '"starting":true' "$EXECUTOR_DATA_DIR/server.json" || kill -"$0" -$$) </dev/null >/dev/null 2>&1 3>&- &
+ exec 4<&-
+ exec "$@"`
+     : undefined,

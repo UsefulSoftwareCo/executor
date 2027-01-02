@@ -9,12 +9,12 @@ import {
 import { Principal } from "@executor-js/hosted-server/auth";
 import { migrateHostedSchemas } from "@executor-js/hosted-server/migrations";
 import { OrganizationId } from "@executor-js/hosted-server/organization";
+import { emptyDatabase } from "@executor-js/lab";
 import { makeAuthDatabase } from "@executor-js/mcp-auth/node-database";
 import type { ConnectionId, ConnectionPolicy } from "@executor-js/mcp-auth/connections";
 import { betterAuth } from "better-auth";
 import { Clock, ConfigProvider, Effect, Layer, Redacted, Schema } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { authAudit } from "../src/implementation/auth-audit.ts";
 import type { Audit, Send, SignInHost } from "../../server/testing/approved-client.ts";
 import { cloudAuthOptions, cloudAuthSettings } from "../src/implementation/auth-options.ts";
@@ -34,7 +34,7 @@ const settings = ConfigProvider.layer(
 );
 
 export const authDatabaseHost = Effect.gen(function* () {
-  const services = yield* Layer.build(pgliteLayer());
+  const services = yield* Layer.build(emptyDatabase());
   const db = yield* makeAuthDatabase.pipe(Effect.provide(services));
   const configured = yield* cloudAuthSettings.pipe(Effect.provide(settings));
   const codes = new Map<string, string>();
@@ -164,6 +164,17 @@ export const authDatabaseHost = Effect.gen(function* () {
       Effect.map((access) => mcpAccessRefusal(access, { mode: "model" })?.reason),
       Effect.orDie,
     );
+  const addressOf = (token: string, connection?: ConnectionId) =>
+    Effect.gen(function* () {
+      const { authenticate } = yield* McpAuthentication;
+      yield* authenticate(new Headers({ authorization: `Bearer ${token}` }), { connection });
+      return (yield* Effect.currentSpan).attributes.get("executor.mcp.address");
+    }).pipe(
+      Effect.withSpan("request", { kind: "server" }),
+      Effect.provide(identity),
+      Effect.provideService(Clock.Clock, Clock.Clock.defaultValue()),
+      Effect.orDie,
+    );
   const reaches = (token: string) =>
     accessOf(token).pipe(Effect.match({ onFailure: ({ _tag }) => _tag, onSuccess: () => "works" }));
   const userId = (user: string) => Schema.decodeUnknownEffect(Principal.fields.userId)(user);
@@ -205,8 +216,9 @@ export const authDatabaseHost = Effect.gen(function* () {
     removeAccount,
     revokeConnections,
     refusalOf,
+    addressOf,
     saveConnection,
     connections,
     audits,
-  } satisfies SignInHost & Record<"refusalOf" | "saveConnection", unknown>;
+  } satisfies SignInHost & Record<"refusalOf" | "addressOf" | "saveConnection", unknown>;
 });

@@ -23,6 +23,26 @@ for (const declaration of [create.selfHost])
       });
       const created = yield* web.checkpoint("created");
       expect(created).toContain("Notebook");
+      yield* web.act("open Connect", (page) =>
+        page.getByRole("button", { name: "Connect" }).click(),
+      );
+      yield* web.act("see Muse's connection steps", async (page) => {
+        const dialog = page.getByRole("dialog");
+        await dialog.waitFor();
+        await dialog.getByRole("button", { name: "Muse", exact: true }).click();
+        await dialog.getByRole("article", { name: "Muse setup" }).waitFor();
+      });
+      const muse = yield* web.read("read Muse's steps for this connection", (page) =>
+        page.getByRole("article", { name: "Muse setup" }).textContent(),
+      );
+      expect(muse).toContain(
+        "Create a Custom Connector named Executor for this remote MCP server:",
+      );
+      expect(muse).toMatch(/mcp\?connection=[0-9a-f-]+/u);
+      expect(muse).toContain(
+        "Click Connect in Muse and sign in to Executor. Choose your team. Under Access, choose this connection, then approve.",
+      );
+      expect(muse).not.toContain("Executor, then approve.");
     }),
   );
 

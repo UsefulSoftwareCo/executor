@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Erasing everything that is due at once would trip the stop after a pause, and nothing would go on until someone releases it."
+}

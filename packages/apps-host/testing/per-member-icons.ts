@@ -1,10 +1,10 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import { makeExecutorStorage } from "@executor-js/sdk/core";
 import { Effect, Layer, Schema } from "effect";
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
 import { HttpRouter } from "effect/http";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import type { AppDescription } from "../../apps-next/src/contract.ts";
 import { makeControlPlane } from "../src/node/control-plane.ts";
 import type { AppsHost } from "../src/node/host-client.ts";
@@ -153,6 +153,6 @@ export const activated = (listing: typeof listings.Type) =>
   }).pipe(
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
     ),
   );

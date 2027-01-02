@@ -80,6 +80,8 @@ export const installed = versionOf(backgroundApp, "active");
 export const another = versionOf(backgroundApp, "inactive");
 export const update = VersionId.make("dpl_executor_update");
 
+export { undeployedApp };
+
 export const executorAppDatabase = backgroundDatabase;
 
 export const executorAppHost = Effect.gen(function* () {
@@ -207,6 +209,8 @@ export const executorAppHost = Effect.gen(function* () {
       );
       return status;
     });
+  const { suppliedVersion } = lifecycle.hooks;
+  if (suppliedVersion === undefined) return yield* Effect.die(new Error("no such hook"));
   return {
     memberJob: (person: Person, services: ProvisioningServices) =>
       Effect.andThen(
@@ -255,6 +259,8 @@ export const executorAppHost = Effect.gen(function* () {
       yield* sql`insert into hosted_app_account_links (app, requirement, subject, account, linked_by)
         values (${backgroundApp}, 'service', null, ${accountOf("chosen")}, 'bob')`;
     }),
+    supplied: (version: VersionId, app = backgroundApp) =>
+      suppliedVersion({ app: { id: app, owner }, version }),
     activate: (person: Person, version: VersionId) =>
       activate(version).pipe(Effect.provideService(CurrentUserId, person)),
     update: (version: VersionId) =>

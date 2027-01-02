@@ -73,3 +73,24 @@ export const fails = {
     },
   ],
 } as const satisfies Journey;
+
+export const returnedTab = {
+  id: "run-tool.returned-tab",
+  feature: "tools.run-tool",
+  surface: "local-web",
+  title: "A tab that comes back runs a tool once it knows its accounts, with the input kept",
+  instance: "local",
+  proves: ["tools.run-tool/returned-tab"],
+  checkpoints: [
+    {
+      id: "left",
+      behavior: "tools.run-tool/returned-tab",
+      caption: "Input typed into a tab before it goes to the background",
+    },
+    {
+      id: "ready",
+      behavior: "tools.run-tool/returned-tab",
+      caption: "The tab names the accounts as they are now and can run with the input typed before",
+    },
+  ],
+} as const satisfies Journey;

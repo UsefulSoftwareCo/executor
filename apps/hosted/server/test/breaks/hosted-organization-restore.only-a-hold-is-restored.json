@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Removing any record reopens an organization that is already half erased."
+}

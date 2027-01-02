@@ -1,8 +1,10 @@
 import { RuntimeProtocolFailed } from "@executor-js/sdk/core";
-import { Clock, Context, Effect, Predicate, Random, Schema } from "effect";
+import { Clock, Context, Deferred, Effect, Predicate, Random, Schema } from "effect";
 import { Headers, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { UnreceivedDeliveryAnswer } from "@executor-js/sdk/core";
+import { defaultWebhookTransportLimits } from "apps/contracts";
 import { defaultWebhookRetryLimits, type WebhookRetryLimits } from "../contracts/webhook-retry.ts";
+import { declaredLength } from "./request-body.ts";
 
 // external: Cloudflare also marks "storage operation exceeded timeout which caused object to be reset" as overloaded, and that ends calls that already ran. Only its queue refusals start with this sentence, and `remote` marks an error thrown inside the object.
 export const turnedAway = (error: unknown) => {
@@ -17,10 +19,35 @@ export const turnedAway = (error: unknown) => {
     !(Predicate.hasProperty(cause, "remote") && cause.remote === true)
   );
 };
+const turnedAwayInside = Schema.is(
+  Schema.Struct({ _tag: Schema.tag("AppDatabaseError"), kind: Schema.Literal("turned-away") }),
+);
+const endingSoon = Schema.is(
+  Schema.Struct({
+    _tag: Schema.tag("AppDatabaseError"),
+    kind: Schema.Literal("turned-away"),
+    ending: Schema.Literal(true),
+  }),
+);
+// external: on a deploy Cloudflare resets an app's object. The object then turns away what it has not started and ends 100 ms later, and the next call gets a fresh one. Cloudflare fails every later call on a stub whose object ended.
+export const atFreshObject = <Stub, A, E, R>(
+  supervisor: { readonly current: () => Stub; readonly reopened: () => Stub },
+  call: (stub: Stub) => Effect.Effect<A, E, R>,
+) =>
+  Effect.suspend(() => call(supervisor.current())).pipe(
+    Effect.catchIf(endingSoon, () =>
+      Effect.annotateCurrentSpan("executor.webhook.object_restarted", true).pipe(
+        Effect.andThen(Random.nextIntBetween(200, 300)),
+        Effect.flatMap(Effect.sleep),
+        Effect.andThen(Effect.suspend(() => call(supervisor.reopened()))),
+      ),
+    ),
+  );
 export const notStarted = <A, E, R>(call: Effect.Effect<A, E, R>) =>
   call.pipe(
-    Effect.catchIf(turnedAway, () =>
-      Effect.fail(new RuntimeProtocolFailed({ reason: "overloaded", notSent: true })),
+    Effect.catchIf(
+      (error) => turnedAway(error) || turnedAwayInside(error),
+      () => Effect.fail(new RuntimeProtocolFailed({ reason: "overloaded", notSent: true })),
     ),
   );
 
@@ -56,14 +83,6 @@ export class WaitingRoom {
 }
 export const deliveriesWaiting = new WaitingRoom();
 
-export const FirstTryRefused = Context.Reference<{ readonly startedAt: number } | undefined>(
-  "executor/cloud/FirstTryRefused",
-  { defaultValue: () => undefined },
-);
-const refusedBefore = Effect.fail(
-  new RuntimeProtocolFailed({ reason: "overloaded", notSent: true }),
-);
-
 export const webhookRetries = (
   limits: WebhookRetryLimits = defaultWebhookRetryLimits,
   room: WaitingRoom = deliveriesWaiting,
@@ -71,11 +90,8 @@ export const webhookRetries = (
   const most = { places: limits.maxWaiting, chars: limits.maxWaitingChars };
   return <A, E, R>(chars: number, attempt: Effect.Effect<A, E, R>) =>
     Effect.gen(function* () {
-      const earlier = yield* FirstTryRefused;
-      const started = earlier?.startedAt ?? (yield* Clock.currentTimeMillis);
-      const first: Effect.Effect<A, E | RuntimeProtocolFailed, R> =
-        earlier === undefined ? attempt : refusedBefore;
-      return yield* first.pipe(
+      const started = yield* Clock.currentTimeMillis;
+      return yield* attempt.pipe(
         Effect.catchIf(unstarted, (refusal) =>
           Effect.gen(function* () {
             const now = yield* Clock.currentTimeMillis;
@@ -100,21 +116,16 @@ export const webhookRetries = (
     });
 };
 
-export type DeliveryTry = "retries" | "first" | "late" | "replay";
-export const DeliveryTry = Context.Reference<DeliveryTry>("executor/cloud/DeliveryTry", {
-  defaultValue: () => "retries",
+export const LastDeliveryTry = Context.Reference<boolean>("executor/cloud/LastDeliveryTry", {
+  defaultValue: () => false,
 });
-export const singleTry =
-  (kind: Exclude<DeliveryTry, "retries">) =>
-  <A, E, R>(attempt: Effect.Effect<A, E, R>) =>
-    kind === "first"
-      ? attempt
-      : attempt.pipe(
-          Effect.tap(() => record(`${kind}-answered`)),
-          Effect.tapError((error) => record(`${kind}-${unstarted(error) ? "refused" : "failed"}`)),
-        );
+export const lastTry = <A, E, R>(attempt: Effect.Effect<A, E, R>) =>
+  attempt.pipe(
+    Effect.tap(() => record("late-answered")),
+    Effect.tapError((error) => record(unstarted(error) ? "late-refused" : "late-failed")),
+  );
 
-export const lateDeliveryHeader = "x-executor-late-delivery";
+const lateDeliveryHeader = "x-executor-late-delivery";
 const ownHeaders = new Set(["host", "content-length"]);
 const triedLater = HttpServerResponse.text(
   "This app was too busy to take this delivery in time, so Executor sends it to the app once more in a few seconds. This answer can't show whether that works. Check the app before you redeliver this, because it may have handled it already.",
@@ -126,6 +137,43 @@ export interface RepeatedRequest {
   readonly headers: Record<string, string>;
   readonly body: ArrayBuffer;
 }
+export const deliveriesHeld = new WaitingRoom();
+// external: Cloudflare ends a request when its sender leaves, and with it what the app still asks of Executor, unless `waitUntil` holds it, for 30 seconds more at most.
+export const heldUntilAnswered =
+  <RS>(
+    hold: (work: Effect.Effect<void>) => Effect.Effect<void, never, RS>,
+    limits: WebhookRetryLimits = defaultWebhookRetryLimits,
+    room: WaitingRoom = deliveriesHeld,
+  ) =>
+  <A, E, R>(handler: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const { headers } = yield* HttpServerRequest.HttpServerRequest;
+      const now = yield* Clock.currentTimeMillis;
+      const place = {
+        until: now + limits.heldEndsMs,
+        chars:
+          declaredLength(headers["content-length"]) ?? defaultWebhookTransportLimits.maxBodyBytes,
+      };
+      const most = { places: limits.maxHeld, chars: limits.maxHeldChars };
+      const answered = yield* Deferred.make<void>();
+      const placeEnds = Effect.sleep(limits.heldEndsMs);
+      return yield* Effect.acquireUseRelease(
+        Effect.sync(() => room.enter(now, place, most)),
+        (held) =>
+          Effect.annotateCurrentSpan("executor.webhook.held", held).pipe(
+            Effect.andThen(
+              held ? hold(Effect.raceFirst(Deferred.await(answered), placeEnds)) : Effect.void,
+            ),
+            Effect.andThen(handler),
+          ),
+        () =>
+          Effect.suspend(() => {
+            room.leave(place);
+            return Deferred.succeed(answered, undefined);
+          }),
+      );
+    });
+
 export const lateDeliveries =
   <RS>(
     background: {
@@ -144,7 +192,7 @@ export const lateDeliveries =
       const { [lateDeliveryHeader]: late, ...headers } = request.headers;
       if (late !== undefined)
         return yield* handler.pipe(
-          Effect.provideService(DeliveryTry, "late"),
+          Effect.provideService(LastDeliveryTry, true),
           Effect.provideService(
             HttpServerRequest.HttpServerRequest,
             request.modify({ headers: Headers.fromInput(headers) }),

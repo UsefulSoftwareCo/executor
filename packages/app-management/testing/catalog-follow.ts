@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import { Clock, Effect, Layer, Redacted } from "effect";
 import { SqlClient } from "effect/sql";
 import {
@@ -16,11 +17,11 @@ import {
   runtimeAdapter,
   type App,
   type AppRequirements,
+  type DeployedApp,
   type SourceFiles,
 } from "@executor-js/sdk/core";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryRepositories } from "@executor-js/sdk/testing";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { database } from "../../sdk/src/implementation/database.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
 import {
@@ -348,7 +349,7 @@ const makeHost = Effect.gen(function* () {
             },
             activation: "deploy",
           },
-        } as never) as Effect.Effect<App, unknown>
+        } as never) as Effect.Effect<DeployedApp, unknown>
       ).pipe(Effect.tap((app) => (options.opened === false ? Effect.void : main(app)))),
     connect: (app: App) =>
       Effect.gen(function* () {
@@ -386,6 +387,7 @@ const makeHost = Effect.gen(function* () {
         Effect.map(({ build }) => builds.get(build)?.answer),
       ),
     current: (app: App) => executor.apps.get({ owner, app: app.id }),
+    copy: (app: App, name: string) => executor.apps.copy({ owner, name, from: app.id }),
     versions: (app: App) => executor.apps.versions({ owner, app: app.id }),
     tick: (settings: Omit<CatalogUpdatesSettings, "deadline" | "feedUrl">) =>
       Effect.gen(function* () {
@@ -467,6 +469,6 @@ export const withCatalogFollowHost = <A, E>(
     Effect.provideService(CurrentActor, "user_desk" as never),
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
     ),
   );

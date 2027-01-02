@@ -9,6 +9,7 @@ import { ApiError } from "@executor-js/utils/api-error";
 import { RequiredAction } from "./authorization.ts";
 import {
   ActivatedApp,
+  RemovedApp,
   AppWorkflowsActive,
   DeployLimitReached,
   NewFormatAppsOff,
@@ -44,6 +45,7 @@ import {
   SourceFiles,
   sourceErrors,
   StorageError,
+  withoutNul,
 } from "@executor-js/sdk/core";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
@@ -61,8 +63,9 @@ export const AutomaticUpdatesUnavailable = ApiError.define({
 });
 export type AutomaticUpdatesUnavailable = typeof AutomaticUpdatesUnavailable.Type;
 
-export const InstallApp = Schema.Struct({ ...CatalogImport.fields, name: Schema.NonEmptyString });
-export const DeployApp = Schema.Struct({ name: Schema.NonEmptyString, files: SourceFiles });
+const name = Schema.NonEmptyString.check(withoutNul);
+export const InstallApp = Schema.Struct({ ...CatalogImport.fields, name });
+export const DeployApp = Schema.Struct({ name, files: SourceFiles });
 const params = { organization: OrganizationReference };
 const app = { ...params, app: AppId };
 const deployErrors = [
@@ -174,7 +177,7 @@ export const HostedApps = HttpApiGroup.make("apps")
   .add(
     HttpApiEndpoint.delete("remove", `${prefix}/:app`, {
       params: app,
-      success: Schema.Struct({ app: AppId }),
+      success: RemovedApp,
       error: [
         StorageError,
         AppNotFound,
@@ -202,7 +205,12 @@ export const HostedApps = HttpApiGroup.make("apps")
       query: versionQuery,
       success: Version,
       error: [StorageError, AppNotFound, AppNotDeployed, VersionNotFound, OrganizationForbidden],
-    }).annotate(RequiredAction, "read"),
+    })
+      .annotate(RequiredAction, "read")
+      .annotate(
+        OpenApi.Description,
+        "Read an app's exact source text as deployed, for its running version or the `version` you name. It can differ from the saved files: before editing, read those with appManagement.source.",
+      ),
   )
   .add(
     HttpApiEndpoint.get("sourceDisplay", `${prefix}/:app/source/display`, {
@@ -210,14 +218,24 @@ export const HostedApps = HttpApiGroup.make("apps")
       query: versionQuery,
       success: VersionDisplay,
       error: [StorageError, AppNotFound, AppNotDeployed, VersionNotFound, OrganizationForbidden],
-    }).annotate(RequiredAction, "read"),
+    })
+      .annotate(RequiredAction, "read")
+      .annotate(
+        OpenApi.Description,
+        "Read an app version's source formatted for reading; large files omit content. Not for editing: apps.source returns the exact deployed text, appManagement.source the saved files to edit.",
+      ),
   )
   .add(
     HttpApiEndpoint.get(
       "sourceDisplayFile",
       `${prefix}/:app/versions/:version/display/file`,
       sourceDisplayFileOptions,
-    ).annotate(RequiredAction, "read"),
+    )
+      .annotate(RequiredAction, "read")
+      .annotate(
+        OpenApi.Description,
+        "Read one file of an app version, formatted for reading where supported. Not for editing: apps.source returns the exact deployed text, appManagement.source the saved files to edit.",
+      ),
   )
   .add(
     HttpApiEndpoint.get(

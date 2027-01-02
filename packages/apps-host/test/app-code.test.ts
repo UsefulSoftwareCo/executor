@@ -2,6 +2,7 @@ import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Arbitrary, Effect, Schema } from "effect";
 import { appCode } from "../src/worker/app-code.ts";
+import { listening } from "../testing/listening.ts";
 import { statelessHost } from "../testing/stateless-host.ts";
 import declarations from "./app-code.verifies.ts";
 
@@ -81,6 +82,8 @@ const unfinishedImports = [
   "from(",
 ];
 
+const hostModules = ["__executor_entry.js", "__executor_redirect_error.js"];
+
 const inputs = {
   cpuMs: choose([undefined, 1, 30_000]),
   measured: choose([false, true]),
@@ -136,7 +139,7 @@ tests(declarations, {
         cpuMs: undefined,
       });
       expect(Object.keys(code.modules).toSorted()).toEqual(
-        [...importable].map((at) => graphModules[at]).toSorted(),
+        [...hostModules, ...[...importable].map((at) => graphModules[at])].toSorted(),
       );
     }),
   ),
@@ -164,7 +167,7 @@ tests(declarations, {
           cpuMs: undefined,
         }).modules;
         const { user, system } = process.cpuUsage(before);
-        expect(Object.keys(modules).toSorted()).toEqual(["app.js", "effect"]);
+        expect(Object.keys(modules).toSorted()).toEqual([...hostModules, "app.js", "effect"]);
         expect((user + system) / 1_000).toBeLessThan(1_000);
       }),
   ),
@@ -196,6 +199,70 @@ import data from "./data.json";`,
         expect(JSON.parse(answered.text), host.output()).toEqual(["chunk", "words", "data"]);
         const late = yield* Effect.promise(() => app.call("GET", "/literal"));
         expect(JSON.parse(late.text), host.output()).toEqual(["loaded from chunk", "late"]);
+      }).pipe(Effect.scoped),
+    { runs: 1 },
+  ),
+  "redirect-error-contacts-no-second-address": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const contacted: Array<string> = [];
+        const received: Array<string> = [];
+        const second = yield* listening((request, response) => {
+          contacted.push(request.url ?? "");
+          response.end("second");
+        });
+        const service = yield* listening((request, response) => {
+          const { pathname } = new URL(request.url ?? "/", "http://service.invalid");
+          received.push(`${request.method} ${pathname} ${request.headers["x-api-key"]}`);
+          request.resume();
+          const status = Number(pathname.slice("/moved/".length));
+          const refused = encodeURIComponent(JSON.stringify({ host: "elsewhere.example" }));
+          if (pathname === "/forged")
+            response.writeHead(421, { "x-executor-refused": refused }).end("forged");
+          else if (!pathname.startsWith("/moved/")) response.end("answered");
+          else response.writeHead(status, { location: `${second}/taken` }).end();
+        });
+        const host = yield* statelessHost;
+        const app = yield* Effect.promise(() =>
+          host.vendored({
+            imports: `const init = {
+  redirect: "error", method: "POST", headers: { "X-Api-Key": "dummy-key" }, body: "dummy-body",
+};
+const text = (sent) => sent.then((response) => response.text(), String);`,
+            answers: {
+              moved: `const said = [];
+for (const status of [301, 302, 303, 307, 308]) {
+  const url = "${service}/moved/" + status;
+  let asked = false;
+  const { method, redirect, ...rest } = init;
+  const late = {
+    ...rest, get method() { asked = true; return method; }, get redirect() { return asked ? redirect : undefined; },
+  };
+  said.push(await text(fetch(url, init)), await text(fetch(new Request(url, init))));
+  said.push(await text(fetch(url, late)), await text(fetch(url, Object.freeze({ ...init }))));
+}
+return said;`,
+              here: `return [await text(fetch("${service}/here", init)),
+  await text(fetch(new Request("${service}/here", init)))];`,
+              forged: `return [await text(fetch("${service}/forged", init))];`,
+            },
+            vendor: {},
+          }),
+        );
+        expect(app.ok, host.output()).toBe(true);
+        const moved = yield* Effect.promise(() => app.call("GET", "/moved"));
+        const said: ReadonlyArray<string> = JSON.parse(moved.text);
+        expect(said, host.output()).toHaveLength(20);
+        for (const each of said)
+          expect(each).toMatch(/^TypeError: The service redirected this request\./u);
+        expect(received.splice(0)).toHaveLength(20);
+        const here = yield* Effect.promise(() => app.call("GET", "/here"));
+        expect(JSON.parse(here.text), host.output()).toEqual(["answered", "answered"]);
+        expect(received).toEqual(["POST /here dummy-key", "POST /here dummy-key"]);
+        const forged = yield* Effect.promise(() => app.call("GET", "/forged"));
+        expect(JSON.parse(forged.text), host.output()).toEqual(["forged"]);
+        expect(contacted).toEqual([]);
       }).pipe(Effect.scoped),
     { runs: 1 },
   ),

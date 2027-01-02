@@ -14,6 +14,11 @@ export default {
         "a version of the Executor app that Executor supplies keeps everybody's account linked",
       invariant: "hosted-executor-app-updates-keep-links",
     },
+    "only-versions-executor-supplied-count": {
+      title:
+        "a version of the Executor app counts as the installed one only while it is the one Executor supplied last; a version activated since and another app's version do not count",
+      invariant: "hosted-executor-app-supplied-version",
+    },
     "an-account-of-another-app-keeps-its-key": {
       title:
         "an account its person also linked to another app keeps its key when the Executor app stops using it",

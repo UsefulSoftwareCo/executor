@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/organization-app-data.ts b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+index 95c9effb64..d926c84802 100644
+--- a/apps/hosted/cloud/src/implementation/organization-app-data.ts
++++ b/apps/hosted/cloud/src/implementation/organization-app-data.ts
+@@ -206,7 +206,7 @@ export const organizationAppData = (options: {
+           )(
+             Effect.gen(function* () {
+               const folder = heldApp(organization, id);
+-              if (!(yield* setAside(folder, [`app-public/${code}`], room, "copy"))) return false;
++              if (!(yield* setAside(folder, [`app-public/${code}`], room, "take"))) return false;
+               yield* apps.remove({ app: id });
+               return true;
+             }),

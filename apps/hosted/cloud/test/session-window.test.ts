@@ -1,7 +1,8 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { sessionsKept } from "../src/infrastructure/mcp-session-store.ts";
+import { approvalStore } from "../testing/approval-store.ts";
 import { sessionObject } from "../testing/session-object.ts";
 import declarations from "./session-window.verifies.ts";
 
@@ -150,7 +151,7 @@ tests(declarations, {
     () =>
       Effect.gen(function* () {
         const object = yield* sessionObject;
-        yield* object.idle(69);
+        yield* object.idle(59);
         expect(yield* object.now).toMatchObject({ inMemory: true });
         yield* object.idle(1);
         expect(yield* object.now).toMatchObject({ inMemory: false, activations: 1 });
@@ -158,8 +159,59 @@ tests(declarations, {
         expect(answered.status).toBe(200);
         expect(answered.text).toContain("read");
         expect(yield* object.now).toMatchObject({ activations: 2 });
+        expect((yield* object.answer(yield* object.ask())).text).toContain("kept and saved");
+        yield* object.idle(59);
+        expect(yield* object.now).toMatchObject({ inMemory: true });
+        yield* object.idle(1);
+        expect(yield* object.now).toMatchObject({ inMemory: false, activations: 2 });
       }),
     { runs: 1 },
+  ),
+  "ended-approvals-outlive-eviction": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const object = yield* sessionObject;
+        const first = yield* object.ask();
+        yield* object.idle(1);
+        const decline = Effect.flatMap(
+          object.ask("await Promise.all(Array.from({ length: 100 }, () => tools.notes.save({})));"),
+          (one) => object.answer(one, "decline"),
+        );
+        yield* Effect.replicateEffect(decline, 44);
+        yield* object.idle(15 * 60);
+        yield* Effect.replicateEffect(decline, 3);
+        yield* object.idle(65);
+        expect(yield* object.now).toMatchObject({ inMemory: false, activations: 1 });
+        expect((yield* object.answer(first)).text).toContain("expired");
+        expect(yield* object.now).toMatchObject({ activations: 2 });
+      }),
+    { runs: 1 },
+  ),
+  "ends-are-forgotten-in-order": property(
+    {
+      together: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 400 })),
+      pause: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2 })),
+      earlier: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 5 })),
+    },
+    ({ together, pause, earlier }) =>
+      Effect.sync(() => {
+        const store = approvalStore();
+        for (let index = 0; index < earlier; index += 1)
+          store.answeredByAnEarlierVersion(`earlier-${index}`);
+        store.issue("open");
+        const ids = Array.from({ length: 4_999 }, (_, index) => `${(index * 7_919) % 4_999}`);
+        for (let from = 0; from < ids.length; from += together) {
+          const batch = ids.slice(from, from + together);
+          for (const id of batch) store.issue(id);
+          for (const id of batch) store.answer(id);
+          store.pass(pause);
+        }
+        for (let index = 0; index < 256; index += 1) store.issue(`later-${index}`);
+        expect(ids.filter((id) => store.read(id) !== undefined)).toEqual(ids.slice(-4_096));
+        expect(store.read("open")).toMatchObject({ caller: "ada" });
+      }),
+    { runs: 20 },
   ),
   "session-in-use-outlives-opened-sessions": property(
     {},

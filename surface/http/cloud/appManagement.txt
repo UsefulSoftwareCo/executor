@@ -265,6 +265,7 @@ GET /api/organizations/:organization/apps  200 application/json[].copiedFrom|1.r
 GET /api/organizations/:organization/apps  200 application/json[].copiedFrom|1.updates?: false
 GET /api/organizations/:organization/apps  200 application/json[].copiedFrom|1: closed object
 GET /api/organizations/:organization/apps  200 application/json[].createdAt: string
+GET /api/organizations/:organization/apps  200 application/json[].deleting?: true
 GET /api/organizations/:organization/apps  200 application/json[].hostDeployment?: string
 GET /api/organizations/:organization/apps  200 application/json[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/apps  200 application/json[].id: string (pattern "^app_[\\s\\S]+$")
@@ -487,7 +488,7 @@ GET /api/organizations/:organization/apps  200 application/json[].requirements.a
 GET /api/organizations/:organization/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /api/organizations/:organization/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5: closed object
 GET /api/organizations/:organization/apps  200 application/json[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /api/organizations/:organization/apps  200 application/json[].requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /api/organizations/:organization/apps  200 application/json[].requirements.accounts.*.definition.hosts?: Array<string>
 GET /api/organizations/:organization/apps  200 application/json[].requirements.accounts.*.definition.name: string (minLength 1)
 GET /api/organizations/:organization/apps  200 application/json[].requirements.accounts.*.definition: closed object
 GET /api/organizations/:organization/apps  200 application/json[].requirements.accounts.*.health?: true
@@ -642,7 +643,7 @@ GET /api/organizations/:organization/apps/:app/workspace  200 application/json.c
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[0]: closed object | closed object | closed object
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[0]|1.content description: The file's bytes, standard base64.
-GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[0]|1.encoding: "base64"
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[0]|1.path: string
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[0]|1: closed object
@@ -657,7 +658,7 @@ GET /api/organizations/:organization/apps/:app/workspace  200 application/json.f
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[0]|3: closed object
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[]: closed object | closed object | closed object
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[]|1.content description: The file's bytes, standard base64.
-GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[]|1.encoding: "base64"
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[]|1.path: string
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.files[]|1: closed object
@@ -945,6 +946,7 @@ POST /api/organizations/:organization/apps  200 application/json.copiedFrom|1.re
 POST /api/organizations/:organization/apps  200 application/json.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps  200 application/json.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps  200 application/json.createdAt: string
+POST /api/organizations/:organization/apps  200 application/json.deleting?: true
 POST /api/organizations/:organization/apps  200 application/json.hostDeployment?: string
 POST /api/organizations/:organization/apps  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -1167,7 +1169,7 @@ POST /api/organizations/:organization/apps  200 application/json.requirements.ac
 POST /api/organizations/:organization/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /api/organizations/:organization/apps  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /api/organizations/:organization/apps  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /api/organizations/:organization/apps  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+POST /api/organizations/:organization/apps  200 application/json.requirements.accounts.*.definition.hosts?: Array<string>
 POST /api/organizations/:organization/apps  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 POST /api/organizations/:organization/apps  200 application/json.requirements.accounts.*.definition: closed object
 POST /api/organizations/:organization/apps  200 application/json.requirements.accounts.*.health?: true
@@ -1213,7 +1215,7 @@ POST /api/organizations/:organization/apps  api middleware hosted/AppAccess
 POST /api/organizations/:organization/apps  body application/json.files: schema (minItems 1)
 POST /api/organizations/:organization/apps  body application/json.files[0]: closed object | closed object | closed object
 POST /api/organizations/:organization/apps  body application/json.files[0]|1.content description: The file's bytes, standard base64.
-POST /api/organizations/:organization/apps  body application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/organizations/:organization/apps  body application/json.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /api/organizations/:organization/apps  body application/json.files[0]|1.encoding: "base64"
 POST /api/organizations/:organization/apps  body application/json.files[0]|1.path: string
 POST /api/organizations/:organization/apps  body application/json.files[0]|1: closed object
@@ -1228,7 +1230,7 @@ POST /api/organizations/:organization/apps  body application/json.files[0]|3.pat
 POST /api/organizations/:organization/apps  body application/json.files[0]|3: closed object
 POST /api/organizations/:organization/apps  body application/json.files[]: closed object | closed object | closed object
 POST /api/organizations/:organization/apps  body application/json.files[]|1.content description: The file's bytes, standard base64.
-POST /api/organizations/:organization/apps  body application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/organizations/:organization/apps  body application/json.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /api/organizations/:organization/apps  body application/json.files[]|1.encoding: "base64"
 POST /api/organizations/:organization/apps  body application/json.files[]|1.path: string
 POST /api/organizations/:organization/apps  body application/json.files[]|1: closed object
@@ -1272,7 +1274,7 @@ POST /api/organizations/:organization/apps/:app/commits  body application/json.e
 POST /api/organizations/:organization/apps/:app/commits  body application/json.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 POST /api/organizations/:organization/apps/:app/commits  body application/json.files[0]: closed object | closed object | closed object
 POST /api/organizations/:organization/apps/:app/commits  body application/json.files[0]|1.content description: The file's bytes, standard base64.
-POST /api/organizations/:organization/apps/:app/commits  body application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/organizations/:organization/apps/:app/commits  body application/json.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /api/organizations/:organization/apps/:app/commits  body application/json.files[0]|1.encoding: "base64"
 POST /api/organizations/:organization/apps/:app/commits  body application/json.files[0]|1.path: string
 POST /api/organizations/:organization/apps/:app/commits  body application/json.files[0]|1: closed object
@@ -1287,7 +1289,7 @@ POST /api/organizations/:organization/apps/:app/commits  body application/json.f
 POST /api/organizations/:organization/apps/:app/commits  body application/json.files[0]|3: closed object
 POST /api/organizations/:organization/apps/:app/commits  body application/json.files[]: closed object | closed object | closed object
 POST /api/organizations/:organization/apps/:app/commits  body application/json.files[]|1.content description: The file's bytes, standard base64.
-POST /api/organizations/:organization/apps/:app/commits  body application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/organizations/:organization/apps/:app/commits  body application/json.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /api/organizations/:organization/apps/:app/commits  body application/json.files[]|1.encoding: "base64"
 POST /api/organizations/:organization/apps/:app/commits  body application/json.files[]|1.path: string
 POST /api/organizations/:organization/apps/:app/commits  body application/json.files[]|1: closed object
@@ -1343,6 +1345,11 @@ POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.createdAt: string
+POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.deleting?: true
+POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.format? description: The app format this deploy built, as Executor recorded it.
+POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.format?.name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.format?.summary: string
+POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.format?: closed object
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.hostDeployment?: string
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")
@@ -1565,7 +1572,7 @@ POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5: closed object
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.hosts?: Array<string | string>
+POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.hosts?: Array<string>
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.name: string (minLength 1)
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition: closed object
 POST /api/organizations/:organization/apps/:app/deploy  200 application/json.app.requirements.accounts.*.health?: true
@@ -1640,7 +1647,7 @@ POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.
 POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[0]: closed object | closed object | closed object
 POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[0]|1.content description: The file's bytes, standard base64.
-POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[0]|1.encoding: "base64"
 POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[0]|1.path: string
 POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[0]|1: closed object
@@ -1655,7 +1662,7 @@ POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.
 POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[0]|3: closed object
 POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[]: closed object | closed object | closed object
 POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[]|1.content description: The file's bytes, standard base64.
-POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[]|1.encoding: "base64"
 POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[]|1.path: string
 POST /api/organizations/:organization/apps/:app/deploy  body application/json|1.files[]|1: closed object
@@ -1833,6 +1840,7 @@ POST /api/organizations/:organization/apps/copies  200 application/json.copiedFr
 POST /api/organizations/:organization/apps/copies  200 application/json.copiedFrom|1.updates?: false
 POST /api/organizations/:organization/apps/copies  200 application/json.copiedFrom|1: closed object
 POST /api/organizations/:organization/apps/copies  200 application/json.createdAt: string
+POST /api/organizations/:organization/apps/copies  200 application/json.deleting?: true
 POST /api/organizations/:organization/apps/copies  200 application/json.hostDeployment?: string
 POST /api/organizations/:organization/apps/copies  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/copies  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -2055,7 +2063,7 @@ POST /api/organizations/:organization/apps/copies  200 application/json.requirem
 POST /api/organizations/:organization/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /api/organizations/:organization/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /api/organizations/:organization/apps/copies  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /api/organizations/:organization/apps/copies  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+POST /api/organizations/:organization/apps/copies  200 application/json.requirements.accounts.*.definition.hosts?: Array<string>
 POST /api/organizations/:organization/apps/copies  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 POST /api/organizations/:organization/apps/copies  200 application/json.requirements.accounts.*.definition: closed object
 POST /api/organizations/:organization/apps/copies  200 application/json.requirements.accounts.*.health?: true

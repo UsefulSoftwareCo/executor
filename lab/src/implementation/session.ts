@@ -5,6 +5,7 @@ export interface LabSession {
   readonly seed: number;
   readonly t0: number;
   readonly templateDirectory: string;
+  readonly emptyCluster: string;
   readonly egress: EgressGuard;
   readonly tripwires: Tripwires;
   readonly misuse: Array<string>;

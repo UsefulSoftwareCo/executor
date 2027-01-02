@@ -1,0 +1,13 @@
+diff --git a/packages/app-data/src/implementation/call-turns.ts b/packages/app-data/src/implementation/call-turns.ts
+index d3588571cf..435966c6f7 100644
+--- a/packages/app-data/src/implementation/call-turns.ts
++++ b/packages/app-data/src/implementation/call-turns.ts
+@@ -52,7 +52,7 @@ export const callTurns = (confirmed: () => Promise<void>) => {
+     ) =>
+       Effect.acquireUseRelease(
+         Effect.suspend(() => {
+-          if (full !== undefined && waiting.calls > 0 && waiting.chars + chars > maxWaitingChars)
++          if (full !== undefined && waiting.calls > 0 && chars > maxWaitingChars)
+             return full;
+           waiting.calls += 1;
+           waiting.chars += chars;

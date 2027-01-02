@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/node/executor.ts
++++ b/packages/apps-host/src/node/executor.ts
+@@ -750,7 +750,7 @@
+             ...(yield* withDeclaredAccounts(options.sql, accountsPages, result.app, {
+               description,
+             })),
+-            format: deployedFormats.v2,
++            format: deployedFormats.v1,
+             ...(result.app.activeVersion === null
+               ? {}
+               : { hostDeployment: result.app.activeVersion }),

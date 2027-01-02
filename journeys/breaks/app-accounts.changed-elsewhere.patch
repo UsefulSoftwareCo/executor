@@ -1,0 +1,11 @@
+diff --git a/apps/local/server/src/implementation/dashboard.ts b/apps/local/server/src/implementation/dashboard.ts
+--- a/apps/local/server/src/implementation/dashboard.ts
++++ b/apps/local/server/src/implementation/dashboard.ts
+@@ -310,7 +310,6 @@
+       for (const { app, account, requirement } of from) {
+         const key = `${app}\u0000${account}`;
+         const pair = seen.get(key) ?? { app, account, requirements: [] };
+-        pair.requirements.push(requirement);
+         seen.set(key, pair);
+       }
+       return [...seen.values()].map((pair) => ({

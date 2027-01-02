@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without a bound, one client's first message decides how much memory the gateway holds for it, on a server that many organizations share."
+}

@@ -1,5 +1,5 @@
-# Every HTTP route the self-hosted server serves to requests for its product host: 168 routes,
-# 142 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the self-hosted server serves to requests for its product host: 169 routes,
+# 143 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: signed-in member, organization API key.
@@ -696,6 +696,9 @@ PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:accou
 PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  anonymous: rejected 403 Forbidden
 PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  endpoint webhooks.configureSource
 PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  router middleware layers 7
+PUT /api/organizations/:organization/mcp-agents/:agent/name  anonymous: rejected 403 Forbidden
+PUT /api/organizations/:organization/mcp-agents/:agent/name  endpoint mcpConnections.renameAgent
+PUT /api/organizations/:organization/mcp-agents/:agent/name  router middleware layers 7
 PUT /api/organizations/:organization/mcp-connections/:connection  anonymous: rejected 403 Forbidden
 PUT /api/organizations/:organization/mcp-connections/:connection  endpoint mcpConnections.update
 PUT /api/organizations/:organization/mcp-connections/:connection  router middleware layers 7

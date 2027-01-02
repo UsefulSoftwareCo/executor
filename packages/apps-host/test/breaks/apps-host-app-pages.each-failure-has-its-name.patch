@@ -1,0 +1,12 @@
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -2822,8 +2822,7 @@ export const appsHostBackend = <E extends Error>(
+               reason === "host-failed"
+                 ? Effect.fail(new AppsHostUnavailable({ message }))
+                 : Effect.succeed<NativePageRead>({
+-                    missing:
+-                      reason === "no-server" || reason === "no-resource" ? "not-found" : reason,
++                    missing: "not-found",
+                   }),
+             ),
+           );

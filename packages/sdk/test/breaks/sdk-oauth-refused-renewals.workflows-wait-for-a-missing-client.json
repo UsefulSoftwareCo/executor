@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Calling every sign-in that cannot be renewed right now an ended one ends a run that could go on once the operator's OAuth client is back."
+}

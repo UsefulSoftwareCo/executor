@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A turn that belongs to the connection instead of the transaction is still taken after its read ended, so later reads fail as busy."
+}

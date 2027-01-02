@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/webhook-retry.ts b/apps/hosted/cloud/src/implementation/webhook-retry.ts
+index 47c1aecdfd..c74323456c 100644
+--- a/apps/hosted/cloud/src/implementation/webhook-retry.ts
++++ b/apps/hosted/cloud/src/implementation/webhook-retry.ts
+@@ -39,7 +39,7 @@ export const atFreshObject = <Stub, A, E, R>(
+       Effect.annotateCurrentSpan("executor.webhook.object_restarted", true).pipe(
+         Effect.andThen(Random.nextIntBetween(200, 300)),
+         Effect.flatMap(Effect.sleep),
+-        Effect.andThen(Effect.suspend(() => call(supervisor.reopened()))),
++        Effect.andThen(Effect.suspend(() => call(supervisor.current()))),
+       ),
+     ),
+   );

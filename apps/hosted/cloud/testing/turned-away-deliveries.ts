@@ -1,33 +1,43 @@
 import { RpcCallError } from "alchemy/Rpc";
 import { makeControlledClock, requestHeader } from "@executor-js/lab";
-import { Clock, Context, Effect, Fiber, Tracer } from "effect";
-import { HttpRouter } from "effect/http";
-import { TestClock } from "effect/testing";
+import { SupervisorFailed } from "@executor-js/app-data/data-failure";
+import { defaultWebhookTransportLimits } from "apps/contracts";
+import { Clock, Context, Deferred, Effect, Exit, Fiber, Scheduler, Schema, Tracer } from "effect";
+import { HttpRouter, HttpServerRequest } from "effect/http";
 import { RuntimeProtocolFailed, WebhookFailed, webhookCallback } from "@executor-js/sdk/core";
+import { makeAppRunner } from "../../../../packages/sdk/src/implementation/app-runner.ts";
+import { credentialKey } from "../../../../packages/sdk/src/implementation/credential-handles.ts";
 import {
   remoteAppRunner,
   runnerResult,
+  serveAppRunner,
 } from "../../../../packages/sdk/src/implementation/remote-app-runner.ts";
 import { DeliveryNotReceived } from "../../../../packages/sdk/src/implementation/webhooks.ts";
 import {
   defaultWebhookRetryLimits,
   type WebhookRetryLimits,
 } from "../src/contracts/webhook-retry.ts";
+import { cacheCalls } from "../src/implementation/cache-calls.ts";
 import {
-  DeliveryTry,
-  FirstTryRefused,
+  LastDeliveryTry,
   WaitingRoom,
   type RepeatedRequest,
+  atFreshObject,
+  heldUntilAnswered,
+  lastTry,
   lateDeliveries,
   notStarted,
   sentOnce,
-  singleTry,
   webhookRetries,
 } from "../src/implementation/webhook-retry.ts";
 
 export const limits = defaultWebhookRetryLimits;
 export const waitsFor = sentOnce;
-export const firstTryRefused = FirstTryRefused;
+
+const webhookId = "00000000-0000-4000-8000-000000000000";
+export const deliveryUrl = `https://executor.test/api/webhooks/app_${webhookId}/whk_${webhookId}?a=1`;
+
+const Answered = Schema.Struct({ ok: Schema.Literal(true), value: Schema.Json });
 
 interface CloudflareError {
   readonly message: string;
@@ -40,12 +50,51 @@ export const fullQueue: CloudflareError = {
   overloaded: true,
 };
 
+const unused = () => {
+  throw new Error("A delivery asks its object for nothing else");
+};
+const throughRunner = (
+  invoke: () => Effect.Effect<
+    { readonly value: Schema.Json; readonly revision: number },
+    RpcCallError | RuntimeProtocolFailed | SupervisorFailed
+  >,
+) =>
+  remoteAppRunner(
+    serveAppRunner(
+      makeAppRunner({
+        loader: { get: unused },
+        outbound: unused,
+        credentialKey: credentialKey("made-up"),
+        waitUntil: () => {},
+        data: () => ({ invoke, cancel: () => Effect.void, cache: unused }),
+      }),
+      () => Effect.succeed({ mainModule: "index.js", modules: {}, database: true, protocol: 14 }),
+    ),
+  ).invoke(
+    {
+      app: "app_one",
+      build: "bld_00000000-0000-4000-8000-000000000000",
+      database: true,
+      command: { operation: "webhooks" },
+      accounts: { app: {} },
+      headers: {},
+    },
+    {
+      load: () => Promise.reject(new Error("A delivery loads nothing here")),
+      elicit: null,
+      controls: null,
+    },
+  );
+const buildIsKnown = throughRunner(() =>
+  Effect.succeed({ value: { ok: true, value: null }, revision: 1 }),
+);
+
 export const busyObject = (
   respond: (call: {
     readonly delivery: number;
     readonly attempt: number;
     readonly at: number;
-  }) => CloudflareError | "answered",
+  }) => CloudflareError | "answered" | "turned-away" | "ending" | { readonly app: Schema.Json },
   limits?: WebhookRetryLimits,
 ) => {
   const received: Array<{ readonly delivery: number; readonly at: number }> = [];
@@ -69,35 +118,35 @@ export const busyObject = (
         const attempt = (attempts.get(delivery) ?? 0) + 1;
         attempts.set(delivery, attempt);
         const response = respond({ delivery, attempt, at });
-        if (response === "answered") return JSON.stringify({ ok: true, value: response });
+        if (response === "answered") return { value: { ok: true, value: response }, revision: 1 };
+        if (response === "turned-away")
+          return yield* new SupervisorFailed({ reason: "storage", kind: "turned-away" });
+        if (response === "ending") {
+          broken = new RpcCallError({
+            method: "invoke",
+            cause: new Error("Durable Object reset because its code was updated."),
+          });
+          return yield* new SupervisorFailed({
+            reason: "storage",
+            kind: "turned-away",
+            ending: true,
+          });
+        }
+        if ("app" in response) return { value: response.app, revision: 1 };
         broken = new RpcCallError({
-          method: "run",
+          method: "invoke",
           cause: Object.assign(new Error(response.message), response),
         });
         return yield* broken;
       });
     };
-    const call = remoteAppRunner({
-      invoke: () => notStarted(connect()),
-      declare: () => Effect.die("A delivery declares nothing"),
-    }).invoke(
-      {
-        app: "app_one",
-        build: "bld_one",
-        database: true,
-        command: { operation: "webhooks" },
-        accounts: { app: {} },
-        headers: {},
-      },
-      {
-        load: () => Promise.reject(new Error("A delivery loads nothing here")),
-        elicit: null,
-        controls: null,
-      },
+    const call = throughRunner(() =>
+      notStarted(atFreshObject(cacheCalls(connect), (object) => object)),
     );
     return send(chars, call).pipe(
       Effect.withSpan("delivery"),
       Effect.withTracer(tracer),
+      Effect.map((answer) => (Schema.is(Answered)(answer) ? answer.value : ("failed" as const))),
       Effect.catch((error) =>
         Effect.succeed(
           error._tag === "RuntimeProtocolFailed" && error.notSent === true
@@ -114,26 +163,45 @@ export const busyObject = (
       ),
     );
   };
+  const deliverAll = (deliveries: ReadonlyArray<number>, chars: number) =>
+    Effect.gen(function* () {
+      yield* buildIsKnown;
+      const clock = yield* makeControlledClock(yield* Clock.currentTimeMillis);
+      const sent = yield* Effect.forEach(deliveries, (delivery) =>
+        Effect.map(clock.track(`delivery ${delivery}`), ({ id, done }) =>
+          deliver(delivery, chars).pipe(
+            Effect.provideService(
+              HttpServerRequest.HttpServerRequest,
+              HttpServerRequest.fromWeb(
+                new Request(deliveryUrl, { headers: { [requestHeader]: id } }),
+              ),
+            ),
+            Effect.provideService(Clock.Clock, clock.clock),
+            Effect.ensuring(done),
+          ),
+        ),
+      );
+      const running = yield* Effect.forkChild(Effect.all(sent, { concurrency: "unbounded" }));
+      return { advance: clock.advance, running };
+    });
   return {
     received,
     burst: (count: number, chars = 1_000, first = 0) =>
       Effect.gen(function* () {
-        const running = yield* Effect.forEach(
+        const { advance, running } = yield* deliverAll(
           Array.from({ length: count }, (_, index) => first + index),
-          (index) => deliver(index, chars),
-          { concurrency: "unbounded" },
-        ).pipe(Effect.forkChild);
-        yield* TestClock.adjust("20 seconds");
+          chars,
+        );
+        yield* advance("20 seconds");
         return yield* Fiber.join(running);
       }),
     abandon: (count: number) =>
       Effect.gen(function* () {
-        const running = yield* Effect.forEach(
+        const { advance, running } = yield* deliverAll(
           Array.from({ length: count }, (_, index) => index),
-          (index) => deliver(index, 1_000),
-          { concurrency: "unbounded" },
-        ).pipe(Effect.forkChild);
-        yield* TestClock.adjust("1 second");
+          1_000,
+        );
+        yield* advance("1 second");
         yield* Fiber.interrupt(running);
       }),
   };
@@ -146,19 +214,13 @@ export const refusalThroughRunner = (reason: "overloaded") => {
   }));
 };
 
-export const callbackAnswer = (received: boolean) =>
+const answeredBy = (
+  executor: Parameters<typeof webhookCallback>[0],
+  body: string | Uint8Array<ArrayBuffer>,
+  context: Context.Context<never> = Context.empty(),
+  announced = `${body.length}`,
+) =>
   Effect.gen(function* () {
-    const failed = new WebhookFailed({ reason: "delivery" });
-    const executor = {
-      webhooks: {
-        deliver: () =>
-          received
-            ? Effect.fail(failed)
-            : Effect.map(DeliveryNotReceived, (notReceived) => notReceived()).pipe(
-                Effect.andThen(failed),
-              ),
-      },
-    };
     const { handler, dispose } = HttpRouter.toWebHandler(
       HttpRouter.add("POST", "/api/webhooks/:appId/:subscriptionId", webhookCallback(executor)),
       { disableLogger: true },
@@ -168,18 +230,109 @@ export const callbackAnswer = (received: boolean) =>
       handler(
         new Request(`https://executor.test/api/webhooks/app_${id}/whk_${id}`, {
           method: "POST",
-          body: "{}",
+          headers: { "content-length": announced },
+          body,
         }),
-        Context.empty(),
+        context,
       ),
     );
-    const body = yield* Effect.promise(() => response.text());
+    const answer = yield* Effect.promise(() => response.text());
     yield* Effect.promise(dispose);
-    return { status: response.status, body };
+    return { status: response.status, body: answer };
   });
 
-const webhookId = "00000000-0000-4000-8000-000000000000";
-export const deliveryUrl = `https://executor.test/api/webhooks/app_${webhookId}/whk_${webhookId}?a=1`;
+export const callbackAnswer = (received: boolean) => {
+  const failed = new WebhookFailed({ reason: "delivery" });
+  return answeredBy(
+    {
+      webhooks: {
+        deliver: () =>
+          received
+            ? Effect.fail(failed)
+            : Effect.map(DeliveryNotReceived, (notReceived) => notReceived()).pipe(
+                Effect.andThen(failed),
+              ),
+      },
+    },
+    "{}",
+  );
+};
+
+export const heldDeliveries = (custom: WebhookRetryLimits = limits) =>
+  Effect.gen(function* () {
+    const scope = yield* Effect.scope;
+    const held: Array<"held" | "let go"> = [];
+    const { advance, clock } = yield* makeControlledClock(yield* Clock.currentTimeMillis);
+    const settle = Effect.repeat(Effect.yieldNow, { times: 20 });
+    const hold = heldUntilAnswered(
+      (work) =>
+        Effect.sync(() => held.push("held")).pipe(
+          Effect.andThen(work.pipe(Effect.andThen(Effect.sync(() => held.push("let go"))))),
+          Effect.forkIn(scope, { startImmediately: true }),
+          Effect.asVoid,
+        ),
+      custom,
+      new WaitingRoom(),
+    );
+    const start = (handler: Effect.Effect<string, string>, announced?: string) =>
+      hold(handler).pipe(
+        Effect.provideService(
+          HttpServerRequest.HttpServerRequest,
+          HttpServerRequest.fromWeb(
+            new Request(deliveryUrl, {
+              headers: announced === undefined ? {} : { "content-length": announced },
+            }),
+          ),
+        ),
+        Effect.provideService(Clock.Clock, clock),
+        Effect.forkIn(scope, { startImmediately: true }),
+      );
+    const cutOffAfter = (steps: number) =>
+      start(Effect.never, "1000").pipe(
+        Effect.provideService(Scheduler.MaxOpsBeforeYield, steps),
+        Effect.flatMap(Fiber.interrupt),
+        Effect.andThen(settle),
+      );
+    const deliver = (end: Exit.Exit<string, string>, announced?: string) =>
+      Effect.gen(function* () {
+        const ends = yield* Deferred.make<void>();
+        const handler = yield* start(Effect.andThen(Deferred.await(ends), end), announced);
+        yield* settle;
+        return Effect.gen(function* () {
+          yield* Deferred.succeed(ends, undefined);
+          const answer = yield* Fiber.await(handler);
+          yield* settle;
+          return answer;
+        });
+      });
+    return { held, deliver, cutOffAfter, advance };
+  });
+
+export const mostBytes = defaultWebhookTransportLimits.maxBodyBytes;
+export const deliveredApp = `app_${webhookId}`;
+
+export const tracedDelivery = (body: Uint8Array<ArrayBuffer>, announced = `${body.length}`) =>
+  Effect.gen(function* () {
+    const spans: Array<Tracer.NativeSpan> = [];
+    const tracer = Tracer.make({
+      span: (options) => {
+        const span = new Tracer.NativeSpan(options);
+        spans.push(span);
+        return span;
+      },
+    });
+    const { status } = yield* answeredBy(
+      { webhooks: { deliver: () => Effect.succeed({ status: 204, headers: {}, body: "" }) } },
+      body,
+      Context.make(Tracer.Tracer, tracer),
+      announced,
+    );
+    const attributes = spans.map((span) => Object.fromEntries(span.attributes));
+    const server = spans.find((span) => span.kind === "server")?.attributes;
+    const size = server?.get("executor.webhook.body_bytes");
+    const refused = server?.has("executor.webhook.refusal") ? server.get("executor.app.id") : false;
+    return { status, size, refused, attributes };
+  });
 
 export const cloudWebhooks = (
   tries: (received: {
@@ -208,8 +361,7 @@ export const cloudWebhooks = (
         };
       }) =>
         Effect.gen(function* () {
-          const kind = yield* DeliveryTry;
-          const last = kind !== "retries";
+          const last = yield* LastDeliveryTry;
           const once = Effect.gen(function* () {
             const at = yield* Clock.currentTimeMillis;
             const { [requestHeader]: _, ...headers } = input.request.headers;
@@ -221,9 +373,7 @@ export const cloudWebhooks = (
               ...(outcome === "refused" ? { notSent: true } : {}),
             });
           });
-          return yield* (
-            kind !== "retries" ? singleTry(kind)(once) : webhookRetries(custom, room)(100, once)
-          ).pipe(
+          return yield* (last ? lastTry(once) : webhookRetries(custom, room)(100, once)).pipe(
             Effect.tapError((error) =>
               error.notSent === true
                 ? Effect.map(DeliveryNotReceived, (notReceived) => notReceived())

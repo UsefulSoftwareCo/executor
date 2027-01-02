@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2717,7 +2717,7 @@
+ 
+   async fetch(request: Request): Promise<Response> {
+     if (new URL(request.url).hostname === "host.internal") return this.changes(request);
+-    if (this.#leaving())
++    if (this.#gone())
+       return new Response("This app was removed.", {
+         status: 404,
+         headers: { [NOT_RUN_HEADER]: "1" },

@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import {
   StorageError,
   createExecutor,
@@ -10,7 +11,6 @@ import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { memoryRepositories } from "@executor-js/sdk/testing";
 import { Effect, Layer, Redacted, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
 import type { ControlPlane } from "../src/node/control-plane.ts";
 import { AppsHostPlane, withAppsHost, type AppsHostOptions } from "../src/node/executor.ts";
@@ -82,7 +82,8 @@ export const servedAppsHost = Effect.gen(function* () {
       if (format === "new" || format === "both") {
         yield* sql`insert into apps_host_deployments
           (id, app, owner, build, description, tools, skills)
-          values (${`dpl_new_${id}`}, ${id}, ${owner}, 'bld_any', '{}'::jsonb, '[]'::jsonb, '[]'::jsonb)`;
+          values (${`dpl_new_${id}`}, ${id}, ${owner}, 'bld_any', '{"accounts": []}'::jsonb,
+            '[]'::jsonb, '[]'::jsonb)`;
         yield* sql`insert into apps_host_active (app, deployment) values (${id}, ${`dpl_new_${id}`})`;
       }
     });
@@ -91,6 +92,12 @@ export const servedAppsHost = Effect.gen(function* () {
     sql,
     executor,
     save,
+    whileTheHostCannotRead: <A, E, R>(work: Effect.Effect<A, E, R>) =>
+      Effect.acquireUseRelease(
+        sql`alter table apps_host_active rename to apps_host_active_away`,
+        () => work,
+        () => Effect.orDie(sql`alter table apps_host_active_away rename to apps_host_active`),
+      ),
     refuseReads: (reads: number) => {
       refusing.reads = reads;
     },
@@ -115,7 +122,7 @@ export const servedAppsHost = Effect.gen(function* () {
 });
 
 export const servedAppsDatabase = Layer.mergeAll(
-  pgliteLayer({}),
+  emptyDatabase(),
   NodeCrypto.layerSecureRandom,
   NodeCrypto.layerDigest,
 );

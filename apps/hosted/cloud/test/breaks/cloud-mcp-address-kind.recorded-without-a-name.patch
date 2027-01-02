@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/bearer-access.ts b/apps/hosted/server/src/implementation/bearer-access.ts
+--- a/apps/hosted/server/src/implementation/bearer-access.ts
++++ b/apps/hosted/server/src/implementation/bearer-access.ts
+@@ -447,7 +447,7 @@ const oauthAccess = (
+             ? "consented"
+             : row.addressRevoked !== false
+               ? "gone"
+-              : row.addressUser !== row.subject || row.addressResource !== organization
++              : row.addressUser === null
+                 ? "elsewhere"
+                 : connection === undefined
+                   ? "unbound"

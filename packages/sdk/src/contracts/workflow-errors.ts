@@ -1,6 +1,6 @@
 /** Failure markers survive the native workflow engine's error serialization. */
 import { Schema, Option } from "effect";
-import { WorkflowFailure, WorkflowRunFailure } from "apps/contracts";
+import { WorkflowFailure, WorkflowRunFailure, type WorkflowStepOptions } from "apps/contracts";
 
 const DetailJson = Schema.fromJsonString(WorkflowRunFailure);
 const marker = /ExecutorWorkflowFailure\(([a-z_]+),(true|false)\)(?: (\{[\s\S]*\}))?/;
@@ -112,6 +112,20 @@ export const transientEngineCall = (failure: WorkflowFailure) => {
   const call = engineCallOf(failure);
   return call !== undefined && transientCodes.has(call.code) ? call : undefined;
 };
+
+/**
+ * A step's failure as the engine of Local and self-host should treat it. Without retry options that
+ * engine applies its own, several tries over minutes, which are for the step's work. Such a step ends
+ * at once when its accounts could not be read; one with retry options is tried again as they say.
+ * Cloud's engine applies its own tries to both.
+ */
+export const stepFailure = (
+  options: WorkflowStepOptions,
+  failure: WorkflowFailure,
+): WorkflowFailure =>
+  failure.reason === "credentials" && failure.retryable && options.retries === undefined
+    ? new WorkflowFailure({ reason: "credentials", retryable: false })
+    : failure;
 
 /** Native engines can wrap exception names; recover only our validated marker and detail. */
 export const decodeWorkflowFailure = (error: unknown): WorkflowFailure => {

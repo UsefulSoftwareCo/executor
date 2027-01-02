@@ -43,6 +43,37 @@ The products journeys start: `startLocal` (`lab/src/implementation/local.ts`), `
 (`lab/src/implementation/self-host.ts`, one container per journey from an image built once per run)
 and `startCloud` (`lab/src/implementation/cloud.ts`, from a template built once and reused).
 
+A run of `bun run test:hosted` names its self-host image `executor-lab-selfhost:run-<start>-<random>`,
+and a run of `bun run journeys` names it `executor-lab-journeys:run-<start>-<random>`. Each removes its
+own when it ends, so runs beside each other on one Docker, in one checkout or several, never take each
+other's image. A run builds its image unless it is given one; Docker's build cache keeps that short
+while the sources stay the same.
+The next run of the same suite that builds removes what killed runs left: images with such a name whose
+label repeats it, from a run that started more than 24 hours ago, without a container
+(`lab/src/contracts/run-image.ts`).
+Nothing tells whether a run is still alive, so one that goes on for more than a day could lose its image.
+
+Locally, each of Cloud's Workers runs in a process of its own, and those processes share the SQLite
+databases of the runtime's cache and R2. Until all of them are up, `startCloud` keeps both open, so no
+two processes create or recover one at the same moment and end with `database is locked`. When the
+runtime reports that it could not start a Worker, the start ends within about a second as
+`part-failed`, with that error. Everything else has until the limit, and a start that reaches it says
+which Workers were not up.
+
+## Memory kills
+
+A journey during which the kernel killed one of its processes for lack of memory has no verdict, and
+its detail says where the kill was counted (`lab/src/implementation/memory-kills.ts`). Counted are:
+
+- `oom_kill` in the `memory.events` of the run's own cgroup, which covers everything below it: the
+  tests, the browsers, and Local and Cloud, which run as child processes;
+- each container a journey started, read from Docker before the container is removed, because
+  containers live in Docker's cgroups and not in the run's;
+- where the run's cgroup has no `memory.events`, as inside `ip netns exec` (the gate and
+  `bun run remote`), on cgroup v1 or in the root cgroup, the whole machine's count in `/proc/vmstat`.
+
+Where the run can read its own cgroup, what else the machine loses is not counted.
+
 ## Stand-ins
 
 A **stand-in** plays a service outside the product, so a test can reach it with no network. Each is

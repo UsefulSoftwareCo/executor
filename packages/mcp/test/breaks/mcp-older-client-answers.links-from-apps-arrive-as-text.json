@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a link an app sent itself stays a resource_link block for every revision, a client on 2025-03-26 gets an error instead of the app's answer or prompt."
+}

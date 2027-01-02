@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/large-replies.ts
++++ b/packages/mcp/src/implementation/large-replies.ts
+@@ -10,7 +10,7 @@
+ const quote = 34;
+ const afterMark = ":0}".length;
+ const sentBytes = 65_536;
+-const abandonedAfter = "10 minutes";
++const abandonedAfter = "10 hours";
+ 
+ const scalarChars = (value: unknown) => (typeof value === "number" ? 16 : 4);
+ 

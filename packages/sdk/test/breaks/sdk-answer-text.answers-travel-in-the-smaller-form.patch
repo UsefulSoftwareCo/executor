@@ -1,6 +1,6 @@
 --- a/packages/sdk/src/implementation/remote-app-runner.ts
 +++ b/packages/sdk/src/implementation/remote-app-runner.ts
-@@ -341,7 +341,7 @@
+@@ -364,7 +364,7 @@
    );
  
  const compactReply = (effect: Parameters<typeof runnerReply>[0]) =>
@@ -8,4 +8,4 @@
 +  runnerReply(effect);
  
  const largeAnswerChars = 1_000_000;
- const recordLargeAnswer = (
+ const isLarge = (answer: string) =>

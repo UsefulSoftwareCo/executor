@@ -66,7 +66,9 @@ export const ItemsLive = Items.toLayer(
 
 A declared failure reaches the agent, but how much of it does depends on its
 schema. Executor adds no advice of its own to it: the agent gets the failure's
-code, status and message, with no recovery, and `retryable` always false. One that is an `Error` with a message (every `Schema.TaggedError`,
+code, status and message, with no recovery, and `retryable` always false. When the
+tool is not read-only, the message ends with "This call may have changed data.",
+because a failure does not show what ran before it. One that is an `Error` with a message (every `Schema.TaggedError`,
 `Accounts.NotLinked` among them) arrives as its message alone: its tag and
 fields are dropped. One that is not an `Error` arrives as its encoded fields.
 So declare a failure whose fields matter as a tagged struct:
@@ -600,7 +602,7 @@ export const app = Layer.mergeAll(Mcp);
   `events/list` answer and advertises `capabilities.events`, and Executor
   learns them at deploy. A deploy that declares an event no server registers
   is refused, naming it. An `emit` of one fails with `EventNotRegistered`.
-- **`emit(data, { id?, occurredAt?, member? })`:** writes the event to the app's own
+- **`emit(data, { id?, occurredAt?, member?, account? })`:** writes the event to the app's own
   database on the current connection. Inside `sql.withTransaction` it commits
   or rolls back with the transaction; outside one it is kept even if the
   handler fails afterwards. An event is identified by its name and `id`: two
@@ -621,15 +623,25 @@ export const app = Layer.mergeAll(Mcp);
   own address carries no grant and is refused, naming Executor's endpoint.
 - **Who receives an event:** `member` names the member an event is for, by
   the user id an account or session gives (`account.userId`, the caller's
-  `session.user.id`): only that member's subscriptions receive it. Without
-  `member`, every matching subscription of anyone who may use the app receives
-  it. Nothing is inferred from whose call, run or webhook emitted the event, so
-  **an event about one person's data must pass `member`**: leaving it out sends
-  it to everyone who may use the app. An empty `member` is refused; a member
+  `session.user.id`): only that member's subscriptions receive it. A member's
+  `account` names the member too. With neither, every matching subscription of
+  anyone who may use the app receives it. Nothing is inferred from whose call,
+  run or webhook emitted the event, so **an event about one person's data must
+  pass `account` or `member`**: leaving both out sends it to everyone who may
+  use the app. An empty `member` is refused; a member
   who may not use the app, or does not exist, gets nothing, and Executor
   records the event as refused. `issue.opened` above names no member: a watched
-  repository is the team's. A webhook for one member's own repository names
-  its account's owner:
+  repository is the team's.
+- **The account an event came from:** pass `account` for an event that comes
+  from a member's account. An MCP connection limited to some of a member's
+  accounts receives an event only when it names one of them. A connection that
+  runs the app only as itself receives only events that name no account. Pass
+  the account object the data was read with: the event names the account whose
+  credential it used, and an account that has used none asks for its
+  credential, so it must be linked. Where the data was read earlier, such as
+  in a workflow's activity, keep the credential's `accountId` with it and pass
+  `{ id, userId }`. The app's own accounts name nobody. A webhook for one
+  member's own repository passes its account:
 
 <!-- sample: samples/events/for-member.ts#for-member -->
 
@@ -690,7 +702,7 @@ export const PullRequests = Webhooks.make({
       // The repository is this member's: the event is for them alone.
       yield* PullRequestOpened.emit(
         { repository: event.repository.full_name, title: event.pull_request.title },
-        { id: delivery.headers["x-github-delivery"] ?? "", member: account.userId },
+        { id: delivery.headers["x-github-delivery"] ?? "", account },
       );
     }),
 });

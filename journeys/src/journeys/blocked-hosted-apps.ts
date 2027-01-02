@@ -66,6 +66,9 @@ const callReference =
 const manyCalls =
   "needs a log of hundreds of thousands of tool calls: a list says how far back it searched only when reading the whole range takes over a second and a half (toolCallWalk in apps/hosted/server/src/contracts/tool-call-log.ts), and a journey records calls one at a time; the hosted-tool-call-walk invariants prove that following the steps loses nothing and that an unfinished page says so";
 
+const stillDeleting =
+  "needs a way to hold the app host's clean-up back: an app with few files is gone before the page can show it as being deleted; the app-being-deleted-says-so and apps-host-app-removal invariants prove the page and the deletion instead";
+
 const both = (seam: string, behaviors: ReadonlyArray<BehaviorId>): ReadonlyArray<Blocked> =>
   behaviors.flatMap((behavior) => [
     { behavior, surface: "cloud-web" as const, seam },
@@ -91,9 +94,11 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
     "apps.browse-apps/empty",
   ]),
   ...both(appsPageProvisioning, ["apps.rename-app/rename", "apps.delete-app/delete"]),
+  ...both(stillDeleting, ["apps.delete-app/still-deleting"]),
   ...both(callReference, ["activity.tool-calls/find-by-reference"]),
   ...both(manyCalls, ["activity.tool-calls/keep-looking"]),
   ...both(failedBuild, ["apps.deploy/failed-build-keeps-version"]),
+  ...on("cloud-web", catalog, ["apps.automatic-updates/toggle"]),
   ...on("cloud-api", catalog, ["apps.automatic-updates/toggle"]),
   ...both(catalog, [
     "apps.add-from-catalog/search-catalog",

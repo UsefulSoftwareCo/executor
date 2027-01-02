@@ -54,7 +54,7 @@ tests(declarations, {
     () =>
       withCatalogFollowHost((host) =>
         Effect.gen(function* () {
-          const app = yield* host.install(installed);
+          const { format: _, ...app } = yield* host.install(installed);
           const account = yield* host.connect(app);
           expect(yield* host.follow(app, release, { from: [installed] })).toBe("followed");
 

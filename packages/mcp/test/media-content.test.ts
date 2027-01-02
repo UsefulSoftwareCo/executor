@@ -25,7 +25,7 @@ tests(declarations, {
           },
           unavailableApps: [],
         };
-        const plainResult = executionResultContent(plain);
+        const plainResult = executionResultContent(plain, "2025-06-18");
         expect(plainResult.structuredContent).toBe(plain);
         expect(plainResult.content).toEqual([{ type: "text", text: JSON.stringify(plain) }]);
 
@@ -36,7 +36,7 @@ tests(declarations, {
           list: [media, { type: "text", text: label }],
           untouched: { ok: true, count },
         };
-        const lifted = executionResultContent(withMedia);
+        const lifted = executionResultContent(withMedia, "2025-06-18");
         expect(lifted.structuredContent).not.toBe(withMedia);
         expect((lifted.structuredContent as Record<string, unknown>).untouched).toBe(
           withMedia.untouched,
@@ -58,7 +58,7 @@ tests(declarations, {
         const withProto = JSON.parse(
           `{"__proto__":{"safe":true},"img":{"type":"image","mimeType":"image/png","data":"YWJj"}}`,
         );
-        const protoResult = executionResultContent(withProto);
+        const protoResult = executionResultContent(withProto, "2025-06-18");
         const structured = protoResult.structuredContent as Record<string, unknown>;
         expect(Object.prototype.hasOwnProperty.call(structured, "__proto__")).toBe(true);
         expect(Object.getOwnPropertyDescriptor(structured, "__proto__")?.value).toEqual({

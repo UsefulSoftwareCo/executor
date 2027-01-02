@@ -278,7 +278,7 @@ GET /api/organizations/:organization/resources  200 application/json.accounts[].
 GET /api/organizations/:organization/resources  200 application/json.accounts[].provider.definition.auth.*|5.type: "oauth2"
 GET /api/organizations/:organization/resources  200 application/json.accounts[].provider.definition.auth.*|5: closed object
 GET /api/organizations/:organization/resources  200 application/json.accounts[].provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /api/organizations/:organization/resources  200 application/json.accounts[].provider.definition.hosts?: Array<string | string>
+GET /api/organizations/:organization/resources  200 application/json.accounts[].provider.definition.hosts?: Array<string>
 GET /api/organizations/:organization/resources  200 application/json.accounts[].provider.definition.name: string (minLength 1)
 GET /api/organizations/:organization/resources  200 application/json.accounts[].provider.definition: closed object
 GET /api/organizations/:organization/resources  200 application/json.accounts[].provider.id: string (pattern "^prv_[\\s\\S]+$")
@@ -287,7 +287,7 @@ GET /api/organizations/:organization/resources  200 application/json.accounts[].
 GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|1.reconnectAt: string | null
 GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|1.state: "saved"
 GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|1: closed object
-GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|2.reason?: "client_rejected" | "address_gone" | "one_password"
+GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|2.reason?: "client_rejected" | "address_gone"
 GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|2.state: "reconnect"
 GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|2: closed object
 GET /api/organizations/:organization/resources  200 application/json.accounts[].signIn|3.state: "unavailable"
@@ -320,6 +320,7 @@ GET /api/organizations/:organization/resources  200 application/json.apps[].app.
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.copiedFrom|1.updates?: false
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.copiedFrom|1: closed object
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.createdAt: string
+GET /api/organizations/:organization/resources  200 application/json.apps[].app.deleting?: true
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.hostDeployment?: string
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.id: string (pattern "^app_[\\s\\S]+$")
@@ -542,7 +543,7 @@ GET /api/organizations/:organization/resources  200 application/json.apps[].app.
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.accounts.*.definition.auth.*|5: closed object
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.accounts.*.definition.hosts?: Array<string>
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.accounts.*.definition.name: string (minLength 1)
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.accounts.*.definition: closed object
 GET /api/organizations/:organization/resources  200 application/json.apps[].app.requirements.accounts.*.health?: true
@@ -591,6 +592,8 @@ GET /api/organizations/:organization/resources  200 application/json.apps[].appL
 GET /api/organizations/:organization/resources  200 application/json.apps[].appLinks[]: closed object
 GET /api/organizations/:organization/resources  200 application/json.apps[].linkedAccounts: Array<string (pattern "^acc_", minLength 3)>
 GET /api/organizations/:organization/resources  200 application/json.apps[]: closed object
+GET /api/organizations/:organization/resources  200 application/json.deploymentsUnread? description: Some apps' deployment state could not be read.
+GET /api/organizations/:organization/resources  200 application/json.deploymentsUnread?: true
 GET /api/organizations/:organization/resources  200 application/json.pendingApp: boolean
 GET /api/organizations/:organization/resources  200 application/json: closed object
 GET /api/organizations/:organization/resources  api middleware executor/RequestRejection

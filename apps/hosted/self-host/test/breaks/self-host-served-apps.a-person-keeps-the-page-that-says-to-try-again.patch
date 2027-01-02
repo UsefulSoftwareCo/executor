@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/node/forward.ts
++++ b/packages/apps-host/src/node/forward.ts
+@@ -188,7 +188,7 @@
+           reason: String(active.failure),
+         });
+         return access.respond(
+-          orNotice(
++          ((_: PageNotice, answer: HttpServerResponse.HttpServerResponse) => answer)(
+             APP_NOT_OPENED,
+             HttpServerResponse.text("This app can't be opened right now. Try again in a moment.", {
+               status: 503,

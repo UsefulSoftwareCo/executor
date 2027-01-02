@@ -17,6 +17,7 @@ DELETE /dashboard/api/accounts/:account  path account: string (pattern "^acc_", 
 DELETE /dashboard/api/apps/:app  200 Success
 DELETE /dashboard/api/apps/:app  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 DELETE /dashboard/api/apps/:app  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+DELETE /dashboard/api/apps/:app  200 application/json.deleting?: true
 DELETE /dashboard/api/apps/:app  200 application/json: closed object
 DELETE /dashboard/api/apps/:app  api middleware DashboardAccess
 DELETE /dashboard/api/apps/:app  api middleware executor/RequestRejection
@@ -123,6 +124,7 @@ GET /dashboard/api/accounts/:account  200 application/json.apps[].copiedFrom|1.r
 GET /dashboard/api/accounts/:account  200 application/json.apps[].copiedFrom|1.updates?: false
 GET /dashboard/api/accounts/:account  200 application/json.apps[].copiedFrom|1: closed object
 GET /dashboard/api/accounts/:account  200 application/json.apps[].createdAt: string
+GET /dashboard/api/accounts/:account  200 application/json.apps[].deleting?: true
 GET /dashboard/api/accounts/:account  200 application/json.apps[].hostDeployment?: string
 GET /dashboard/api/accounts/:account  200 application/json.apps[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/accounts/:account  200 application/json.apps[].id: string (pattern "^app_[\\s\\S]+$")
@@ -345,7 +347,7 @@ GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.a
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5: closed object
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.hosts?: Array<string>
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.name: string (minLength 1)
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition: closed object
 GET /dashboard/api/accounts/:account  200 application/json.apps[].requirements.accounts.*.health?: true
@@ -624,7 +626,7 @@ GET /dashboard/api/accounts/:account  200 application/json.provider.definition.a
 GET /dashboard/api/accounts/:account  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 GET /dashboard/api/accounts/:account  200 application/json.provider.definition.auth.*|5: closed object
 GET /dashboard/api/accounts/:account  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /dashboard/api/accounts/:account  200 application/json.provider.definition.hosts?: Array<string | string>
+GET /dashboard/api/accounts/:account  200 application/json.provider.definition.hosts?: Array<string>
 GET /dashboard/api/accounts/:account  200 application/json.provider.definition.name: string (minLength 1)
 GET /dashboard/api/accounts/:account  200 application/json.provider.definition: closed object
 GET /dashboard/api/accounts/:account  200 application/json.provider.id: string (pattern "^prv_[\\s\\S]+$")
@@ -659,6 +661,7 @@ GET /dashboard/api/apps/:app  200 application/json.app.copiedFrom|1.reference: s
 GET /dashboard/api/apps/:app  200 application/json.app.copiedFrom|1.updates?: false
 GET /dashboard/api/apps/:app  200 application/json.app.copiedFrom|1: closed object
 GET /dashboard/api/apps/:app  200 application/json.app.createdAt: string
+GET /dashboard/api/apps/:app  200 application/json.app.deleting?: true
 GET /dashboard/api/apps/:app  200 application/json.app.hostDeployment?: string
 GET /dashboard/api/apps/:app  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/apps/:app  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")
@@ -881,7 +884,7 @@ GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.d
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.auth.*|5: closed object
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.hosts?: Array<string>
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition.name: string (minLength 1)
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.definition: closed object
 GET /dashboard/api/apps/:app  200 application/json.app.requirements.accounts.*.health?: true
@@ -1462,7 +1465,7 @@ GET /dashboard/api/apps/:app/versions/:version  200 application/json.createdAt: 
 GET /dashboard/api/apps/:app/versions/:version  200 application/json.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[0]: closed object | closed object | closed object
 GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[0]|1.content description: The file's bytes, standard base64.
-GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[0]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[0]|1.encoding: "base64"
 GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[0]|1.path: string
 GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[0]|1: closed object
@@ -1477,7 +1480,7 @@ GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[0]|3.
 GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[0]|3: closed object
 GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[]: closed object | closed object | closed object
 GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[]|1.content description: The file's bytes, standard base64.
-GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[]|1.content: string (pattern "^[A-Za-z0-9+/]*={0,2}$")
 GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[]|1.encoding: "base64"
 GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[]|1.path: string
 GET /dashboard/api/apps/:app/versions/:version  200 application/json.files[]|1: closed object
@@ -1721,6 +1724,7 @@ GET /dashboard/api/overview  200 application/json.apps[].copiedFrom|1.reference:
 GET /dashboard/api/overview  200 application/json.apps[].copiedFrom|1.updates?: false
 GET /dashboard/api/overview  200 application/json.apps[].copiedFrom|1: closed object
 GET /dashboard/api/overview  200 application/json.apps[].createdAt: string
+GET /dashboard/api/overview  200 application/json.apps[].deleting?: true
 GET /dashboard/api/overview  200 application/json.apps[].hostDeployment?: string
 GET /dashboard/api/overview  200 application/json.apps[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/overview  200 application/json.apps[].id: string (pattern "^app_[\\s\\S]+$")
@@ -1943,7 +1947,7 @@ GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*
 GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5: closed object
 GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.hosts?: Array<string>
 GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition.name: string (minLength 1)
 GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.definition: closed object
 GET /dashboard/api/overview  200 application/json.apps[].requirements.accounts.*.health?: true
@@ -1984,10 +1988,13 @@ GET /dashboard/api/overview  200 application/json.apps[].requirements.sql?: true
 GET /dashboard/api/overview  200 application/json.apps[].requirements: closed object
 GET /dashboard/api/overview  200 application/json.apps[].slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 GET /dashboard/api/overview  200 application/json.apps[]: closed object
+GET /dashboard/api/overview  200 application/json.deploymentsUnread? description: Some apps' deployment state could not be read.
+GET /dashboard/api/overview  200 application/json.deploymentsUnread?: true
 GET /dashboard/api/overview  200 application/json.links: Array<closed object>
 GET /dashboard/api/overview  200 application/json.links[].account: string (pattern "^acc_", minLength 3)
 GET /dashboard/api/overview  200 application/json.links[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /dashboard/api/overview  200 application/json.links[].app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/overview  200 application/json.links[].requirements?: Array<string>
 GET /dashboard/api/overview  200 application/json.links[]: closed object
 GET /dashboard/api/overview  200 application/json.setup?: Array<closed object>
 GET /dashboard/api/overview  200 application/json.setup?[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
@@ -1995,6 +2002,12 @@ GET /dashboard/api/overview  200 application/json.setup?[].app: string (pattern 
 GET /dashboard/api/overview  200 application/json.setup?[].message: string
 GET /dashboard/api/overview  200 application/json.setup?[].settings: Array<string>
 GET /dashboard/api/overview  200 application/json.setup?[]: closed object
+GET /dashboard/api/overview  200 application/json.userLinks?: Array<closed object>
+GET /dashboard/api/overview  200 application/json.userLinks?[].account: string (pattern "^acc_", minLength 3)
+GET /dashboard/api/overview  200 application/json.userLinks?[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/overview  200 application/json.userLinks?[].app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/overview  200 application/json.userLinks?[].requirement: string
+GET /dashboard/api/overview  200 application/json.userLinks?[]: closed object
 GET /dashboard/api/overview  200 application/json: closed object
 GET /dashboard/api/overview  api middleware DashboardAccess
 GET /dashboard/api/overview  api middleware executor/RequestRejection
@@ -2039,6 +2052,7 @@ PATCH /dashboard/api/apps/:app/name  200 application/json.copiedFrom|1.reference
 PATCH /dashboard/api/apps/:app/name  200 application/json.copiedFrom|1.updates?: false
 PATCH /dashboard/api/apps/:app/name  200 application/json.copiedFrom|1: closed object
 PATCH /dashboard/api/apps/:app/name  200 application/json.createdAt: string
+PATCH /dashboard/api/apps/:app/name  200 application/json.deleting?: true
 PATCH /dashboard/api/apps/:app/name  200 application/json.hostDeployment?: string
 PATCH /dashboard/api/apps/:app/name  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 PATCH /dashboard/api/apps/:app/name  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -2261,7 +2275,7 @@ PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.hosts?: Array<string>
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.definition: closed object
 PATCH /dashboard/api/apps/:app/name  200 application/json.requirements.accounts.*.health?: true
@@ -2389,6 +2403,7 @@ POST /dashboard/api/accounts/oauth/setup  200 application/json|1.firstParty?: cl
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.grant: "authorization_code"
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.issuer: string
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.mode: "automatic" | "client-required"
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.namedIssuer?: string
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRefusal?.client: string (minLength 1)
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead: Array<closed object>
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[].scope: string
@@ -2396,6 +2411,11 @@ POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRe
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[]: closed object
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRefusal?.scopes: [string, ...string] (minItems 1)
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.operatorScopeRefusal?: closed object
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?.current?: true
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?.scopes: Array<string>
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?.uncertain?: true
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?.userScopes: Array<string>
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.ownClient?: closed object
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource: closed object | closed object
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource|1.source: "declared" | "metadata" | "operator"
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource|1.value: string
@@ -2403,6 +2423,7 @@ POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource|1: clo
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource|2.source: "declared" | "operator" | "inferred_scope_audience" | "none"
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource|2.value: null
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.resource|2: closed object
+POST /dashboard/api/accounts/oauth/setup  200 application/json|1.savedForNamedIssuer?: true
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.scopes: Array<string>
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw" | null
 POST /dashboard/api/accounts/oauth/setup  200 application/json|1.userScopes?: Array<string> | null
@@ -2701,6 +2722,9 @@ POST /dashboard/api/apps/:app/tools/run  api middleware DashboardAccess
 POST /dashboard/api/apps/:app/tools/run  api middleware executor/RequestRejection
 POST /dashboard/api/apps/:app/tools/run  body application/json.input: unknown
 POST /dashboard/api/apps/:app/tools/run  body application/json.kind?: "query" | "mutation" | null
+POST /dashboard/api/apps/:app/tools/run  body application/json.shownAccounts?.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+POST /dashboard/api/apps/:app/tools/run  body application/json.shownAccounts?.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+POST /dashboard/api/apps/:app/tools/run  body application/json.shownAccounts?: closed object
 POST /dashboard/api/apps/:app/tools/run  body application/json.tool: string (minLength 1)
 POST /dashboard/api/apps/:app/tools/run  body application/json.version?: string (pattern "^dpl_[\\s\\S]+$") | null
 POST /dashboard/api/apps/:app/tools/run  body application/json: closed object
@@ -2709,7 +2733,7 @@ POST /dashboard/api/apps/:app/tools/run  error 400: AccountChoiceUnsupported | R
 POST /dashboard/api/apps/:app/tools/run  error 401: DashboardUnauthorized
 POST /dashboard/api/apps/:app/tools/run  error 403: DashboardForbidden | ToolBlocked
 POST /dashboard/api/apps/:app/tools/run  error 404: AccountNotFound | AppNotFound | ToolNotFound | VersionNotFound
-POST /dashboard/api/apps/:app/tools/run  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ToolApprovalRequired | ToolKindMismatch
+POST /dashboard/api/apps/:app/tools/run  error 409: AccountRequired | AppNotDeployed | DashboardAccountsChanged | OAuthReconnectRequired | ToolApprovalRequired | ToolKindMismatch
 POST /dashboard/api/apps/:app/tools/run  error 422: AccountSelectionInvalid | InputInvalid | ToolElicitationFailed
 POST /dashboard/api/apps/:app/tools/run  error 500: CredentialsError | StorageError | ToolPolicyFailed
 POST /dashboard/api/apps/:app/tools/run  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed | ToolCallFailed
@@ -2728,6 +2752,11 @@ POST /dashboard/api/apps/import  200 application/json.copiedFrom|1.reference: st
 POST /dashboard/api/apps/import  200 application/json.copiedFrom|1.updates?: false
 POST /dashboard/api/apps/import  200 application/json.copiedFrom|1: closed object
 POST /dashboard/api/apps/import  200 application/json.createdAt: string
+POST /dashboard/api/apps/import  200 application/json.deleting?: true
+POST /dashboard/api/apps/import  200 application/json.format? description: The app format this deploy built, as Executor recorded it.
+POST /dashboard/api/apps/import  200 application/json.format?.name: string (minLength 1)
+POST /dashboard/api/apps/import  200 application/json.format?.summary: string
+POST /dashboard/api/apps/import  200 application/json.format?: closed object
 POST /dashboard/api/apps/import  200 application/json.hostDeployment?: string
 POST /dashboard/api/apps/import  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /dashboard/api/apps/import  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -2950,7 +2979,7 @@ POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.de
 POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.hosts?: Array<string>
 POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.definition: closed object
 POST /dashboard/api/apps/import  200 application/json.requirements.accounts.*.health?: true
@@ -3021,6 +3050,11 @@ POST /dashboard/api/catalog/import  200 application/json.copiedFrom|1.reference:
 POST /dashboard/api/catalog/import  200 application/json.copiedFrom|1.updates?: false
 POST /dashboard/api/catalog/import  200 application/json.copiedFrom|1: closed object
 POST /dashboard/api/catalog/import  200 application/json.createdAt: string
+POST /dashboard/api/catalog/import  200 application/json.deleting?: true
+POST /dashboard/api/catalog/import  200 application/json.format? description: The app format this deploy built, as Executor recorded it.
+POST /dashboard/api/catalog/import  200 application/json.format?.name: string (minLength 1)
+POST /dashboard/api/catalog/import  200 application/json.format?.summary: string
+POST /dashboard/api/catalog/import  200 application/json.format?: closed object
 POST /dashboard/api/catalog/import  200 application/json.hostDeployment?: string
 POST /dashboard/api/catalog/import  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /dashboard/api/catalog/import  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
@@ -3243,7 +3277,7 @@ POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*
 POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
 POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.hosts?: Array<string>
 POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
 POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.definition: closed object
 POST /dashboard/api/catalog/import  200 application/json.requirements.accounts.*.health?: true

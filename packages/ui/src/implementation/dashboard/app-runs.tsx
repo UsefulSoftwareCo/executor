@@ -178,7 +178,8 @@ export function AppRuns<E>({
                         <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                           {run.kind === "scheduled" ? "Scheduled job" : "Workflow"}
                           {run.forUser !== null && <> · For {memberName(run.forUser, people)}</>} ·
-                          Started by {runPerson(run.caller, people)}
+                          Started by{" "}
+                          {run.caller === null ? "the app" : runPerson(run.caller, people)}
                         </span>
                       </span>
                       <span

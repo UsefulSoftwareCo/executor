@@ -19,6 +19,7 @@ import { holdPrograms } from "../src/implementation/mcp-program-hold.ts";
 import { mcpSessionStore } from "../src/infrastructure/mcp-session-store.ts";
 import { cloudObjectDatabase } from "../src/infrastructure/object-database.ts";
 import { listening, recordingPostgres } from "./recording-postgres.ts";
+import { settledSockets } from "./settled-sockets.ts";
 
 const hibernatesAfter = 10_000;
 const evictedAfter = 70_000;
@@ -139,11 +140,17 @@ export const sessionObject = Effect.gen(function* () {
   const seen = { pools: 0, activations: 0 };
   const postgres = recordingPostgres();
   const database = { port: 0, refuses: false };
+  const ports = new Set<number>();
+  const ends = yield* settledSockets(sockets, (port) => ports.has(port));
   const connected = (socket: Socket) => {
     if (database.refuses) return void socket.destroy();
     sockets.set(socket, controlled.clock.currentTimeMillisUnsafe());
-    socket.on("close", () => sockets.delete(socket));
+    socket.on("close", () => {
+      sockets.delete(socket);
+      ends.changed();
+    });
     postgres.serve(socket);
+    ends.changed();
   };
   const disconnect = () => {
     for (const socket of sockets.keys()) socket.destroy();
@@ -176,6 +183,7 @@ export const sessionObject = Effect.gen(function* () {
     const storage = storageOf(rows, object, alive);
     const scope = yield* Scope.make();
     database.port = yield* listening(connected).pipe(Scope.provide(scope));
+    ports.add(database.port);
     const stored = mcpSessionStore(storage);
     const mcp = yield* makeMcp({
       backend: backendOf(slow),
@@ -214,14 +222,9 @@ export const sessionObject = Effect.gen(function* () {
     }),
   );
 
-  const socketsSettle = Effect.promise(async () => {
-    for (let turn = 0; turn < 20; turn += 1)
-      await new Promise<void>((resolve) => setImmediate(resolve));
-  });
-
   const second = Effect.gen(function* () {
     yield* controlled.advance("1 second");
-    yield* socketsSettle;
+    yield* ends.settle;
     const now = yield* controlled.now;
     if (object.alarm !== undefined && object.alarm + object.alarmsLateBy <= now) {
       object.alarm = undefined;

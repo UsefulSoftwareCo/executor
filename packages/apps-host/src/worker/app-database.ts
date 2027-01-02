@@ -118,6 +118,8 @@ export class AppDatabase extends DurableObject<unknown> {
     const level = async (depth: number): Promise<"release" | "rollbackTo" | "commit"> => {
       for (;;) {
         const command: SqlTxnCommand = await feeder.next(previous);
+        // external: workerd keeps the calls behind a passed-on RPC result open until it is disposed.
+        (command as Partial<Disposable>)[Symbol.dispose]?.();
         switch (command.op) {
           case "exec":
             previous = attempt(() => run(storage.sql, command.statement));
@@ -209,11 +211,17 @@ class HostFeeder extends RpcTarget implements SqlTxnFeeder {
   readonly #idleMs: number;
   readonly #lifetimeMs: number;
   readonly #endsAt: number;
+  readonly #pulling: (() => () => void) | undefined;
   #killed: Error | undefined;
   readonly #kill: Promise<never>;
   #rejectKill: (reason: Error) => void = () => {};
 
-  constructor(upstream: SqlTxnFeeder, idleMs: number, lifetimeMs: number) {
+  constructor(
+    upstream: SqlTxnFeeder,
+    idleMs: number,
+    lifetimeMs: number,
+    pulling: (() => () => void) | undefined,
+  ) {
     super();
     this.#upstream = upstream;
     this.#idleMs = idleMs;
@@ -223,6 +231,7 @@ class HostFeeder extends RpcTarget implements SqlTxnFeeder {
       this.#rejectKill = reject;
     });
     this.#kill.catch(() => {});
+    this.#pulling = pulling;
   }
 
   async next(previous: SqlTxnOutcome | null): Promise<SqlTxnCommand> {
@@ -241,7 +250,12 @@ class HostFeeder extends RpcTarget implements SqlTxnFeeder {
       timer = setTimeout(() => reject(aborted()), idle ? this.#idleMs : left);
     });
     try {
-      return await Promise.race([this.#upstream.next(previous), this.#kill, limit]);
+      const pulled = this.#upstream.next(previous);
+      return await Promise.race([
+        this.#pulling === undefined ? pulled : pulled.finally(this.#pulling()),
+        this.#kill,
+        limit,
+      ]);
     } finally {
       clearTimeout(timer);
     }
@@ -258,6 +272,7 @@ export interface InvocationOptions {
   readonly idleTimeoutMs?: number | undefined;
   readonly transactionLifetimeMs?: number | undefined;
   readonly onWorkQueued?: (() => void) | undefined;
+  readonly onPull?: (() => () => void) | undefined;
 }
 
 interface InvocationState {
@@ -270,6 +285,7 @@ interface InvocationState {
   resolveReport: (report: CallReport) => void;
   readonly stopped: Promise<boolean>;
   readonly onWorkQueued: (() => void) | undefined;
+  readonly onPull: (() => () => void) | undefined;
 }
 
 const refuseIfEnded = (state: InvocationState, what: string) => {
@@ -310,7 +326,12 @@ export class HostSqlBridge
 
   async transact(feeder: SqlTxnFeeder): Promise<"committed" | "rolledBack"> {
     refuseInTransaction(this.#state, "transact");
-    const host = new HostFeeder(feeder, this.#state.idleMs, this.#state.lifetimeMs);
+    const host = new HostFeeder(
+      feeder,
+      this.#state.idleMs,
+      this.#state.lifetimeMs,
+      this.#state.onPull,
+    );
     this.#state.live.add(host);
     try {
       return await this.#state.db.transact(host);
@@ -375,6 +396,7 @@ export const openInvocation = (db: AppSql, options: InvocationOptions = {}): Inv
     resolveReport,
     stopped,
     onWorkQueued: options.onWorkQueued,
+    onPull: options.onPull,
   };
   const abortTransactions = (reason = "The invocation ended with this transaction open") => {
     for (const feeder of state.live) feeder.kill(new TransactionAborted(reason));

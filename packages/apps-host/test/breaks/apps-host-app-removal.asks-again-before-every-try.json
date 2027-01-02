@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a host asked only before its first try, a removal that is half done would go on after somebody had paused erasing."
+}

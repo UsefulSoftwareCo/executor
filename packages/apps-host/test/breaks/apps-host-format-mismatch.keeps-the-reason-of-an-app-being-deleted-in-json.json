@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The command line's JSON says to deploy again as the reason, and that the app is being deleted is missing there."
+}

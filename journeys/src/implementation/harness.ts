@@ -47,7 +47,7 @@ import {
   makeNormaliser,
   type Normaliser,
   journeyVerdict,
-  memoryKillCount,
+  markMemoryKills,
   memoryKillsSince,
   timeScale,
   serviceHandle,
@@ -297,7 +297,7 @@ const run = <J extends Journey>(
     yield* fs.remove(directory, { recursive: true, force: true });
     yield* fs.makeDirectory(directory, { recursive: true });
     const started = yield* Clock.currentTimeMillis;
-    const killsBefore = memoryKillCount();
+    const killsBefore = markMemoryKills();
     const captured: Array<string> = [];
     let failedAt: { at: string; kind: "tree" | "transcript" } | undefined;
     let networkChanged: Effect.Effect<ReadonlyArray<string>> = Effect.succeed([]);
@@ -1022,6 +1022,7 @@ const run = <J extends Journey>(
         normaliser,
       } as unknown as JourneyContext<J>);
       if (desktop !== undefined) {
+        yield* desktop.finish;
         const unread = yield* desktop.unread;
         if (unread.length > 0)
           return yield* Effect.die(
@@ -1089,7 +1090,9 @@ const run = <J extends Journey>(
             commit: config.commit,
             ...verdict,
             ...(changed.length === 0 ? {} : { abortedForNetworkChange: changed.length }),
-            ...(kills.count === 0 ? {} : { killedForMemory: kills.count }),
+            ...(kills.count === kills.suspected
+              ? {}
+              : { killedForMemory: kills.count - kills.suspected }),
             durationMs: ended - started,
             startedAtMs: started,
             ...(timeScale() === 1 ? {} : { timeScale: timeScale() }),

@@ -98,6 +98,35 @@ const gateway :Workerd.Worker = (
       });
       return { status: response.status, text: await response.text().catch(() => "(broken off)") };
     },
+    listens: async (request: unknown) => {
+      const client = new AbortController();
+      const response = await fetch(`http://127.0.0.1:${port}/served`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(request),
+        signal: client.signal,
+      });
+      const received = { status: response.status, text: "", open: true };
+      const reading = (async () => {
+        const decoder = new TextDecoder();
+        const reader = response.body?.getReader();
+        for (
+          let part = await reader?.read();
+          part?.value !== undefined;
+          part = await reader?.read()
+        )
+          received.text += decoder.decode(part.value, { stream: true });
+      })()
+        .catch(() => undefined)
+        .finally(() => (received.open = false));
+      return {
+        received,
+        leave: async () => {
+          client.abort();
+          await reading;
+        },
+      };
+    },
     leavesOnceOpened: async (request: unknown) => {
       const before = (await seen()).closed.length;
       const client = new AbortController();

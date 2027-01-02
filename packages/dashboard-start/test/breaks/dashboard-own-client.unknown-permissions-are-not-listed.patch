@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/dashboard/oauth-fields.tsx b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+--- a/packages/ui/src/implementation/dashboard/oauth-fields.tsx
++++ b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+@@ -180,7 +180,7 @@ export function OAuthFields<A, E>({
+     setup.grant === "authorization_code" &&
+     setup.ownClient?.uncertain === true;
+   const permissions =
+-    setup === "unresolved" || permissionsUnknown
++    setup === "unresolved"
+       ? { scopes: [], userScopes: [] }
+       : setup.grant === "client_credentials"
+         ? { scopes: setup.scopes, userScopes: [] }

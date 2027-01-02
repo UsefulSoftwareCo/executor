@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/contracts/source.ts b/packages/sdk/src/contracts/source.ts
+index ed7fb7f13d..2ab488c7b4 100644
+--- a/packages/sdk/src/contracts/source.ts
++++ b/packages/sdk/src/contracts/source.ts
+@@ -208,7 +208,7 @@ export type SourceStoredFile = typeof SourceStoredFile.Type;
+  */
+ export const SourceFile = Schema.Union([SentBinaryFile, SourceStoredFile, SourceTextFile]).check(
+   Schema.makeFilter((file) =>
+-    !("encoding" in file) || isStandardBase64(file.content)
++    !("encoding" in file) || file.content !== undefined
+       ? true
+       : `expected ${file.path} to hold base64, as its encoding says: it is cut short or has characters base64 does not use. Send the file's bytes as standard base64. Nothing was saved.`,
+   ),

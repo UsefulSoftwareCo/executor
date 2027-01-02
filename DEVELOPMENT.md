@@ -21,7 +21,7 @@ bun run check
 bun run test
 ```
 
-[AGENTS.md](AGENTS.md) says which of these to run when. On shared hosts, offload full suites with `bun run remote -- <command>`.
+[AGENTS.md](AGENTS.md) says which of these to run when.
 
 ## Public export
 

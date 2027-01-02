@@ -149,3 +149,33 @@ export const revokeAgentSelfHost = {
     },
   ],
 } as const satisfies Journey;
+
+const renamePair = onBoth({
+  prefix: "hosted-authorize-client",
+  name: "rename",
+  feature: "connections.manage-connections",
+  title: (product) =>
+    `On ${product}, rename an agent, check both names before revoking, and restore its original name without losing access`,
+  proves: ["connections.manage-connections/rename-agent"],
+  checkpoints: [
+    {
+      id: "rename",
+      behavior: "connections.manage-connections/rename-agent",
+      caption: "Rename identifies the connected program and accepts a display name",
+    },
+    {
+      id: "revoke",
+      behavior: "connections.manage-connections/rename-agent",
+      caption: "After a reload the revoke confirmation shows both the saved name and the program",
+    },
+    {
+      id: "restored",
+      behavior: "connections.manage-connections/rename-agent",
+      caption: "After restoring and reloading, the program's name is used again",
+    },
+  ],
+});
+export const renameAgent = {
+  selfHost: { ...renamePair.selfHost, client: "oauth" },
+  cloud: { ...renamePair.cloud, client: "oauth" },
+} as const;

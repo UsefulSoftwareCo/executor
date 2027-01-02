@@ -39,6 +39,7 @@ executor_account_connections.target  json: decoded as StoredConnectionTarget
 executor_accounts.allowed_hosts  json in cloud:cloud, local:executor, self-host:hosted
 executor_accounts.allowed_hosts  json: decoded as Account (the whole row)
 executor_accounts.allowed_hosts  json: decoded as StoredAccount (the whole row)
+executor_accounts.allowed_hosts  json: decoded as executor_accounts.allowed_hosts inline schema
 executor_accounts.encrypted_credentials  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_accounts.encrypted_credentials  bytes: no decoding schema found on its read path
 executor_app_records.value  in no host's database
@@ -352,6 +353,8 @@ record  DeployedAppFields  value{1}.activeVersion: brand<String, "dpl">
 record  DeployedAppFields  value{1}.code: brand<String, "code">
 record  DeployedAppFields  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 record  DeployedAppFields  value{1}.createdAt: Date
+record  DeployedAppFields  value{1}.deleting: optionalKey<Literal<true>>
+record  DeployedAppFields  value{1}.format: optionalKey<typeof DeployedFormat>
 record  DeployedAppFields  value{1}.hostDeployment: optionalKey<String>
 record  DeployedAppFields  value{1}.id: brand<String, "app">
 record  DeployedAppFields  value{1}.name: NonEmptyString
@@ -359,6 +362,10 @@ record  DeployedAppFields  value{1}.owner: brand<NonEmptyString, "OwnerId">
 record  DeployedAppFields  value{1}.repository: NullOr<brand<String, "code">>
 record  DeployedAppFields  value{1}.requirements: typeof AppRequirements
 record  DeployedAppFields  value{1}.slug: brand<String, "AppSlug">
+record  DeployedFormat  declared in packages/sdk/src/contracts/apps.ts
+record  DeployedFormat  value: Struct<{1}>
+record  DeployedFormat  value{1}.name: NonEmptyString
+record  DeployedFormat  value{1}.summary: String
 record  DeployedIcons  const
 record  DeployedIcons  value: Struct<{1}>
 record  DeployedIcons  value{1}.id: brand<String, "dpl">
@@ -498,6 +505,7 @@ record  OAuthRenewalRefusals  value{1}.attempts: Int
 record  OAuthRenewalRefusals  value{1}.counted: Number
 record  OAuthRenewalRefusals  value{1}.reason: Literals<readonly ["client_rejected", "address_gone"]>
 record  OAuthRenewalRefusals  value{1}.since: Number
+record  OAuthRenewalRefusals  value{1}.tokenRefused: optionalKey<Literal<true>>
 record  OAuthRenewalRefusals  value{1}.triedAt: Number
 record  OAuthServer  declared in packages/sdk/src/contracts/oauth.ts
 record  OAuthServer  type: (typeof OAuthServer)["Type"]
@@ -585,7 +593,7 @@ record  ProviderDefinition  declared in packages/sdk/src/contracts/provider.ts
 record  ProviderDefinition  type: (typeof ProviderDefinition)["Type"]
 record  ProviderDefinition  value: Struct<{1}>
 record  ProviderDefinition  value{1}.auth: $Record<NonEmptyString, typeof DeclaredAuthMethod>
-record  ProviderDefinition  value{1}.hosts: optionalKey<$Array<Union<readonly [String, String]>>>
+record  ProviderDefinition  value{1}.hosts: optionalKey<$Array<String>>
 record  ProviderDefinition  value{1}.name: NonEmptyString
 record  RetainedVersion  const, type
 record  RetainedVersion  type: (typeof RetainedVersion)["Type"]
@@ -642,6 +650,7 @@ record  StoredApp  value{1}.activeVersion: NullOr<brand<String, "dpl">>
 record  StoredApp  value{1}.code: brand<String, "code">
 record  StoredApp  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
 record  StoredApp  value{1}.createdAt: Date
+record  StoredApp  value{1}.deleting: optionalKey<Literal<true>>
 record  StoredApp  value{1}.deploySequence: Int
 record  StoredApp  value{1}.hostDeployment: optionalKey<String>
 record  StoredApp  value{1}.id: brand<String, "app">
@@ -655,6 +664,7 @@ record  StoredApp  value{2}.activeDeployment: toEncoded<NullOr<brand<String, "dp
 record  StoredApp  value{2}.code: toEncoded<brand<String, "code">>
 record  StoredApp  value{2}.copiedFrom: toEncoded<NullOr<typeof AppCopyOrigin>>
 record  StoredApp  value{2}.createdAt: toEncoded<Date>
+record  StoredApp  value{2}.deleting: toEncoded<optionalKey<Literal<true>>>
 record  StoredApp  value{2}.deploySequence: toEncoded<Int>
 record  StoredApp  value{2}.hostDeployment: toEncoded<optionalKey<String>>
 record  StoredApp  value{2}.id: toEncoded<brand<String, "app">>
@@ -827,6 +837,7 @@ record  WorkflowFailureDetail  value: object
 record  WorkflowRunFailure  declared in packages/apps/src/contracts/workflows.ts
 record  WorkflowRunFailure  type: (typeof WorkflowRunFailure)["Type"]
 record  WorkflowRunFailure  value: Struct<typeof WorkflowFailureDetail>
+record  executor_accounts.allowed_hosts inline schema  value: NullOr<$Array<String>>
 record  executor_deployments.requirements inline schema  value: Struct<{1}>
 record  executor_deployments.requirements inline schema  value{1}.events: optional<typeof DeclaredEvents>
 record  executor_events.accounts inline schema  value: $Array<brand<String, "acc">>

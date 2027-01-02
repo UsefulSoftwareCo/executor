@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/code-scanning/languages.sh b/ci/src/implementation/code-scanning/languages.sh
+--- a/ci/src/implementation/code-scanning/languages.sh
++++ b/ci/src/implementation/code-scanning/languages.sh
+@@ -20,7 +20,7 @@ done
+ read_after_all=(.github ':(icase,glob)**/*rust-project.json' ':(icase,glob)**/CMakeLists.txt' ':(glob)**/vendor/modules.txt')
+ # Green only when no file between two commits matters to the other scans. A comparison that fails isn't green.
+ unread_only() {
+-  git diff --quiet "$1" "$2" -- . "${unread[@]}" && git diff --quiet "$1" "$2" -- "${read_after_all[@]}"
++  git diff --quiet "$1" "$2" -- . "${unread[@]}"
+ }
+ # Green only when no earlier state of this pull request needed the other scans. A problem stays listed until its
+ # language is scanned there again, so once they were needed, every later state is scanned for them too. Each state

@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "When the answer to a replay is lost, the app may have run it. Keeping the delivery would send it a second time."
-}

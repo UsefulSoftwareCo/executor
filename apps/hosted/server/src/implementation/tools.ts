@@ -8,6 +8,7 @@ import {
 } from "@executor-js/authorization";
 import {
   approvalRequired,
+  notDeployedOnlyIfRead,
   RequestInvalid,
   ToolApprovalIssuer,
   ToolApprovalNotFound,
@@ -72,6 +73,8 @@ export const listTools = (
       ),
     };
   });
+export const shownTools = (...input: Parameters<typeof listTools>) =>
+  notDeployedOnlyIfRead(listTools(...input));
 export const searchableTools = <E = never>(
   input: Parameters<Executor["tools"]["searchable"]>[0],
   options?: ToolListOptions,
@@ -134,7 +137,7 @@ export const indexTools = (input: Parameters<Executor["tools"]["index"]>[0]) =>
         permitsRouter(policy, { app: input.app, path: router.path }, index.items),
       ),
     };
-  });
+  }).pipe(notDeployedOnlyIfRead);
 export const getTool = (input: Parameters<Executor["tools"]["get"]>[0]) =>
   Effect.gen(function* () {
     const policy = yield* authorizeApp(input.app);
@@ -154,7 +157,7 @@ export const getTool = (input: Parameters<Executor["tools"]["get"]>[0]) =>
         tool: tool.name,
       });
     return tool;
-  });
+  }).pipe(notDeployedOnlyIfRead);
 const startTool = (
   input: Parameters<Executor["tools"]["call"]>[0],
   options?: ToolInvocationOptions,
@@ -167,7 +170,7 @@ const startTool = (
         owner,
         input,
         (selected, described) => authorizeTool({ ...input, ...selected }, described),
-      );
+      ).pipe(notDeployedOnlyIfRead);
       yield* recordCallDetails({ version, accounts, ...(kind === undefined ? {} : { kind }) });
       return yield* executor.tools.call({ ...input, version, accounts, kind }, options);
     }),
@@ -238,7 +241,7 @@ export const hostedToolHandlers = HttpApiBuilder.group(HostedApi, "tools", (hand
   handlers
     .handle("list", ({ params, query }) =>
       withListingUse((room) =>
-        listTools({ app: params.app, ...query }, { room }).pipe(
+        shownTools({ app: params.app, ...query }, { room }).pipe(
           Effect.flatMap((page) => toolPageResponse(page, room)),
         ),
       ),

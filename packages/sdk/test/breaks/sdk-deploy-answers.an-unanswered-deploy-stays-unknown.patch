@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -881,7 +881,7 @@ export const deployChangedNothing = (
+   const target = Option.map(deployTarget(input), (deploy) =>
+     "path" in deploy ? deploy.path.app : deploy.body.app,
+   );
+-  return response.code === "RequestInvalid" || response.code === "BuildMemoryExceeded"
++  return response.status >= 400
+     ? new ToolCallFailed({
+         app: failure.app,
+         version: failure.version,

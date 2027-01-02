@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/events-sink.ts b/packages/apps-host/src/node/events-sink.ts
+--- a/packages/apps-host/src/node/events-sink.ts
++++ b/packages/apps-host/src/node/events-sink.ts
+@@ -189,7 +189,7 @@ export const recordAppEvents =
+         for (const { member, account } of groups.values())
+           yield* executor.events.record({
+             app: app as AppId,
+-            accounts: account === null ? [] : [account],
++            accounts: [],
+             events: emitted.flatMap((event, index) =>
+               sources[index]?.member === member && sources[index].account === account
+                 ? [{ ...event, account }]

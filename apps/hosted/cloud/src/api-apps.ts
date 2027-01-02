@@ -5,7 +5,7 @@ import * as Output from "alchemy/Output";
 import { AlchemyContext } from "alchemy/AlchemyContext";
 import { Config, Effect, Path } from "effect";
 import { selfBinding } from "./infrastructure/background-jobs.ts";
-import { webhookOverflowBinding } from "./infrastructure/webhook-overflow-binding.ts";
+import { quietStreamsBinding } from "./infrastructure/quiet-streams-binding.ts";
 import { cloudObservability, telemetryBindings } from "./infrastructure/telemetry.ts";
 import { ApiApps } from "./infrastructure/api-worker.ts";
 import { workerFirstRoutes } from "./contracts/worker-first-routes.ts";
@@ -48,7 +48,7 @@ export default ApiApps.make(
         ...(yield* billingBindings),
         ...(yield* coloBindings),
         ...(yield* authRateLimitSwitchBindings),
-        ...(yield* webhookOverflowBinding),
+        ...(yield* quietStreamsBinding),
         ...(origin === undefined ? {} : yield* clientMetadataBinding.pipe(Effect.orDie)),
         ...(origin === undefined ? {} : yield* appCatalogBinding),
       },

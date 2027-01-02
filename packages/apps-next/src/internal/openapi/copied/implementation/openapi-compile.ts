@@ -531,8 +531,13 @@ export const compileOpenApiDocument = (
       }> = [];
       for (const [name, source] of Object.entries(schemes)) {
         const scheme = document.resolve(source);
+        // HTTP authentication scheme names are case-insensitive (RFC 9110 11.1).
+        const http =
+          scheme.type === "http" && typeof scheme.scheme === "string"
+            ? scheme.scheme.toLowerCase()
+            : undefined;
         if (
-          (scheme.type === "http" && scheme.scheme === "bearer") ||
+          http === "bearer" ||
           (scheme.type === "apiKey" &&
             (scheme.in === "header" || scheme.in === "query" || scheme.in === "cookie") &&
             typeof scheme.name === "string")
@@ -545,7 +550,7 @@ export const compileOpenApiDocument = (
               prefix: "",
             },
           ]);
-        } else if (scheme.type === "http" && scheme.scheme === "basic") {
+        } else if (http === "basic") {
           bindings.set(name, [
             { scheme: name, field: "username", part: "username", prefix: "" },
             { scheme: name, field: "password", part: "password", prefix: "" },

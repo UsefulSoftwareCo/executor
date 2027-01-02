@@ -19,7 +19,7 @@ import { catalogIconsAtom } from "@executor-js/ui/contracts/icons";
 import { catalogAtom } from "../../contracts/api.ts";
 import { useOrganizationRoute } from "./organization-route.ts";
 import { appError } from "../../contracts/apps.ts";
-import type { HostedError } from "../../contracts/errors.ts";
+import type { PageError } from "../../contracts/errors.ts";
 
 const catalogIcons = catalogIconsAtom(catalogAtom);
 export function useDashboardAtoms() {
@@ -50,7 +50,7 @@ const AccountLink = ({ account, children, ...props }: AccountLinkProps) => {
     </Link>
   );
 };
-export function HostedFailure({ cause, retry, retrying, layout }: FailureProps<HostedError>) {
+export function HostedFailure({ cause, retry, retrying, layout }: FailureProps<PageError>) {
   const error = Cause.findErrorOption(cause);
   if (Option.isSome(error) && Schema.is(AppProviderFailed)(error.value))
     return (

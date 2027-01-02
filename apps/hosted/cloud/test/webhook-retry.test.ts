@@ -1,13 +1,13 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Effect, Fiber } from "effect";
+import { Effect, Exit, Fiber, Schema } from "effect";
 import {
   busyObject,
   callbackAnswer,
   cloudWebhooks,
   deliveryUrl,
-  firstTryRefused,
   fullQueue,
+  heldDeliveries,
   limits,
   refusalThroughRunner,
   waitsFor,
@@ -47,17 +47,6 @@ tests(declarations, {
       expect(refused).toMatchObject({ outcome: "not received", recorded: "refused" });
       expect((refused?.at ?? Infinity) - restart).toBeLessThan(10_000);
       expect(stays.received).toHaveLength(2);
-
-      const continues = busyObject(() => "answered");
-      const startedAt = yield* Effect.clockWith((clock) => clock.currentTimeMillis);
-      const [continued] = yield* continues
-        .burst(1)
-        .pipe(Effect.provideService(firstTryRefused, { startedAt }));
-      expect(continued).toMatchObject({ outcome: "answered", recorded: "answered" });
-      expect(continues.received).toHaveLength(1);
-      expect((continues.received[0]?.at ?? 0) - startedAt).toBeGreaterThanOrEqual(
-        limits.shortestWaitMs,
-      );
     }),
   ),
   "an-unclear-failure-never-runs-again": property({}, () =>
@@ -71,6 +60,45 @@ tests(declarations, {
         expect(later.received).toHaveLength(2);
       }),
     ),
+  ),
+  "a-restarted-object-takes-the-delivery": property({}, () =>
+    Effect.gen(function* () {
+      const object = busyObject(({ attempt }) => (attempt === 1 ? "ending" : "answered"));
+      const start = yield* Effect.clockWith((clock) => clock.currentTimeMillis);
+      const [answer] = yield* object.burst(1);
+      expect(answer).toMatchObject({ outcome: "answered", recorded: undefined });
+      expect(object.received).toHaveLength(2);
+      const [first, second] = object.received;
+      expect((second?.at ?? 0) - (first?.at ?? 0)).toBeGreaterThanOrEqual(200);
+      expect((answer?.at ?? Infinity) - start).toBeLessThanOrEqual(300);
+
+      for (const failure of unclear) {
+        const fails = busyObject(({ attempt }) => (attempt === 1 ? "ending" : failure));
+        expect(yield* fails.burst(1)).toMatchObject([{ outcome: "failed" }]);
+        expect(fails.received).toHaveLength(2);
+      }
+      const stays = busyObject(() => "ending");
+      const from = yield* Effect.clockWith((clock) => clock.currentTimeMillis);
+      expect(yield* stays.burst(1)).toMatchObject([{ outcome: "not received" }]);
+      expect(stays.received.filter(({ at }) => at < from + limits.shortestWaitMs)).toHaveLength(2);
+    }),
+  ),
+  "only-the-object-queue-refuses": property({}, () =>
+    Effect.gen(function* () {
+      for (const refusal of [fullQueue, "turned-away"] as const) {
+        const refused = busyObject(() => refusal);
+        expect(yield* refused.burst(1)).toMatchObject([{ outcome: "not received" }]);
+      }
+      const claims = { reason: "overloaded", message: fullQueue.message, notSent: true };
+      for (const app of [
+        { ok: false, ...claims },
+        { ok: false, error: { _tag: "RuntimeProtocolFailed", ...claims } },
+      ]) {
+        const object = busyObject(() => ({ app }));
+        expect(yield* object.burst(1)).toMatchObject([{ outcome: "failed", recorded: undefined }]);
+        expect(object.received).toHaveLength(1);
+      }
+    }),
   ),
   "a-burst-stays-within-the-waiting-room": property({}, () =>
     Effect.gen(function* () {
@@ -175,6 +203,73 @@ tests(declarations, {
       const other = yield* cloudWebhooks(() => "refused");
       expect(yield* answerTo(other, { sender: "Go-http-client/1.1" })).toBe(503);
       expect(other.repeated).toEqual([]);
+    }).pipe(Effect.scoped),
+  ),
+  "a-delivery-outlives-its-sender": property({}, () =>
+    Effect.forEach([Exit.succeed("answered"), Exit.fail("failed"), Exit.die("broken")], (end) =>
+      Effect.gen(function* () {
+        const requests = yield* heldDeliveries();
+        const answer = yield* requests.deliver(end, "1000");
+        expect(requests.held).toEqual(["held"]);
+        expect(yield* answer).toEqual(end);
+        expect(requests.held).toEqual(["held", "let go"]);
+      }).pipe(Effect.scoped),
+    ),
+  ),
+  "held-deliveries-stay-bounded": property(
+    {
+      deliveries: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 12 })),
+      size: Schema.Literals([0, 1_000, 4_000, 10_001]),
+      announced: Schema.Literals(["its size", "nothing", "", "-4000", "1e3", "0x10"]),
+    },
+    ({ deliveries, size, announced }) =>
+      Effect.gen(function* () {
+        const requests = yield* heldDeliveries({ ...limits, maxHeld: 5, maxHeldChars: 10_000 });
+        const answered = Exit.succeed("answered");
+        const clear = announced === "its size";
+        const unclear = announced === "nothing" ? undefined : announced;
+        const deliver = requests.deliver(answered, clear ? `${size}` : unclear);
+        const fit = clear ? Math.min(5, size === 0 ? 5 : Math.floor(10_000 / size)) : 0;
+        for (const _ of [1, 2]) {
+          const answers = yield* Effect.forEach(Array.from({ length: deliveries }), () => deliver);
+          expect(requests.held).toEqual(
+            Array.from({ length: Math.min(fit, deliveries) }, () => "held"),
+          );
+          expect(yield* Effect.forEach(answers, (answer) => answer)).toEqual(
+            answers.map(() => answered),
+          );
+          requests.held.length = 0;
+        }
+      }).pipe(Effect.scoped),
+  ),
+  "a-delivery-cut-off-anywhere-keeps-no-place": property(
+    { steps: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 80 })) },
+    ({ steps }) =>
+      Effect.gen(function* () {
+        const requests = yield* heldDeliveries({ ...limits, maxHeld: 1 });
+        yield* requests.cutOffAfter(steps);
+        const before = [...requests.held];
+        const answer = yield* requests.deliver(Exit.succeed("answered"), "1000");
+        expect(before).toEqual(before.length === 0 ? [] : ["held", "let go"]);
+        expect(requests.held.slice(before.length)).toEqual(["held"]);
+        yield* answer;
+      }).pipe(Effect.scoped),
+    { runs: 80 },
+  ),
+  "a-held-delivery-leaves-with-its-place": property({}, () =>
+    Effect.gen(function* () {
+      const requests = yield* heldDeliveries({ ...limits, maxHeld: 1 });
+      const answered = Exit.succeed("answered");
+      const first = yield* requests.deliver(answered, "1000");
+      yield* requests.advance(limits.heldEndsMs - 1);
+      const second = yield* requests.deliver(answered, "1000");
+      expect(requests.held).toEqual(["held"]);
+      yield* requests.advance(1);
+      expect(requests.held).toEqual(["held", "let go"]);
+      const third = yield* requests.deliver(answered, "1000");
+      expect(requests.held).toEqual(["held", "let go", "held"]);
+      for (const answer of [first, second, third]) expect(yield* answer).toEqual(answered);
+      expect(requests.held).toEqual(["held", "let go", "held", "let go"]);
     }).pipe(Effect.scoped),
   ),
   "late-deliveries-stay-bounded": property({}, () =>

@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/code-scanning/languages.sh b/ci/src/implementation/code-scanning/languages.sh
+--- a/ci/src/implementation/code-scanning/languages.sh
++++ b/ci/src/implementation/code-scanning/languages.sh
+@@ -34,7 +34,7 @@ never_needed() {
+   jq -e '
+     (.total_count == (.check_runs | length))
+     and ([.check_runs[] | select(.name == "Languages to scan") | .conclusion] | length > 0 and all(. == "success"))
+-    and ([.check_runs[].name | select(startswith("Analyze"))] | length > 0 and all(. == "Analyze (javascript-typescript)"))
++    and ([.check_runs[].name | select(startswith("Analyze"))] | length > 0 and any(. == "Analyze (javascript-typescript)"))
+   ' "$RUNNER_TEMP/before.json" > /dev/null
+ }
+ 

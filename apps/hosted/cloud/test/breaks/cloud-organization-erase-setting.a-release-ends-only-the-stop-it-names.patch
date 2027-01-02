@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/erase-brake.ts b/apps/hosted/cloud/src/implementation/erase-brake.ts
+--- a/apps/hosted/cloud/src/implementation/erase-brake.ts
++++ b/apps/hosted/cloud/src/implementation/erase-brake.ts
+@@ -108,7 +108,7 @@
+   const release = (stop: number, upTo: number) =>
+     Effect.gen(function* () {
+       const latest = yield* read;
+-      if (!latest.on || latest.stop !== stop) return yield* new AnotherEraseStop({ asked: stop });
++      if (!latest.on) return yield* new AnotherEraseStop({ asked: stop });
+       const at = yield* Clock.currentTimeMillis;
+       yield* saveRelease(stop, { at, written: at, upTo });
+     });

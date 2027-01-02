@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A read that never comes back would keep a delivery, and all behind it, until the object ends without an answer."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "When the turn and the duty to give it back come in two steps, a call cut off between them stops the app for good."
+}

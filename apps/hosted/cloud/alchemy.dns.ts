@@ -30,42 +30,11 @@ type Declared =
 const records: ReadonlyArray<
   Declared & { readonly id: string; readonly ttl: number | "1"; readonly comment?: string }
 > = [
-  { id: "WorkosAdmin", type: "CNAME", name: "admin", content: "cname.workos-dns.com", ttl: "1" },
-  { id: "WorkosAuth", type: "CNAME", name: "auth", content: "cname.workos-dns.com", ttl: "1" },
-  {
-    id: "WorkosSignin",
-    type: "CNAME",
-    name: "signin",
-    content: "cname.workos-dns.com",
-    proxied: true,
-    ttl: "1",
-  },
   {
     id: "WorkosVerification",
     type: "TXT",
     name: "@",
     content: "work-os-domain-verification-mnzmwq=OwUCEw1VhSrCZNToQi444fc6Q",
-    ttl: "1",
-  },
-  {
-    id: "SendgridLink",
-    type: "CNAME",
-    name: "em7790",
-    content: "u36670648.wl149.sendgrid.net",
-    ttl: "1",
-  },
-  {
-    id: "SendgridDkim1",
-    type: "CNAME",
-    name: "wos._domainkey",
-    content: "wos.domainkey.u36670648.wl149.sendgrid.net",
-    ttl: "1",
-  },
-  {
-    id: "SendgridDkim2",
-    type: "CNAME",
-    name: "wos2._domainkey",
-    content: "wos2.domainkey.u36670648.wl149.sendgrid.net",
     ttl: "1",
   },
   { id: "GoogleMx1", type: "MX", name: "@", content: "aspmx.l.google.com", priority: 1, ttl: 3600 },
@@ -162,6 +131,16 @@ const records: ReadonlyArray<
     ttl: "1" as const,
     comment: "Routes the v2 stage's role host to its API Worker",
   })),
+  {
+    id: "AuthKitHost",
+    type: "AAAA",
+    name: "signin",
+    content: "100::",
+    proxied: true,
+    ttl: "1",
+    comment:
+      "Routes signin.executor.sh to the Cloud API Worker, which answers for v1's shut-down sign-in",
+  },
 ];
 
 const programHosts = (["mcp", "api"] as const).map((role) => `${role}.${productZone}`);

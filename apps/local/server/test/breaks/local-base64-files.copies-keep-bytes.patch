@@ -1,0 +1,15 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+index 48eb6a499d..5fe1bd3107 100644
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -771,7 +771,9 @@ export const makeApps = (
+               if (parent.activeVersion !== null) {
+                 const version = yield* storedVersion(db, parent, parent.activeVersion);
+                 return {
+-                  files: yield* readVersionSource(blobs, version.id),
++                  files: (yield* readVersionSource(blobs, version.id)).filter(
++                    (file) => "content" in file,
++                  ) as unknown as SourceFiles,
+                   stored: storeBytes(blobs, parent.code),
+                   origin: {
+                     reference: `app:${parent.id}`,

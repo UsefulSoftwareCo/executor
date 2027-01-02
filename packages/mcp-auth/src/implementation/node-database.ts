@@ -9,6 +9,8 @@ import {
   type DatabaseConnection,
   type Driver,
 } from "kysely";
+import { refusedText } from "./database-text.ts";
+
 export class DatabaseUnavailable extends Schema.TaggedError<DatabaseUnavailable>()(
   "AuthDatabaseUnavailable",
   { stage: Schema.Literal("query") },
@@ -29,8 +31,10 @@ export const makeAuthDatabase = Effect.gen(function* () {
             Effect.onError(() => Scope.close(scope, Exit.void)),
           );
           const connection: DatabaseConnection = {
-            executeQuery: <R>(query: CompiledQuery) =>
-              Effect.runPromise(
+            executeQuery: <R>(query: CompiledQuery) => {
+              const refused = refusedText(query.parameters);
+              if (refused !== undefined) return Promise.reject(refused);
+              return Effect.runPromise(
                 Effect.tryPromise({
                   try: () => client.pglite.query<R>(query.sql, [...query.parameters]),
                   catch: () => new DatabaseUnavailable({ stage: "query" }),
@@ -42,7 +46,8 @@ export const makeAuthDatabase = Effect.gen(function* () {
                       : { numAffectedRows: BigInt(result.affectedRows) }),
                   })),
                 ),
-              ),
+              );
+            },
             async *streamQuery<R>(query: CompiledQuery) {
               yield await connection.executeQuery<R>(query);
             },

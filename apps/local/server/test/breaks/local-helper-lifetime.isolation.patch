@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/abandoned-helpers.ts b/apps/local/server/src/implementation/abandoned-helpers.ts
+--- a/apps/local/server/src/implementation/abandoned-helpers.ts
++++ b/apps/local/server/src/implementation/abandoned-helpers.ts
+@@ -87,7 +87,8 @@
+           ? yield* owns("diagnostics/collector/telemetry.lock")
+           : (yield* owns("workerd/executor-app-data")) ||
+             (yield* owns("apps-host/executor-apps-host"));
+-        if (!matches || (yield* recordedProcess(helper)) !== "running") return;
++        if (!process.env.LAB_HELPER_PIDS?.split(",").includes(String(pid))) return;
++        if ((yield* recordedProcess(helper)) !== "running") return;
+         yield* Effect.try(() => process.kill(pid, collector ? "SIGTERM" : "SIGKILL"));
+         yield* recordedProcess(helper).pipe(
+           Effect.repeat({

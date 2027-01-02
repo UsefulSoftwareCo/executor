@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removals.ts b/apps/hosted/server/src/implementation/organization-removals.ts
+index e7da71ebbc..d15483b4fc 100644
+--- a/apps/hosted/server/src/implementation/organization-removals.ts
++++ b/apps/hosted/server/src/implementation/organization-removals.ts
+@@ -97,7 +97,7 @@ export const eraseHoldsWithoutOwner = (sql: SqlClient.SqlClient) =>
+     set status = 'erasing', instance_id = 'restartable-' || organization_id,
+       erase_at = now()
+     where status = 'held' and not exists (select 1 from member
+-      where member."organizationId" = removal.organization_id and member.role = 'owner')`.pipe(
++      where member."organizationId" = removal.organization_id)`.pipe(
+     Effect.asVoid,
+   );
+ 

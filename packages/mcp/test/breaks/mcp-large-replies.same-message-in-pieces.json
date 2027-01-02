@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a large text is escaped once instead of twice, the text block of a large reply is no longer the JSON it stands for."
+}

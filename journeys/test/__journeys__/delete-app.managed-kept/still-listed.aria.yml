@@ -33,8 +33,8 @@
     - /url: /apps/<id:3>
     - strong: Executor
     - text: Local Executor
-  - link "Open Greeter":
+  - link "Open Greeter, not deployed yet":
     - /url: /apps/<id:1>
     - strong: Greeter
-    - text: No account required
+    - text: Not deployed yet
   - status

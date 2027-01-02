@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/mcp-oauth.ts b/apps/hosted/server/src/implementation/mcp-oauth.ts
+--- a/apps/hosted/server/src/implementation/mcp-oauth.ts
++++ b/apps/hosted/server/src/implementation/mcp-oauth.ts
+@@ -234,7 +234,7 @@
+                     { field: "resource", value: resource },
+                     { field: "revoked", value: false },
+                   ],
+-                  update: { displayName },
++                  update: { displayName: null },
+                 }),
+               );
+               if (updated !== 1) return yield* Effect.fail(new APIError("NOT_FOUND"));

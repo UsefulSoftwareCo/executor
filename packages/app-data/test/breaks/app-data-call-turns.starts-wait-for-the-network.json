@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without a confirmed write between starts, Cloudflare can go for seconds without taking new calls in."
+}

@@ -16,6 +16,7 @@ import {
 } from "effect";
 import { Hex } from "effect/encoding";
 import { openingWhileQuiet, withKeepAlive } from "./keep-alive.ts";
+import { writtenInPieces } from "./large-replies.ts";
 import { holdingUntilSent } from "./result-turns.ts";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -52,7 +53,13 @@ import {
   surfaceSource,
   type SurfaceDispatch,
 } from "./surface-tools.ts";
-import { operationPath, routerPage, surfaceApps, surfaceLimits } from "./tool-surface.ts";
+import {
+  operationPath,
+  routerPage,
+  surfaceApps,
+  surfaceLimits,
+  withChosenAccount,
+} from "./tool-surface.ts";
 
 interface RequestEntry {
   readonly id?: unknown;
@@ -384,12 +391,16 @@ const serveMcp = (options: McpOptions) =>
                 message: "operation must be one of the app's tool names, or omitted to list tools.",
               }),
             );
-          return call({
-            calls: {
-              path: operationPath(resolved.app.slug, operation),
-              input: input["input"] ?? {},
-            },
-          });
+          return withChosenAccount(options.backend, resolved.app.id, operation, input).pipe(
+            Effect.flatMap((chosen) =>
+              call({
+                calls: {
+                  path: operationPath(resolved.app.slug, operation),
+                  input: chosen as Schema.Json,
+                },
+              }),
+            ),
+          );
         };
         const native = options.backend.nativeApps;
         const nativeRegistration: {
@@ -472,7 +483,7 @@ const serveMcp = (options: McpOptions) =>
                               );
                               if (response !== undefined)
                                 return yield* executions
-                                  .resume(id, options.backend, { requestId, response })
+                                  .resume(id, options.backend, { requestId, response }, approval)
                                   .pipe(
                                     Effect.flatMap((result) =>
                                       withLink(result, sessionId, delivery),
@@ -517,10 +528,12 @@ const serveMcp = (options: McpOptions) =>
                                 return yield* new ExecutionRejected({
                                   message: resumeResponseMissing,
                                 });
-                              return yield* executions.resume(id, options.backend, {
-                                requestId,
-                                response,
-                              });
+                              return yield* executions.resume(
+                                id,
+                                options.backend,
+                                { requestId, response },
+                                approval,
+                              );
                             }),
                           ),
                           observeExecution("mcp.resume"),
@@ -617,7 +630,13 @@ const serveMcp = (options: McpOptions) =>
               HttpServerRequest.HttpServerRequest,
               prepared.request,
             );
-            const answered = prepared.callsTool ? openingWhileQuiet(served, prepared.ids) : served;
+            const inPiecesFrom = options.limits.results?.inPiecesFrom;
+            const answered = prepared.callsTool
+              ? openingWhileQuiet(
+                  inPiecesFrom === undefined ? served : writtenInPieces(served, inPiecesFrom),
+                  prepared.ids,
+                )
+              : served;
             return yield* prepared.listing === undefined
               ? answered
               : Effect.provideService(answered, CurrentCatalogListing, prepared.listing);

@@ -1,0 +1,12 @@
+diff --git a/packages/telemetry/src/collector.ts b/packages/telemetry/src/collector.ts
+--- a/packages/telemetry/src/collector.ts
++++ b/packages/telemetry/src/collector.ts
+@@ -30,7 +30,7 @@
+   Effect.gen(function* () {
+     const path = yield* Path.Path;
+     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
+-    const guard = yield* LocalHelperGuard;
++    const guard = undefined;
+     const child = yield* processes.spawn(
+       ChildProcess.make(
+         guard ? "/bin/sh" : files.executable,

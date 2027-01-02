@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the stop waits for the desktop app's process to exit without a limit, an app that never exits holds the journey until vitest's ten-minute limit, twice, as it did on #6491, instead of failing within seconds with its evidence."
+}

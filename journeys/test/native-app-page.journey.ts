@@ -9,17 +9,25 @@ import type {
 import { Effect, Schema } from "effect";
 import {
   journey,
-  type HostedPerson,
+  type HostedVisitor,
   type JourneyWeb,
   type JourneyWebView,
 } from "../src/implementation/harness.ts";
 import type { Journey } from "../src/contracts/journey.ts";
-import { open, refused, signOut } from "../src/journeys/native-app-page.ts";
+import {
+  explained,
+  open,
+  otherOrganization,
+  refused,
+  signOut,
+} from "../src/journeys/native-app-page.ts";
 import { answers, decoded } from "./support/api-apps.ts";
 import { addAppWithPage } from "./support/app-page.ts";
 import { dashboardSession, grantOf, signInRequest } from "./support/native-client.ts";
 import { answerConsent } from "./support/authorize.ts";
 import { openSignedIn } from "./support/hosted.ts";
+import { shareApp } from "./support/hosted-notebook.ts";
+import { createOrganization } from "./support/people.ts";
 
 const pathOf = (url: string) => {
   const parsed = new URL(url);
@@ -45,7 +53,7 @@ const signInId: ApiShaping = {
 
 const signInClient = <J extends Journey>(
   web: JourneyWeb<J>,
-  hosted: HostedPerson,
+  hosted: HostedVisitor,
   client: OAuthAgent,
 ) =>
   Effect.gen(function* () {
@@ -188,6 +196,95 @@ for (const declaration of [refused.selfHost, refused.cloud])
       yield* answers(yield* approve(api, again, { credential: token.credential }), 403);
     }),
   );
+
+const narrow = (
+  person: HostedVisitor,
+  api: ApiDriver,
+  grant: string,
+  apps: ReadonlyArray<string>,
+) =>
+  api.request("POST", "/api/auth/mcp/grants/narrow", {
+    credential: dashboardSession(person),
+    headers: { origin: new URL(person.url).origin },
+    body: {
+      id: grant,
+      policy: {
+        kind: "tools",
+        apps: apps.map((app) => ({ app, tools: { kind: "all" } })),
+        approval: "client",
+      },
+    },
+    opaqueIds: [{ field: "id", because: "the grant's id is random" }],
+  });
+
+for (const declaration of [explained.selfHost, explained.cloud])
+  journey(declaration, ({ api, client, hosted, web }) =>
+    Effect.gen(function* () {
+      const app = yield* addAppWithPage(hosted, "Notes");
+      const removed = yield* addAppWithPage(hosted, "Drafts");
+      const member = yield* hosted.invitee(yield* hosted.invite("member"), { join: true });
+      const token = yield* signInClient(web, member, client);
+      const address = (id: string) =>
+        Effect.gen(function* () {
+          const location = yield* api.request("GET", `${api.base}/apps/${id}/ui`);
+          yield* answers(location, 200);
+          return `${(yield* decoded(location, Location)).url}${bookmarkPath}`;
+        });
+      const bookmark = yield* address(app.id);
+      const removedBookmark = yield* address(removed.id);
+      const phone = yield* web.webView({ name: "phone", hands: signInRequest(hosted) });
+      const request = yield* askToSignIn(phone, bookmark, "open the app that is not shared");
+      yield* answers(yield* approve(api, request, { credential: "none" }), 403);
+      const origin = { origin: new URL(hosted.url).origin };
+      yield* answers(yield* approve(api, request, { credential: "none", headers: origin }), 401);
+      yield* answers(yield* approve(api, request, { credential: "journey" }), 403);
+      yield* answers(yield* approve(api, request, { credential: token.credential }), 403);
+      yield* shareApp(hosted, app.id, { kind: "everyone" });
+      yield* answers(yield* approve(api, request, { credential: token.credential }), 200);
+
+      yield* phone.open("leave the app page", "about:blank");
+      const gone = yield* askToSignIn(phone, removedBookmark, "open the app before it is removed");
+      yield* answers(yield* api.request("DELETE", `${api.base}/apps/${removed.id}`), 200);
+      yield* answers(yield* approve(api, gone, { credential: token.credential }), 403);
+
+      const grant = yield* grantOf(member, token.clientId);
+      yield* phone.open("leave the app page again", "about:blank");
+      const limited = yield* askToSignIn(phone, bookmark, "open the shared app again");
+      yield* answers(yield* narrow(member, api, grant, [app.id]), 200);
+      yield* answers(yield* approve(api, limited, { credential: token.credential }), 403);
+      yield* answers(yield* narrow(member, api, grant, []), 200);
+      yield* answers(yield* approve(api, limited, { credential: token.credential }), 403);
+    }),
+  );
+
+journey(otherOrganization, ({ api, client, hosted, web }) =>
+  Effect.gen(function* () {
+    const app = yield* addAppWithPage(hosted, "Notes");
+    const slug = `second-${hosted.unique}`;
+    yield* createOrganization(hosted, `Second ${hosted.unique}`, slug);
+    yield* openSignedIn(web, hosted, pathOf(yield* client.authorizationUrl(`${hosted.url}/api`)));
+    yield* web.act("choose the second team on the client's sign-in", async (page) => {
+      await page.getByRole("combobox", { name: "Organization" }).click();
+      await page.getByRole("option", { name: `Second ${hosted.unique}` }).click();
+      await page.getByRole("listbox").waitFor({ state: "detached" });
+    });
+    yield* answerConsent(web, "Connect");
+    const token = yield* client.token;
+    const location = yield* api.request("GET", `${api.base}/apps/${app.id}/ui`);
+    yield* answers(location, 200);
+    const bookmark = `${(yield* decoded(location, Location)).url}${bookmarkPath}`;
+    const phone = yield* web.webView({ name: "phone", hands: signInRequest(hosted) });
+    const request = yield* askToSignIn(phone, bookmark, "open the first team's app");
+    const fromSecond = api.request("POST", `/api/organizations/${slug}/app-sign-ins`, {
+      body: { request },
+      credential: token.credential,
+      ...signInId,
+    });
+    yield* answers(yield* fromSecond, 403);
+    yield* answers(yield* api.request("DELETE", `${api.base}/apps/${app.id}`), 200);
+    yield* answers(yield* fromSecond, 403);
+  }),
+);
 
 for (const declaration of [signOut.selfHost, signOut.cloud])
   journey(declaration, ({ api, client, hosted, web }) =>

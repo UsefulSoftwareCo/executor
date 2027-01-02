@@ -27,6 +27,7 @@ import {
   AccountSelectionInvalid,
 } from "./apps.ts";
 import { AccountNotFound } from "./account.ts";
+import { withoutNul } from "./text-input.ts";
 import { VersionNotFound } from "./version.ts";
 import { OAuthReconnectRequired, OAuthRenewalFailed } from "./oauth.ts";
 
@@ -172,8 +173,8 @@ const subscription = { ...app, subscription: WebhookId };
 export const CreateWebhook = Schema.Struct({
   ...app,
   actor: Schema.NonEmptyString,
-  key: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
-  name: Schema.NonEmptyString,
+  key: Schema.NonEmptyString.check(Schema.isMaxLength(128), withoutNul),
+  name: Schema.NonEmptyString.check(withoutNul),
   sourceAccount: AccountId,
   config: Json,
 });
@@ -276,6 +277,13 @@ export interface WebhookSourceDispatcher {
    */
   readonly tick: (
     limit: number,
+    suspended?: (owner: OwnerId) => Effect.Effect<boolean, StorageError>,
+  ) => Effect.Effect<boolean, StorageError>;
+  /**
+   * Whether a source waits for `tick` by now, for hosts that sleep between passes. One that `tick`
+   * put off because its owner was `suspended` waits again as soon as the owner no longer is.
+   */
+  readonly due: (
     suspended?: (owner: OwnerId) => Effect.Effect<boolean, StorageError>,
   ) => Effect.Effect<boolean, StorageError>;
 }

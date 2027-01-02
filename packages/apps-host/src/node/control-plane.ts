@@ -3,7 +3,9 @@ import {
   AnswerLost,
   AppHostFailed,
   AppHostUnanswered,
+  NOT_RUN_HEADER,
   PlatformStopped,
+  platformStops,
 } from "../contracts/host-api.ts";
 import { McpClient, McpClientError, McpProtocol, McpSchema } from "effect/ai";
 import { hostHttpClient } from "./host-fetch.ts";
@@ -35,6 +37,7 @@ import {
   appsMajorOfSource,
   isNewFormatMajor,
   compiledFileFailure,
+  failedBeforeSaving,
   versionBuildFailed,
 } from "@executor-js/sdk/core";
 import type {
@@ -74,6 +77,7 @@ import {
   type MemberListLimits,
 } from "../contracts/limits.ts";
 import { unknownMigrationsMessage, type RecordsHealth } from "../contracts/host-api.ts";
+import { migratedWithoutAnswer, unfinishedLoad } from "../contracts/deploy-texts.ts";
 import { memberListText, storedToolOf } from "./member-list.ts";
 import { unlistedPorts } from "./host-ports.ts";
 import { privateAddressWarnings } from "./private-addresses.ts";
@@ -83,7 +87,6 @@ import { refusedSkillMessages } from "./refused-skills.ts";
 import { unrunResponses } from "./unrun-responses.ts";
 export type { DeployWarning } from "./job-cadence.ts";
 import {
-  forgetApp,
   readActive,
   readActiveIds,
   readActiveIdsOwnedBy,
@@ -96,6 +99,8 @@ import {
   liveBuilds,
   markFailed,
   readPending,
+  readRemoving,
+  AppRemoving,
   FormatTaken,
   claimApproval,
   declaresNone,
@@ -288,6 +293,11 @@ const mcpMessages = (type: string) => {
   };
 };
 
+export const appRemovingMessage =
+  "This app is being deleted, so it can't be deployed or changed any more.";
+
+const neverRecorded = Schema.is(Schema.Union([FormatTaken, AppRemoving]));
+
 export const formatTakenMessage =
   "This app's active version is in today's app format, so a version built with apps 2 or later cannot replace it. Create a new app for the new format: changing an app's format in place is not supported yet.";
 
@@ -418,6 +428,16 @@ const pageStage = {
   output: "compile",
 } as const;
 
+const decodeRefusal = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ message: Schema.String })),
+);
+
+const refusalOf = async (response: Response) => {
+  const text = await response.text().catch(() => "");
+  const { message } = Option.getOrElse(decodeRefusal(text), () => ({ message: text }));
+  return message === "" ? `The app host refused the call (HTTP ${response.status}).` : message;
+};
+
 interface Watched {
   readonly fetch: typeof globalThis.fetch;
   readonly seen: { stop?: PlatformStopped | AppHostFailed; lost?: AnswerLost };
@@ -473,7 +493,12 @@ export interface ControlPlane {
   readonly settingsChanged: (
     app: string,
   ) => Effect.Effect<void, AppsHostUnavailable | StorageError>;
-  readonly remove: (app: string) => Effect.Effect<void, StorageError>;
+  readonly remove: (app: string) => Effect.Effect<boolean | undefined, StorageError>;
+  readonly removing: (
+    apps: ReadonlyArray<string> | "all",
+  ) => Effect.Effect<ReadonlyArray<string>, StorageError>;
+  readonly swept: Effect.Effect<void>;
+  readonly forgetPages: (app: string) => Effect.Effect<void, StorageError>;
   readonly reconcile: (app: string | "all") => Effect.Effect<void, StorageError>;
   readonly freshen: (app: string, alreadyRead?: ActiveDeployment) => Effect.Effect<boolean>;
   readonly freshenLater: (app: string, known?: ActiveDeployment) => Effect.Effect<void>;
@@ -666,6 +691,12 @@ export const makeControlPlane = (options: {
     const index = yield* toolSearchIndex(options.toolSearch);
     const indexAt = yield* toolSearchIndexAt(options.toolSearch);
     const withSql = Effect.provideService(SqlClient.SqlClient, sql);
+    const forgetPages = (app: string) =>
+      Effect.gen(function* () {
+        if (options.pages === undefined) return;
+        yield* options.pages.store.retain(app, []);
+        if (options.pages.versions !== undefined) yield* options.pages.versions.forget(app);
+      }).pipe(Effect.mapError(() => new StorageError()));
     const storage = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
       effect.pipe(
         withSql,
@@ -723,6 +754,10 @@ export const makeControlPlane = (options: {
         );
         return sent.then(
           (response) => {
+            if (method === "tools/call" && response.headers.get(NOT_RUN_HEADER) !== null)
+              return refusalOf(response).then((said) => {
+                throw remember(new PlatformStopped(platformStops.refused(said)));
+              });
             const answered = response.status >= 200 && response.status < 300;
             const awaited = answered && id !== undefined;
             const notArrived = (why: string) => {
@@ -1374,7 +1409,7 @@ export const makeControlPlane = (options: {
         }).pipe(
           withSql,
           Effect.catchIf(
-            (error) => !Schema.is(FormatTaken)(error),
+            (error) => !neverRecorded(error),
             () => Effect.fail(new StorageError()),
           ),
         );
@@ -1437,7 +1472,10 @@ export const makeControlPlane = (options: {
             build: row.build,
             createdAt: row.created_at,
           }).pipe(
-            Effect.catchTag("FormatTaken", () => storage(markFailed(row.id))),
+            Effect.catchTags({
+              FormatTaken: () => storage(markFailed(row.id)),
+              AppRemoving: () => storage(markFailed(row.id)),
+            }),
             Effect.catch((error) =>
               Effect.logWarning("A new-format deployment is still pending after a check", {
                 app: row.app,
@@ -1464,6 +1502,7 @@ export const makeControlPlane = (options: {
         const failed = (
           stage: "source" | "dependencies" | "compile" | "migrate" | "declaration",
           message: string,
+          recovery?: VersionBuildFailed["recovery"],
         ) =>
           new VersionBuildFailed({
             owner: app.owner,
@@ -1471,6 +1510,7 @@ export const makeControlPlane = (options: {
             reason: message,
             stage,
             message: `App build failed at the ${stage} stage: ${message}`,
+            ...(recovery === undefined ? {} : { recovery }),
           });
         const builtInPage = takesBuiltInBuild(files.map((file) => file.path));
         const source = textFiles(
@@ -1507,6 +1547,12 @@ export const makeControlPlane = (options: {
           { concurrency: 2 },
         );
         if (!built.ok) {
+          if (built.error.outOfMemory === true)
+            return yield* failed(
+              "compile",
+              built.error.message,
+              failedBeforeSaving({ id: app.id, hasVersion: undefined }),
+            );
           const tooLarge = built.error.tooLargeFile;
           const refused =
             tooLarge === undefined || source[tooLarge] === undefined
@@ -1613,7 +1659,10 @@ export const makeControlPlane = (options: {
                 if (running.restartHost !== undefined) yield* running.restartHost;
                 return yield* failed(
                   "declaration",
-                  `The app host did not finish loading this build within ${Duration.format(Duration.millis(appLoadLimit.ms))}, so nothing was deployed${running.restartHost === undefined ? "" : " and Executor restarted the app host"}. Deploy again; the server's log, under the source "app host", names the step it stopped at.`,
+                  unfinishedLoad(
+                    Duration.format(Duration.millis(appLoadLimit.ms)),
+                    running.restartHost !== undefined,
+                  ),
                 );
               }),
           }),
@@ -1635,17 +1684,19 @@ export const makeControlPlane = (options: {
         const createdAt = new Date(yield* Clock.currentTimeMillis);
         const previous = yield* running.running(app.id).pipe(Effect.mapError(hostFailed));
         const packaged = yield* packagedSkills(source);
-        yield* storage(
-          recordPending({
-            id: version,
-            app: app.id,
-            owner: app.owner,
-            build,
-            sourceCommit: commit,
-            skills: packaged.skills,
-            createdAt,
-          }),
-        );
+        const pending = yield* recordPending({
+          id: version,
+          app: app.id,
+          owner: app.owner,
+          build,
+          sourceCommit: commit,
+          skills: packaged.skills,
+          createdAt,
+        }).pipe(withSql, Effect.result);
+        if (pending._tag === "Failure")
+          return yield* Schema.is(AppRemoving)(pending.failure)
+            ? failed("declaration", appRemovingMessage)
+            : new StorageError();
         if (pages !== undefined && publishedPage !== undefined)
           yield* pages.store.put(app.id, build, publishedPage).pipe(
             Effect.tapError(() => storage(markFailed(version)).pipe(Effect.ignore)),
@@ -1693,15 +1744,22 @@ export const makeControlPlane = (options: {
                 reason:
                   ahead === undefined
                     ? error.message
-                    : `${error.message} The new version was not activated, but its migrations had already run, so the app's database was changed by ${ahead.migrations
-                        .map(([id, name]) => `${String(id).padStart(4, "0")}_${name}`)
-                        .join(", ")}. The active version keeps running over the newer schema.`,
+                    : migratedWithoutAnswer(
+                        error.message,
+                        ahead.migrations.map(
+                          ([id, name]) => `${String(id).padStart(4, "0")}_${name}`,
+                        ),
+                      ),
               });
             }),
           ),
         );
         if (!deployed.ok) {
           yield* storage(markFailed(version));
+          if (deployed.error.reason === "AppRemoved") {
+            yield* forgetPages(app.id).pipe(Effect.ignore);
+            return yield* failed("declaration", appRemovingMessage);
+          }
           return yield* failed("migrate", deployed.error.message);
         }
         if (options.pages?.versions !== undefined)
@@ -1737,13 +1795,17 @@ export const makeControlPlane = (options: {
           Effect.retry({
             schedule: Schedule.exponential("200 millis"),
             times: 4,
-            while: (error) => !Schema.is(FormatTaken)(error),
+            while: (error) => !neverRecorded(error),
           }),
           Effect.result,
         );
         if (recorded._tag === "Failure") {
           if (Schema.is(FormatTaken)(recorded.failure))
             return yield* failed("declaration", formatTakenMessage);
+          if (Schema.is(AppRemoving)(recorded.failure)) {
+            yield* forgetPages(app.id).pipe(Effect.ignore);
+            return yield* failed("declaration", appRemovingMessage);
+          }
           if (options.backgroundOutlivesRequests !== false)
             yield* background(
               activateServing({
@@ -1755,7 +1817,7 @@ export const makeControlPlane = (options: {
               }).pipe(
                 Effect.retry({
                   schedule: Schedule.spaced("30 seconds"),
-                  while: (error) => !Schema.is(FormatTaken)(error),
+                  while: (error) => !neverRecorded(error),
                 }),
                 Effect.tap(() =>
                   Effect.logInfo("A live version's activation was recorded", {
@@ -1927,18 +1989,34 @@ export const makeControlPlane = (options: {
           },
         };
       }).pipe(Effect.withSpan("apps-host.deploy", { attributes: { "executor.app.id": app.id } }));
-    const listMember = (deployment: ActiveDeployment, caller: CallerIdentity, member: string) =>
+    const listMember = (
+      deployment: ActiveDeployment,
+      caller: CallerIdentity,
+      member: string,
+      within?: Duration.Duration,
+    ) =>
       Effect.gen(function* () {
         if (deployment.mcp_path === null)
           return yield* new ListingFailed({ message: "The app has no MCP server to list." });
         const links = stampOf(yield* storage(memberLinks(deployment.app, caller.user.id)));
         const listStarted = yield* Clock.currentTimeMillis;
-        const listed = yield* listFrom(
+        const answer = listFrom(
           deployment.app,
           deployment.mcp_path,
           deployment.instructions,
           caller,
         );
+        const listed = yield* within === undefined
+          ? answer
+          : Effect.timeoutOrElse(answer, {
+              duration: within,
+              orElse: () =>
+                Effect.fail(
+                  new ListingFailed({
+                    message: `The app did not list its tools within ${Duration.format(within)}.`,
+                  }),
+                ),
+            });
         const listMs = (yield* Clock.currentTimeMillis) - listStarted;
         const { serves } = listed;
         if (
@@ -2054,14 +2132,17 @@ export const makeControlPlane = (options: {
       string,
       Deferred.Deferred<MemberList, ListingFailed | MemberListTooLarge | StorageError>
     >();
+    const callListingWait = Duration.seconds(10);
     const listMemberShared = (
       deployment: ActiveDeployment,
       caller: CallerIdentity,
       member: string,
+      within?: Duration.Duration,
     ) =>
       Effect.gen(function* () {
-        const key = `${deployment.id}\u0000${member}`;
-        const shared = memberListings.get(key);
+        const whole = `${deployment.id}\u0000${member}`;
+        const key = within === undefined ? whole : `${whole}\u0000call`;
+        const shared = memberListings.get(whole) ?? memberListings.get(key);
         if (shared !== undefined) return yield* Deferred.await(shared);
         const done = yield* Deferred.make<
           MemberList,
@@ -2072,7 +2153,7 @@ export const makeControlPlane = (options: {
           Effect.asVoid(
             Deferred.complete(
               done,
-              listMember(deployment, caller, member).pipe(
+              listMember(deployment, caller, member, within).pipe(
                 Effect.ensuring(Effect.sync(() => memberListings.delete(key))),
               ),
             ),
@@ -2175,8 +2256,28 @@ export const makeControlPlane = (options: {
             row.listed_at.getTime() + listingFreshForMs(row.ttl_ms)
         )
           return row.tool;
-        yield* refreshInBackground(deployment, caller, member);
-        return row.tool === undefined ? undefined : { ...row.tool, readOnly: false };
+        const { tool } = row;
+        if (tool === undefined || !tool.readOnly || row.unavailable !== null) {
+          yield* refreshInBackground(deployment, caller, member);
+          return tool === undefined ? undefined : { ...tool, readOnly: false };
+        }
+        const relisted = yield* listMemberShared(deployment, caller, member, callListingWait).pipe(
+          Effect.timeout(callListingWait),
+          Effect.tapError((error) =>
+            Effect.logWarning("A member's tool list could not be refreshed for a call", {
+              app: deployment.app,
+              error: String(error),
+            }),
+          ),
+          Effect.isSuccess,
+        );
+        if (!relisted) return { ...tool, readOnly: false };
+        const current = yield* storage(readMemberTool(deployment.id, member, name));
+        const linksNow = yield* storage(memberLinks(deployment.app, caller.user.id));
+        if (current?.tool === undefined || current.links !== stampOf(linksNow)) return undefined;
+        return current.unavailable === null && current.listed_at > row.listed_at
+          ? current.tool
+          : { ...current.tool, readOnly: false };
       });
     const scope = yield* Effect.scope;
     const built = yield* Effect.context<never>();
@@ -2309,26 +2410,18 @@ export const makeControlPlane = (options: {
           : storage(readPageTools(apps === "all" ? "all" : [...apps])),
       deploy,
       remove: (app) =>
-        Effect.gen(function* () {
-          yield* (yield* host).remove(app).pipe(
-            Effect.tapError((error) =>
-              Effect.logWarning(
-                "An app could not be removed; it is kept for the removal to be tried again",
-                {
-                  app,
-                  reason: error.message,
-                },
-              ),
+        Effect.flatMap(host, (running) => running.remove(app)).pipe(
+          Effect.tapError((error) =>
+            Effect.logWarning(
+              "An app could not be removed; it is kept for the removal to be tried again",
+              { app, reason: error.message },
             ),
-            Effect.mapError(() => new StorageError()),
-          );
-          yield* storage(forgetApp(app));
-          if (options.pages !== undefined)
-            yield* options.pages.store.retain(app, []).pipe(Effect.ignore);
-          if (options.pages?.versions !== undefined)
-            yield* options.pages.versions.forget(app).pipe(Effect.ignore);
-          yield* background(Effect.asVoid(sweep(false)));
-        }),
+          ),
+          Effect.mapError(() => new StorageError()),
+        ),
+      removing: (apps) => storage(readRemoving(apps)),
+      forgetPages,
+      swept: background(Effect.asVoid(sweep(false))),
       mcp,
       identity: options.identity,
       pages: options.pages,

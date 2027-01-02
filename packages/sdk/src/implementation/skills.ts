@@ -1,12 +1,12 @@
 import { invocationOf, ownedVersion } from "./tools.ts";
 import { appProviderFailure } from "./provider-error.ts";
-import { AppSkills, ProviderError } from "apps/contracts";
+import { AppSkills, HostDeclarationInvalid, ProviderError } from "apps/contracts";
 import { AppEvaluationFailed, evaluationFailure } from "../contracts/tools.ts";
 import { Effect, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { Digest } from "effect/crypto";
 import { Hex } from "effect/encoding";
-import type { BlobStorage } from "../contracts/blobs.ts";
+import { BlobStore, type BlobStorage } from "../contracts/blobs.ts";
 import type { CatalogReadOptions } from "../contracts/declarations.ts";
 import {
   AppSkillInputs,
@@ -15,7 +15,8 @@ import {
   isSkillRevision,
   type ChooseSkillPage,
 } from "../contracts/skills.ts";
-import { RequestInvalid } from "../contracts/shared.ts";
+import { type AppId, type BuildId, RequestInvalid, type VersionId } from "../contracts/shared.ts";
+import type { SkillFileProblem } from "../contracts/skill-source.ts";
 import type { Runtime } from "../contracts/runtime.ts";
 import type { Query } from "./database.ts";
 import type { Declarations } from "./declarations.ts";
@@ -24,7 +25,10 @@ import type { Handoff } from "./handoff.ts";
 import { copyJson } from "./json-copy.ts";
 import { joinWork } from "./shared-work.ts";
 import { skillsReadAhead } from "./skill-prefetch.ts";
-import { prepareAppSkills } from "./skill-source.ts";
+import { checkSkills, prepareAppSkills } from "./skill-source.ts";
+import { admitStoredSource } from "./source-room.ts";
+import { packedFiles, serverFilesModule } from "./worker-bridge.ts";
+import { buildKey, loadStoredWorkerBuild } from "./worker-build-storage.ts";
 
 const Catalog = Schema.Struct({
   skills: Schema.Unknown,
@@ -69,6 +73,20 @@ const prepareOnce = <E, R>(value: unknown, work: Effect.Effect<PreparedSkills, E
 
 const ownCopy = <A>(shared: A) => copyJson(shared) as A;
 
+const firstUnreadable = (files: Parameters<typeof checkSkills>[0]) =>
+  Effect.map(checkSkills(files), ({ unreadable: [first] }) => first?.problem);
+
+const unreadableSkill = (
+  identity: { readonly app: AppId; readonly version: VersionId },
+  skillFile: SkillFileProblem | undefined,
+) =>
+  new AppEvaluationFailed({
+    ...identity,
+    reason: "Skill evaluation failed",
+    loading: "skills",
+    ...(skillFile === undefined ? {} : { skillFile }),
+  });
+
 export const makeSkills = (
   db: Query,
   runtime: Runtime,
@@ -76,6 +94,26 @@ export const makeSkills = (
   declarations: Declarations,
   blobs: BlobStorage,
 ) => {
+  const filesOf = ({ id, build }: { readonly id: VersionId; readonly build: BuildId }) =>
+    Effect.gen(function* () {
+      yield* admitStoredSource(blobs, yield* buildKey(build));
+      const { modules } = yield* loadStoredWorkerBuild(build).pipe(
+        Effect.provideService(BlobStore, blobs),
+      );
+      return Object.hasOwn(modules, serverFilesModule)
+        ? yield* Effect.fromOption(packedFiles(modules))
+        : yield* readVersionSource(blobs, id);
+    });
+  const unreadableFile = (
+    version: { readonly id: VersionId; readonly build: BuildId },
+    error: unknown,
+  ) =>
+    Schema.is(HostDeclarationInvalid)(error)
+      ? filesOf(version).pipe(
+          Effect.flatMap(firstUnreadable),
+          Effect.orElseSucceed(() => undefined),
+        )
+      : Effect.succeed(undefined);
   const snapshot = (input: typeof AppSkillInputs.list.Type, read: CatalogReadOptions = {}) =>
     Effect.gen(function* () {
       const ahead = yield* skillsReadAhead(input);
@@ -91,6 +129,7 @@ export const makeSkills = (
                 app: app.id,
                 version,
                 reason: "Invalid skill catalog",
+                loading: "skills",
               }),
           ),
         );
@@ -104,6 +143,7 @@ export const makeSkills = (
                   app: app.id,
                   version,
                   reason: "Invalid skill catalog",
+                  loading: "skills",
                 }),
             ),
             Effect.flatMap((catalog) => decode(catalog.skills)),
@@ -132,14 +172,21 @@ export const makeSkills = (
                       ...context,
                     })
                     .pipe(
-                      Effect.mapError((error) =>
-                        Schema.is(ProviderError)(error)
-                          ? appProviderFailure(state, error)
-                          : evaluationFailure(
-                              { app: app.id, version },
-                              error,
-                              "Skill evaluation failed",
-                            ),
+                      Effect.catch((error) =>
+                        Effect.flatMap(unreadableFile(state.version, error), (unreadable) =>
+                          Effect.fail(
+                            Schema.is(ProviderError)(error)
+                              ? appProviderFailure(state, error)
+                              : unreadable !== undefined
+                                ? unreadableSkill({ app: app.id, version }, unreadable)
+                                : evaluationFailure(
+                                    { app: app.id, version },
+                                    error,
+                                    "Skill evaluation failed",
+                                    "skills",
+                                  ),
+                          ),
+                        ),
                       ),
                     ),
                 {
@@ -162,7 +209,20 @@ export const makeSkills = (
               return yield* prepare(catalog);
             })
           : yield* readVersionSource(blobs, retained.id).pipe(
-              Effect.flatMap(prepareAppSkills),
+              Effect.flatMap((files) =>
+                prepareAppSkills(files).pipe(
+                  Effect.catchTag("SkillDefinitionInvalid", ({ file }) =>
+                    Effect.flatMap(checkSkills(files), ({ unreadable }) =>
+                      Effect.fail(
+                        unreadableSkill(
+                          { app: app.id, version },
+                          unreadable.find(({ problem }) => problem.file === file)?.problem,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               Effect.flatMap(decode),
               Effect.flatMap((skills) =>
                 Effect.map(catalogRevision(crypto, skills), (revision) => ({ skills, revision })),

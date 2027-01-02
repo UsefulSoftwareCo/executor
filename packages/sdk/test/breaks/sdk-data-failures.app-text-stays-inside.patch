@@ -1,15 +1,17 @@
+diff --git a/packages/app-data/src/cloudflare.ts b/packages/app-data/src/cloudflare.ts
+index 1bd1078d72..08c39adfb4 100644
 --- a/packages/app-data/src/cloudflare.ts
 +++ b/packages/app-data/src/cloudflare.ts
-@@ -479,7 +479,7 @@ export const makeFacetSupervisor = (
-                             ),
+@@ -558,7 +558,7 @@ export const makeFacetSupervisor = (
                      ),
-                   )
--                  .then(Result.succeed, (cause) => Result.fail(facetFailed(cause)));
-+                  .then(Result.succeed, Result.fail);
-                 return { id, result };
+                   );
+                   place.pass();
+-                }).then(Result.succeed, (cause) => Result.fail(facetFailed(cause)));
++                }).then(Result.succeed, Result.fail);
+                 return Effect.succeed({ id, result });
                }),
                ({ id, result }, exit) =>
-@@ -515,7 +515,7 @@ export const makeFacetSupervisor = (
+@@ -594,7 +594,7 @@ export const makeFacetSupervisor = (
                Effect.withSpan("runtime.app.data.facet"),
              );
              waited(Number((yield* Clock.currentTimeNanos) - from) / 1_000_000);

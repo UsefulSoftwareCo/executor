@@ -37,6 +37,7 @@ import { encodeLoadedBuild, runnerResult } from "./remote-app-runner.ts";
 import { invocationWorkflowControls } from "./worker-workflow-rpc.ts";
 import { loadWorkerBuild, retainWorkerBuild, workerBuildAsset } from "./worker-build-storage.ts";
 import { ownsDatabase } from "../contracts/apps.ts";
+import { throughOutage } from "./through-outage.ts";
 import type { EvaluatedCommand } from "@executor-js/app-data/evaluated";
 import { evaluatedDeclarations } from "./evaluated-declarations.ts";
 
@@ -98,10 +99,9 @@ export const workerdHostHandler = (options: {
           host = executor[WorkflowHost];
         switch (command.operation) {
           case "prepare": {
-            const current = yield* host.get(command.run);
+            const current = yield* throughOutage(host.get(command.run));
             if (current.status === "complete") return { state: "complete", output: current.output };
-            const seed = yield* host.seed(command.run),
-              context = yield* host.context(command.run);
+            const { seed, context } = yield* host.open(command.run);
             return yield* Schema.encodeEffect(PreparedWorkflow)({
               state: "execute",
               seed,
@@ -109,8 +109,7 @@ export const workerdHostHandler = (options: {
             });
           }
           case "load": {
-            const seed = yield* host.seed(command.run),
-              context = yield* host.context(command.run);
+            const { seed, context } = yield* host.open(command.run);
             const worker = yield* appWorker({
               app: seed.app,
               build: seed.build,
@@ -243,11 +242,12 @@ export const connectedWorkerdApps = (blobs: BlobStorage, transport: WorkerdTrans
             ),
           );
         }),
-      build: ({ files, public: publicPaths, retain = true }) =>
+      build: ({ files, public: publicPaths, unpacked, retain = true }) =>
         Effect.gen(function* () {
           const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(CompileWorkerApp))({
             files,
             ...(publicPaths === undefined ? {} : { public: publicPaths }),
+            ...(unpacked === undefined ? {} : { unpacked }),
           }).pipe(
             Effect.mapError(
               (cause) =>

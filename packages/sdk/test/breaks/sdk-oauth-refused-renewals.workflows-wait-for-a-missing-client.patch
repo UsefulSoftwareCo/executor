@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -3019,7 +3019,7 @@ export const makeOAuth = (
+             return held(grant.fields, grant.expiresAt);
+           return yield* reconnect(paused);
+         }
+-        const notRenewable = renewable ? "renewal_unconfigured" : "not_renewable";
++        const notRenewable = "not_renewable";
+         if (protocol === undefined) return yield* reconnect(notRenewable);
+         const stage = grant.grant === "client_credentials" ? "clientCredentials" : "refresh";
+         const renewal = yield* renewalOf(

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a value shaped like a resource link becomes a block for every revision, the server refuses the whole answer of a client on 2025-03-26."
+}

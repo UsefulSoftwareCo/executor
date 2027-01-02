@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the hosts, a person sees that the app can read the key, but not which addresses the app lists for the connection."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A copy of an app would name a format although the person did not deploy or install anything."
+}

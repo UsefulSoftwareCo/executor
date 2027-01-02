@@ -62,6 +62,9 @@ import {
   ACCOUNT_LINE_HEADER,
   accountLineHeader,
   CapabilityPaths,
+  type GivenBack,
+  type RemovalAnswer,
+  type RemovalStep,
 } from "../contracts/capability-paths.ts";
 import { hostProcess } from "./local-process.ts";
 import { appCode } from "./app-code.ts";
@@ -87,21 +90,32 @@ import {
   type HostRestart,
   PLATFORM_STOP_HEADER,
   HOST_FAILURE_HEADER,
+  NOT_RUN_HEADER,
   PlatformStopped,
   platformStopFrame,
   platformStops,
   type PlatformStopReport,
   buildOwnerHeader,
+  leanBuildHeader,
   HostPaths,
   type BuildOutcome,
   type RecordsHealth,
   type RecordsRequest,
   type PreparedBuild,
+  type AppRemoval,
   type RunningBuild,
   type StoredBuild,
   PINS_HEADER,
   type CallPins,
 } from "../contracts/host-api.ts";
+import {
+  appRemovedMessage,
+  databaseAheadMessage,
+  describing,
+  noAnswerWithin,
+  stoppedDeploy,
+  unfinishedBuild,
+} from "../contracts/deploy-texts.ts";
 import { addressAccess, privateAddressRefusal, refusedAddresses } from "./address-access.ts";
 import { withBoundedChallenge } from "@executor-js/utils/challenge-header";
 import {
@@ -109,6 +123,7 @@ import {
   parseNamedOrganizations,
   type NamedOrganizations,
 } from "@executor-js/sdk/named-organizations";
+import { defaultAppWorkerIdleSeconds, defaultAppWorkerLimit } from "@executor-js/sdk/app-workers";
 import { Effect, Schedule, Semaphore } from "effect";
 import { memoryPublicRateLimit, type Admission } from "../node/rate-limit.ts";
 import {
@@ -121,6 +136,7 @@ import {
 import { BoundedLine } from "./bounded-line.ts";
 import { buildApp, type ShippedVendorSet } from "./build.ts";
 import { checkedAgainAt, nextAlarm, stillWaiting } from "./next-alarm.ts";
+import { removalIsLate, removalRetryMs } from "./removal-pace.ts";
 import { checkReport } from "./report.ts";
 import {
   type Invocation,
@@ -148,6 +164,8 @@ export interface Environment {
   readonly WAKE_LIMIT_PER_HOUR: number;
   readonly WAKE_SPACING_MS: number;
   readonly STARTS_AT_ONCE: number;
+  readonly APP_WORKERS?: number | null;
+  readonly APP_WORKER_IDLE_SECONDS?: number | null;
   readonly APP_CPU_MS?: number;
   readonly APP_FILE_WRITE_BYTES?: number;
   readonly APP_FILE_APP_BYTES?: number;
@@ -173,9 +191,26 @@ const startOf = (admitted: Admitted): StartOf =>
 interface StartGateStub {
   acquire(): Promise<string>;
   release(lease: string): Promise<void>;
+  keep(app: string, note: KeepNote): Promise<void>;
+  forget(app: string): Promise<void>;
 }
 
 const START_GATE = "starts";
+
+interface KeepNote {
+  readonly order: number;
+  readonly busy: boolean;
+}
+
+interface Kept extends KeepNote {
+  readonly letGo: () => void;
+  readonly timer: ReturnType<typeof setTimeout> | undefined;
+}
+
+// external: a longer setTimeout fires at once.
+const LONGEST_TIMEOUT_MS = 2 ** 31 - 1;
+// external: an app host object that workerd resets never says that its app is idle, so the gate asks a busy one again after this time.
+const BUSY_HOLD_MS = 60_000;
 const START_LEASE_MS = 60_000;
 
 interface Admitted {
@@ -203,7 +238,8 @@ interface AppHostStub {
   describe(app: string, build: string): Promise<Result<AppDescription>>;
   deploy(app: string, build: string, owner: string): Promise<Result<PreparedBuild>>;
   fetch(request: Request): Promise<Response>;
-  remove(): Promise<Result<null>>;
+  remove(app: string): Promise<Result<AppRemoval>>;
+  giveBack(app: string): Promise<Result<GivenBack>>;
   touch(missed?: { readonly failures: number; readonly error: string }): Promise<void>;
   stopCall(invocation: string): void;
   admitPublicWrite(address: string): Promise<Admission>;
@@ -233,8 +269,20 @@ const SIZE_CHANGE_HEADER = "x-apps-files-size-change";
 
 const ACTIVE = "active-build";
 const REMOVING = "removing";
-const REMOVAL_RETRY_MS = 15_000;
-const REMOVAL_RETRY_CAP_MS = 600_000;
+interface Removal {
+  readonly app: string | null;
+  readonly step?: "asked" | "cleaning";
+  readonly failures: number;
+  readonly since?: number;
+  readonly told?: boolean;
+  readonly restorePoint?: string;
+  readonly keep?: true;
+}
+const REMOVAL_ANSWER_MS = 20_000;
+const REMOVAL_EVENTS_MS = 100;
+const REMOVAL_BEGIN_MS = 60_000;
+const REMOVAL_TURN_MS = 300_000;
+const REMOVAL_SPARE_MS = 180_000;
 const WAKE_WINDOW = "wake-window";
 const WAKE_HELD = "wake-held-until";
 const HOUR_MS = 60 * 60_000;
@@ -279,6 +327,8 @@ const failure = (reason: string, message: string): { ok: false; error: ContractE
   ok: false,
   error: { reason, message },
 });
+
+const appRemoved = failure("AppRemoved", appRemovedMessage);
 
 const describeError = (error: unknown): string => {
   if (!(error instanceof Error)) return String(error);
@@ -912,7 +962,7 @@ const DELIVERY_CHECK_MS = HOOK_MS + DELIVERY_SLACK_MS;
 
 const within = <A>(ms: number, what: string, promise: Promise<A>): Promise<A> =>
   new Promise<A>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${what} did not answer within ${ms} ms`)), ms);
+    const timer = setTimeout(() => reject(new Error(noAnswerWithin(what, ms))), ms);
     promise.then(
       (value) => {
         clearTimeout(timer);
@@ -952,6 +1002,10 @@ export class AppHost extends DurableObject<Environment> {
   readonly #live = new Set<Live>();
   #stoppedBecause: string | undefined;
   #started: string | undefined;
+  // external: counted on from the clock, so a later object of the same app outranks the notes of the one before it.
+  #keeps = Date.now();
+  #kept: "busy" | "idle" | undefined;
+  readonly #pulls = new Map<string, number>();
   #admitting: { readonly build: string; readonly done: Promise<Admitted> } | undefined;
   #wakes: Promise<unknown> = Promise.resolve();
   #waking = false;
@@ -1069,7 +1123,7 @@ export class AppHost extends DurableObject<Environment> {
           : {
               build: ahead.build,
               migrations: ahead.applied,
-              message: unknownMigrationsMessage(ahead.applied),
+              message: databaseAheadMessage(ahead.applied),
               at: ahead.at,
             })(this.#databaseAhead()),
       deploying: this.ctx.storage.kv.get<DeployMarker>(DEPLOYING)?.build ?? null,
@@ -1589,6 +1643,65 @@ export class AppHost extends DurableObject<Environment> {
       if (!held.endsWith(`:${build}`)) this.#stubs.delete(held);
   }
 
+  // external: workerd drops an object about 10 s after its last call, and the app's Worker with it, unless a call it made is still open; the start gate leaves this one open for as long as the app may stay loaded.
+  #keepLoaded() {
+    if (this.env.LOADER_NAMED || this.#removed) return;
+    const gate = this.env.STARTS?.getByName(START_GATE);
+    const app = this.ctx.id.name;
+    if (gate === undefined || app === undefined) return;
+    const busy = this.#inUse();
+    if (busy && this.#kept === "busy") return;
+    this.#keeps += 1;
+    if (this.#stubs.size === 0) {
+      if (busy || this.#kept === undefined) return;
+      this.#kept = undefined;
+      this.ctx.waitUntil(gate.forget(app).catch(() => undefined));
+      return;
+    }
+    const order = this.#keeps;
+    this.#kept = busy ? "busy" : "idle";
+    this.ctx.waitUntil(
+      gate.keep(app, { order, busy }).then(
+        () => this.#keptUntilNow(order),
+        () => undefined,
+      ),
+    );
+  }
+
+  // external: reading an app's records keeps this object but is no call to the app, so the app's Worker is let go here too; one that left a transaction's command unanswered cannot be unloaded, and loading it again would only add a second copy.
+  #keptUntilNow(order: number) {
+    if (this.#keeps !== order) return;
+    this.#kept = undefined;
+    if (this.#inUse()) return this.#keepLoaded();
+    for (const held of this.#stubs.keys())
+      if (!this.#pulls.has(held.slice(held.lastIndexOf(":") + 1))) this.#stubs.delete(held);
+    if (this.#started !== undefined && !this.#pulls.has(this.#started)) this.#started = undefined;
+  }
+
+  #pulling(build: string) {
+    this.#pulls.set(build, (this.#pulls.get(build) ?? 0) + 1);
+    return () => {
+      const others = (this.#pulls.get(build) ?? 1) - 1;
+      if (others === 0) this.#pulls.delete(build);
+      else this.#pulls.set(build, others);
+    };
+  }
+
+  async #dropUnlessActive(build: string) {
+    if (this.env.LOADER_NAMED || (await this.#active())?.build === build) return;
+    for (const held of this.#stubs.keys()) if (held.endsWith(`:${build}`)) this.#stubs.delete(held);
+    if (this.#started === build) this.#started = undefined;
+  }
+
+  #inUse() {
+    return (
+      this.#open > 0 ||
+      this.#live.size > 0 ||
+      this.#admitting !== undefined ||
+      this.#hold !== undefined
+    );
+  }
+
   #permit(): Promise<() => Promise<void>> {
     const gate = this.env.STARTS?.getByName(START_GATE);
     if (gate === undefined) return Promise.resolve(() => Promise.resolve());
@@ -1634,6 +1747,7 @@ export class AppHost extends DurableObject<Environment> {
       throw error;
     }
     this.#started = build;
+    this.#keepLoaded();
     this.ctx.waitUntil(release());
     return { fresh: true, startedAt, startMs: Date.now() - startedAt };
   }
@@ -1860,9 +1974,10 @@ export class AppHost extends DurableObject<Environment> {
     return (await this.#worker(app, build)).getEntrypoint() as unknown as AppEntrypoint;
   }
 
-  #openInvocation(): Live {
+  #openInvocation(build: string): Live {
     const invocation = openInvocation(this.#database(), {
       onWorkQueued: () => this.#workQueued(),
+      onPull: this.env.LOADER_NAMED ? undefined : () => this.#pulling(build),
     });
     let cutOff: (reason: string) => void = () => {};
     const cut = new Promise<string>((resolve) => {
@@ -1874,6 +1989,7 @@ export class AppHost extends DurableObject<Environment> {
     });
     const live: Live = { invocation, cut, cutOff };
     this.#live.add(live);
+    this.#keepLoaded();
     return live;
   }
 
@@ -1886,7 +2002,7 @@ export class AppHost extends DurableObject<Environment> {
     const admitted = options.admit === false ? WARM : await this.#admit(active.app, active.build);
     return this.#held(admitted, active.build, async () => {
       const entry = await this.#entry(active.app, active.build);
-      const live = this.#openInvocation();
+      const live = this.#openInvocation(active.build);
       const startedAt = Date.now();
       const running = run(entry, live.invocation.bridge as unknown as AppInvocation);
       const stopped = live.cut.then(async (reason) => {
@@ -1938,6 +2054,7 @@ export class AppHost extends DurableObject<Environment> {
     } finally {
       live.invocation.end(`${what} ended`);
       this.#live.delete(live);
+      if (!this.#inUse()) this.#keepLoaded();
     }
     if (report !== undefined && options.forward !== false)
       await this.#forwardEvents(active, report.events);
@@ -2091,6 +2208,7 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   async #arm(requested: number | null) {
+    if (this.#removal() !== undefined) return true;
     const at =
       this.#suspended() && !this.#removed ? Date.now() + suspendedHostRecheck.ms : requested;
     this.#armed += 1;
@@ -2399,11 +2517,13 @@ export class AppHost extends DurableObject<Environment> {
 
   #opened() {
     this.#open += 1;
+    this.#keepLoaded();
   }
 
   #closed() {
     this.#open -= 1;
     if (this.#open > 0) return;
+    this.#keepLoaded();
     this.#drained?.();
     this.#recheckSoon();
   }
@@ -2429,7 +2549,13 @@ export class AppHost extends DurableObject<Environment> {
     if (known !== undefined) return known;
     const entrypoint = await this.#entry(app, build);
     console.log(`[apps-host load] ${app} build ${build}: loaded; calling describe()`);
-    const description = await within(DESCRIBE_MS, "describe()", entrypoint.describe());
+    const description = await within(DESCRIBE_MS, describing, entrypoint.describe()).catch(
+      async (error: unknown) => {
+        await this.#dropUnlessActive(build);
+        throw error;
+      },
+    );
+    if (description.startFailure?.reason === "start-failed") await this.#dropUnlessActive(build);
     console.log(`[apps-host load] ${app} build ${build}: describe() answered`);
     this.#described.clear();
     this.#described.set(build, description);
@@ -2437,11 +2563,7 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   async describe(app: string, build: string): Promise<Result<AppDescription>> {
-    if (this.#gone())
-      return failure(
-        "AppRemoved",
-        "This app is being removed, so it is not deployed or run again.",
-      );
+    if (this.#leaving()) return appRemoved;
     try {
       return { ok: true, value: await this.#describeBuild(app, build) };
     } catch (error) {
@@ -2450,11 +2572,7 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   async deploy(app: string, build: string, owner: string): Promise<Result<PreparedBuild>> {
-    if (this.#gone())
-      return failure(
-        "AppRemoved",
-        "This app is being removed, so it is not deployed or run again.",
-      );
+    if (this.#leaving()) return appRemoved;
     if (!isNamedOwner(this.#namedOrganizations(), owner))
       return failure("OrganizationNotNamed", platformStops.organizationNotNamed().message);
     this.ctx.storage.kv.put(OWNER, owner);
@@ -2480,7 +2598,12 @@ export class AppHost extends DurableObject<Environment> {
     const before = this.#deployQueue;
     this.#deployQueue = before.then(() => mine);
     await before;
+    if (this.#leaving()) {
+      release();
+      return appRemoved;
+    }
     this.#hold = mine;
+    this.#keepLoaded();
     steps.done("hold");
     let resume: () => void = () => {};
     let marker: DeployMarker = { build, until: Date.now() + DEPLOY_DEAD_AFTER_MS, applied: null };
@@ -2584,12 +2707,14 @@ export class AppHost extends DurableObject<Environment> {
       steps.ended("DeployFailed", describeError(error));
       if (this.ctx.storage.kv.get<{ readonly build: string }>(AWAITING_RECORD)?.build === build)
         this.ctx.storage.kv.delete(AWAITING_RECORD);
+      await this.#dropUnlessActive(build);
       return failure("DeployFailed", describeError(error));
     } finally {
       if (alive !== undefined) clearInterval(alive);
       if (this.ctx.storage.kv.get<DeployMarker>(DEPLOYING)?.build === build)
         this.ctx.storage.kv.delete(DEPLOYING);
       if (this.#hold === mine) this.#hold = undefined;
+      this.#keepLoaded();
       release();
       resume();
     }
@@ -2687,10 +2812,7 @@ export class AppHost extends DurableObject<Environment> {
       outcome: "error",
       statusCode: null,
       errorTag: applied.length > 0 ? "UnknownMigrations" : "DeployDied",
-      errorMessage:
-        applied.length > 0
-          ? `A deploy of this version stopped before it was made active, after its migrations ran. ${unknownMigrationsMessage(applied)}`
-          : "A deploy of this version stopped before it was made active, and before its migrations ran; nothing changed.",
+      errorMessage: stoppedDeploy(applied),
       bytesOut: null,
     });
   }
@@ -2701,7 +2823,11 @@ export class AppHost extends DurableObject<Environment> {
 
   async fetch(request: Request): Promise<Response> {
     if (new URL(request.url).hostname === "host.internal") return this.changes(request);
-    if (this.#gone()) return new Response("Not found", { status: 404 });
+    if (this.#leaving())
+      return new Response("This app was removed.", {
+        status: 404,
+        headers: { [NOT_RUN_HEADER]: "1" },
+      });
     if (this.#suspended()) return platformStopResponse(platformStops.organizationNotNamed(), 403);
     await this.#hold;
     await this.#othersDeploy();
@@ -2710,7 +2836,10 @@ export class AppHost extends DurableObject<Environment> {
       console.log(
         `[apps-host app] ${request.method} ${new URL(request.url).pathname} answered 404: the app has no active version`,
       );
-      return new Response("This app has no active version.", { status: 404 });
+      return new Response("This app has no active version.", {
+        status: 404,
+        headers: { [NOT_RUN_HEADER]: "1" },
+      });
     }
     const full = this.#databaseFull();
     if (full !== undefined) {
@@ -2738,7 +2867,7 @@ export class AppHost extends DurableObject<Environment> {
       });
       return new Response(JSON.stringify({ error: "DatabaseFull", message }), {
         status: 507,
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", [NOT_RUN_HEADER]: "1" },
       });
     }
     const framed = request.headers.get(BODY_FRAMES_HEADER) !== null;
@@ -2876,7 +3005,7 @@ export class AppHost extends DurableObject<Environment> {
           ? {}
           : { body: asDeclared(request.body, request.headers), duplex: "half" }),
       } as RequestInit);
-      const opened = this.#openInvocation();
+      const opened = this.#openInvocation(active.build);
       live = opened;
       const stop = () => {
         const reason =
@@ -2971,7 +3100,7 @@ export class AppHost extends DurableObject<Environment> {
       record(status >= 500 ? "error" : "ok", status, 0);
       settle(false);
       this.#closed();
-      return response;
+      return withoutHostHeaders(new Response(null, response));
     }
     let done = false;
     let bytes = 0;
@@ -3072,9 +3201,7 @@ export class AppHost extends DurableObject<Environment> {
       },
     });
     if (!framed) {
-      const passed = new Response(body, response);
-      for (const reserved of RESERVED_RESPONSE_HEADERS) passed.headers.delete(reserved);
-      return passed;
+      return withoutHostHeaders(new Response(body, response));
     }
     const headers = new Headers(response.headers);
     for (const reserved of RESERVED_RESPONSE_HEADERS) headers.delete(reserved);
@@ -3124,8 +3251,8 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   async #alarmed(): Promise<void> {
-    if (this.#gone()) {
-      await this.#cleanUp();
+    if (this.#removal() !== undefined || this.#gone()) {
+      await this.#carryOnRemoving();
       return;
     }
     if (this.#suspended()) {
@@ -3182,15 +3309,16 @@ export class AppHost extends DurableObject<Environment> {
     await this.#rearm();
   }
 
+  #due(key: string): boolean {
+    const at = this.ctx.storage.kv.get<number | null>(key) ?? null;
+    return at !== null && at <= Date.now() + 5;
+  }
+
   #wantsToStart(active: Active): boolean {
-    const due = (key: string) => {
-      const at = this.ctx.storage.kv.get<number | null>(key) ?? null;
-      return at !== null && at <= Date.now() + 5;
-    };
     return (
       this.#databaseFull() !== undefined ||
-      due(EVENTS_DUE) ||
-      due(APP_WAKE) ||
+      this.#due(EVENTS_DUE) ||
+      this.#due(APP_WAKE) ||
       this.#outboxDue(active)
     );
   }
@@ -3245,11 +3373,7 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   async restart(): Promise<Result<null>> {
-    if (this.#gone())
-      return failure(
-        "AppRemoved",
-        "This app is being removed, so it is not deployed or run again.",
-      );
+    if (this.#leaving()) return appRemoved;
     let release: () => void = () => {};
     const mine = new Promise<void>((resolve) => {
       release = resolve;
@@ -3257,11 +3381,17 @@ export class AppHost extends DurableObject<Environment> {
     const before = this.#deployQueue;
     this.#deployQueue = before.then(() => mine);
     await before;
+    if (this.#leaving()) {
+      release();
+      return appRemoved;
+    }
     this.#hold = mine;
+    this.#keepLoaded();
     try {
       return await this.#restartHeld();
     } finally {
       if (this.#hold === mine) this.#hold = undefined;
+      this.#keepLoaded();
       release();
     }
   }
@@ -3483,7 +3613,7 @@ export class AppHost extends DurableObject<Environment> {
     rpc: string,
     call: (entry: AppEntrypoint, db: AppInvocation, hostCall: HostCall) => Promise<Result<A>>,
   ): Promise<Result<A>> {
-    if (this.#gone()) return failure("AppUnavailable", "This app has no active version.");
+    if (this.#leaving()) return failure("AppUnavailable", "This app has no active version.");
     if (this.#suspended())
       return failure("OrganizationNotNamed", platformStops.organizationNotNamed().message);
     await this.#hold;
@@ -3589,7 +3719,7 @@ export class AppHost extends DurableObject<Environment> {
         durationMs: Date.now() - startedAt,
         outcome: "ok",
         errorTag: ahead === undefined ? null : "UnknownMigrations",
-        errorMessage: ahead === undefined ? null : unknownMigrationsMessage(ahead.applied),
+        errorMessage: ahead === undefined ? null : databaseAheadMessage(ahead.applied),
       });
       this.ctx.storage.kv.delete(WAKE_FAILURES);
       return { report };
@@ -3811,7 +3941,7 @@ export class AppHost extends DurableObject<Environment> {
     name: "runJob" | "cancel" | "rerun",
     act: (entry: AppEntrypoint, db: AppInvocation) => Promise<Result<unknown>>,
   ): Promise<Result<unknown>> {
-    if (this.#gone()) return failure("AppUnavailable", "This app has no active version.");
+    if (this.#leaving()) return failure("AppUnavailable", "This app has no active version.");
     if (this.#suspended())
       return failure("OrganizationNotNamed", platformStops.organizationNotNamed().message);
     await this.#hold;
@@ -3899,6 +4029,10 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   async touch(missed?: { readonly failures: number; readonly error: string }): Promise<void> {
+    if (this.#removal() !== undefined) {
+      if (!this.#carryingOn) await this.#armRemoval(Date.now());
+      return;
+    }
     if (this.#gone()) return;
     await this.ctx.storage.getAlarm();
     if (missed !== undefined)
@@ -3934,18 +4068,174 @@ export class AppHost extends DurableObject<Environment> {
     };
   }
 
+  #removal(): Removal | undefined {
+    return this.ctx.storage.kv.get<Removal>(REMOVING);
+  }
+
   #gone(): boolean {
     if (this.#removed) return true;
-    if (this.ctx.storage.kv.get(REMOVING) === undefined) return false;
+    const removal = this.#removal();
+    if (removal === undefined || removal.step === "asked") return false;
     this.#removed = true;
     return true;
   }
 
-  async remove(): Promise<Result<null>> {
-    if (this.#gone()) {
-      await this.#cleanUp();
-      return { ok: true, value: null };
+  #leaving(): boolean {
+    return this.#gone() || this.#removal() !== undefined;
+  }
+
+  readonly #awaitingRemoval = new Set<() => void>();
+  #carryingOn = false;
+
+  async remove(app: string): Promise<Result<AppRemoval>> {
+    if (this.#removal() === undefined && !this.#removed) {
+      // external: going back to a restore point brings back everything saved before it, so it is taken before the mark.
+      const restorePoint = await this.#restorePoint();
+      if (this.#removal() === undefined && !this.#removed)
+        this.ctx.storage.kv.put<Removal>(REMOVING, {
+          app,
+          step: "asked",
+          failures: 0,
+          since: Date.now(),
+          ...(restorePoint === undefined ? {} : { restorePoint }),
+        });
     }
+    if (this.#removal() === undefined) return { ok: true, value: { removed: true } };
+    const removed = this.#removedSoon();
+    try {
+      if (!this.#carryingOn) await this.#armRemoval(Date.now());
+    } catch (error) {
+      return failure("RemoveFailed", describeError(error));
+    }
+    return { ok: true, value: { removed: await removed } };
+  }
+
+  // external: only Cloudflare has restore points; workerd elsewhere refuses to give one.
+  async #restorePoint(): Promise<string | undefined> {
+    try {
+      return await this.ctx.storage.getCurrentBookmark();
+    } catch {
+      return undefined;
+    }
+  }
+
+  async giveBack(app: string): Promise<Result<GivenBack>> {
+    if (
+      this.#removal() !== undefined ||
+      (await this.ctx.storage.get(ACTIVE)) !== undefined ||
+      this.#carryingOn
+    )
+      return failure("NotGivenBack", "This app is still here, so nothing was given back to it.");
+    const answer = await askControl<GivenBack & { readonly restorePoint?: string }>(
+      this.env.CONTROL,
+      CapabilityPaths.kept(app, "give-back"),
+      {},
+    );
+    if (!answer.ok) return answer;
+    const { left, restorePoint } = answer.value;
+    if (left) return { ok: true, value: { left } };
+    if (restorePoint === undefined)
+      return failure("NotGivenBack", "No restore point of this app is kept.");
+    await this.ctx.storage.onNextSessionRestoreBookmark(restorePoint);
+    // external: the restore happens when the object starts again, and aborting before the reply is sent would lose it.
+    this.ctx.waitUntil(
+      new Promise((resolve) => setTimeout(resolve, 100)).then(() => this.ctx.abort("Restoring")),
+    );
+    return { ok: true, value: { left: false } };
+  }
+
+  #removedSoon(): Promise<boolean> {
+    return new Promise((resolve) => {
+      const settle = (removed: boolean) => {
+        clearTimeout(limit);
+        this.#awaitingRemoval.delete(done);
+        resolve(removed);
+      };
+      const done = () => settle(true);
+      const limit = setTimeout(() => settle(false), REMOVAL_ANSWER_MS);
+      this.#awaitingRemoval.add(done);
+    });
+  }
+
+  async #armRemoval(at: number): Promise<void> {
+    this.#armed += 1;
+    await this.ctx.storage.setAlarm(at);
+    await this.ctx.storage.sync();
+    const app = this.#removal()?.app;
+    if (typeof app === "string")
+      await this.env.WAKES?.getByName(WAKE_BOOK)
+        .book(app, at)
+        .catch((error: unknown) =>
+          console.error(
+            `[apps-host] removing ${app}: its next try could not be written into the wake book: ${describeError(error)}`,
+          ),
+        );
+  }
+
+  async #askRemoval(app: string, step: RemovalStep, details: object = {}) {
+    const answer = await askControl<RemovalAnswer | null>(
+      this.env.CONTROL,
+      CapabilityPaths.removal(app, step),
+      details,
+    );
+    if (!answer.ok) throw new Error(answer.error.message);
+    return answer.value;
+  }
+
+  async #beginRemoval(app: string, mark: Removal): Promise<Removal> {
+    const begin = async (restorePoint: string | undefined) => {
+      const answer = await this.#deliveringDuring(
+        this.#askRemoval(app, "begin", { restorePoint: restorePoint ?? null }),
+      );
+      if (typeof answer?.keep !== "boolean")
+        throw new Error("the answer does not say whether what the app had is kept");
+      return answer;
+    };
+    const answer = await begin(mark.restorePoint);
+    if (!answer.keep) return mark;
+    if (answer.saved === true) return { ...mark, keep: true };
+    const restorePoint = mark.restorePoint ?? (await this.#restorePointWithoutMark(mark));
+    if (restorePoint === undefined || (await begin(restorePoint)).saved !== true)
+      throw new Error("the point the app can go back to is not saved yet");
+    return { ...mark, restorePoint, keep: true };
+  }
+
+  // external: if the host stops while the mark is gone, whoever asked for the removal finds the app still there and asks again.
+  async #restorePointWithoutMark(mark: Removal): Promise<string | undefined> {
+    this.ctx.storage.kv.delete(REMOVING);
+    try {
+      await this.ctx.storage.sync();
+      return await this.#restorePoint();
+    } finally {
+      this.ctx.storage.kv.put<Removal>(REMOVING, mark);
+    }
+  }
+
+  // external: a removal leaves no other alarm to deliver account events, and its first step is answered once the app has unlinked its accounts or their time is up.
+  async #deliveringDuring<A>(step: Promise<A>): Promise<A> {
+    let ended = false;
+    const bounded = within(REMOVAL_BEGIN_MS, "The first step of the removal", step).finally(() => {
+      ended = true;
+    });
+    const delivering = async () => {
+      while (!ended && (await this.#deliverWhileLeaving()))
+        await new Promise<void>((resolve) => setTimeout(resolve, REMOVAL_EVENTS_MS));
+    };
+    await Promise.race([bounded, delivering()]);
+    return bounded;
+  }
+
+  async #deliverWhileLeaving(): Promise<boolean> {
+    if (this.#hold !== undefined || this.#delivering || !this.#due(EVENTS_DUE)) return true;
+    if (this.#suspended() || this.#databaseFull() !== undefined || this.#startsWait()) return true;
+    const active = await this.#active();
+    if (active === undefined) return true;
+    const allowed = await this.#mayStart(active.app);
+    if (allowed === true) this.#startDelivery(active);
+    return allowed !== false;
+  }
+
+  async #stopForGood(mark: Removal): Promise<Removal> {
     let release: () => void = () => {};
     const mine = new Promise<void>((resolve) => {
       release = resolve;
@@ -3955,71 +4245,118 @@ export class AppHost extends DurableObject<Environment> {
     await before;
     this.#hold = mine;
     try {
-      const app = (await this.#active())?.app;
       await this.#drain();
-      this.ctx.storage.kv.put(REMOVING, { app: app ?? null, failures: 0 });
+      const stopped: Removal = { ...mark, step: "cleaning" };
+      this.ctx.storage.kv.put(REMOVING, stopped);
       await this.#setActive(undefined);
       await this.ctx.storage.sync();
       this.#removed = true;
-    } catch (error) {
-      return failure("RemoveFailed", describeError(error));
+      return stopped;
     } finally {
       if (this.#hold === mine) this.#hold = undefined;
       release();
     }
-    await this.#cleanUp();
-    return { ok: true, value: null };
   }
 
-  async #purgeFiles(app: string): Promise<void> {
+  async #purgeFiles({ app, keep }: { readonly app: string; readonly keep: boolean }) {
     const purged = await this.env.CONTROL.fetch(
-      `https://control.internal/files/${encodeURIComponent(app)}/purge`,
+      `https://control.internal${
+        keep ? CapabilityPaths.kept(app, "hold") : `/files/${encodeURIComponent(app)}/purge?batch`
+      }`,
       { method: "POST" },
     );
     const answer = (await purged.json().catch(() => null)) as {
       readonly ok?: unknown;
+      readonly value?: { readonly left?: unknown } | null;
       readonly error?: { readonly message?: unknown };
     } | null;
     if (!purged.ok || answer?.ok !== true)
       throw new Error(
         `the app's files could not be removed (${purged.status}${typeof answer?.error?.message === "string" ? `: ${answer.error.message}` : ""})`,
       );
+    return answer.value?.left !== true;
   }
 
-  async #cleanUp(): Promise<void> {
-    const mark = this.ctx.storage.kv.get<{
-      readonly app: string | null;
-      readonly failures: number;
-    }>(REMOVING);
+  async #reportLate(mark: Removal, step: string): Promise<Removal> {
+    const since = mark.since ?? Date.now();
+    if (
+      mark.app === null ||
+      mark.told === true ||
+      !removalIsLate({ failures: mark.failures, since }, Date.now())
+    )
+      return mark;
+    return this.#askRemoval(mark.app, "late", { failures: mark.failures, since, step }).then(
+      () => ({ ...mark, told: true }),
+      () => mark,
+    );
+  }
+
+  // external: Cloudflare can end an alarm half way without running its catch, so a try counts as failed until it says otherwise.
+  async #carryOnRemoving(): Promise<void> {
+    let mark = this.#removal();
     if (mark === undefined) return;
-    let step = "stop the app's open calls";
+    if (this.#carryingOn) {
+      await this.ctx.storage.setAlarm(Date.now() + REMOVAL_SPARE_MS);
+      return;
+    }
+    const { app, failures } = mark;
+    const turnEnds = Date.now() + REMOVAL_TURN_MS;
+    let step = "book its next try";
+    this.#carryingOn = true;
     console.log(
-      `[apps-host] removing ${mark.app ?? "an app"}: cleaning up (attempt ${mark.failures + 1}), with ${this.#calls.size} calls open`,
+      `[apps-host] removing ${app ?? "an app"}: cleaning up (attempt ${failures + 1}), with ${this.#calls.size} calls open`,
     );
     try {
+      await this.ctx.storage.setAlarm(turnEnds + REMOVAL_SPARE_MS);
+      mark = { ...(await this.#reportLate(mark, "clean up")), failures: failures + 1 };
+      this.ctx.storage.kv.put(REMOVING, mark);
+      step = "unlink the app's accounts";
+      if (mark.step === "asked") {
+        if (app !== null) mark = await this.#beginRemoval(app, mark);
+        step = "stop the app";
+        mark = await this.#stopForGood(mark);
+      } else if (app !== null && mark.keep === true) {
+        await this.#beginRemoval(app, mark);
+      }
+      this.#removed = true;
+      step = "stop the app's open calls";
       await this.#pauseHooks();
       this.#stop("The app was removed");
-      if (mark.app !== null) {
-        step = "remove the app's files";
-        await this.#purgeFiles(mark.app);
-      }
       step = "delete the app's database";
       this.ctx.facets.delete(APP_DATABASE_FACET);
-      if (mark.app !== null && this.env.WAKES !== undefined) {
-        step = "forget the app's wakes";
-        await this.env.WAKES.getByName(WAKE_BOOK).forget(mark.app);
+      if (app !== null) {
+        step = "remove the app's files";
+        while (!(await this.#purgeFiles({ app, keep: mark.keep === true })))
+          if (Date.now() > turnEnds) {
+            mark = await this.#reportLate({ ...mark, failures }, step);
+            this.ctx.storage.kv.put(REMOVING, mark);
+            await this.#armRemoval(Date.now());
+            return;
+          }
+        step = "forget the app";
+        await this.#askRemoval(app, "finish");
       }
+      // external: this deletes the alarm in the same write, so a stop leaves either both or neither.
       step = "delete the app host's own records";
-      await this.ctx.storage.deleteAlarm();
       await this.ctx.storage.deleteAll();
+      if (app !== null) {
+        step = "forget the app's wakes";
+        await this.env.WAKES?.getByName(WAKE_BOOK).forget(app);
+        await this.env.STARTS?.getByName(START_GATE).forget(app);
+      }
+      for (const done of this.#awaitingRemoval) done();
     } catch (error) {
-      const failures = mark.failures + 1;
-      const wait = Math.min(REMOVAL_RETRY_MS * 2 ** (failures - 1), REMOVAL_RETRY_CAP_MS);
+      const wait = removalRetryMs(failures + 1);
       console.error(
-        `[apps-host] removing ${mark.app ?? "an app"}: attempt ${failures} could not ${step}: ${describeError(error)}; trying again in ${wait / 1000} s`,
+        `[apps-host] removing ${app ?? "an app"}: attempt ${failures + 1} could not ${step}: ${describeError(error)}; trying again in ${wait / 1000} s`,
       );
-      this.ctx.storage.kv.put(REMOVING, { ...mark, failures });
-      await this.ctx.storage.setAlarm(Date.now() + wait);
+      this.ctx.storage.kv.put(
+        REMOVING,
+        await this.#reportLate({ ...mark, failures: failures + 1 }, step),
+      );
+      await this.#armRemoval(Date.now() + wait);
+    } finally {
+      this.#carryingOn = false;
     }
   }
 }
@@ -4030,6 +4367,7 @@ const TOUCH_BATCH = 20;
 export class StartGate extends DurableObject<Environment> {
   #permits: Semaphore.Semaphore | undefined;
   readonly #leases = new Map<string, ReturnType<typeof setTimeout>>();
+  readonly #kept = new Map<string, Kept>();
 
   async acquire(): Promise<string> {
     this.#permits ??= Semaphore.makeUnsafe(this.env.STARTS_AT_ONCE);
@@ -4048,6 +4386,42 @@ export class StartGate extends DurableObject<Environment> {
     clearTimeout(timer);
     this.#leases.delete(lease);
     await Effect.runPromise(this.#permits.release(1));
+  }
+
+  keep(app: string, note: KeepNote): Promise<void> {
+    if ((this.#kept.get(app)?.order ?? 0) > note.order) return Promise.resolve();
+    this.#letGo(app);
+    const idleMs = (this.env.APP_WORKER_IDLE_SECONDS ?? defaultAppWorkerIdleSeconds) * 1000;
+    const holdMs = note.busy ? BUSY_HOLD_MS : idleMs;
+    return new Promise((letGo) => {
+      const timer =
+        holdMs === 0
+          ? undefined
+          : setTimeout(() => this.#letGo(app), Math.min(holdMs, LONGEST_TIMEOUT_MS));
+      this.#kept.set(app, { ...note, letGo, timer });
+      this.#trim();
+    });
+  }
+
+  async forget(app: string): Promise<void> {
+    this.#letGo(app);
+  }
+
+  #letGo(app: string) {
+    const held = this.#kept.get(app);
+    if (held === undefined) return;
+    clearTimeout(held.timer);
+    this.#kept.delete(app);
+    held.letGo();
+  }
+
+  // external: a Map lists its entries in the order they were set, and every note sets its app anew, so the first is the one idle longest.
+  #trim() {
+    const limit = this.env.APP_WORKERS ?? defaultAppWorkerLimit;
+    for (const [app, held] of this.#kept) {
+      if (this.#kept.size <= limit) return;
+      if (!held.busy) this.#letGo(app);
+    }
   }
 }
 const BOOK_REFRESH_MS = 60_000;
@@ -4262,9 +4636,15 @@ const cpuStopOf = (text: string, limitMs: number | null) =>
 const RESERVED_RESPONSE_HEADERS = [
   PLATFORM_STOP_HEADER,
   HOST_FAILURE_HEADER,
+  NOT_RUN_HEADER,
   BODY_FRAMES_HEADER,
   BODY_LENGTH_HEADER,
 ];
+
+const withoutHostHeaders = (response: Response) => {
+  for (const reserved of RESERVED_RESPONSE_HEADERS) response.headers.delete(reserved);
+  return response;
+};
 
 const platformStopResponse = (
   stop: PlatformStopReport,
@@ -4435,10 +4815,7 @@ const fairTurn = (
       resolve(outcome);
     };
     const deadline = setTimeout(() => {
-      const seconds = BUILD_DEADLINE_MS / 1000;
-      const message = started
-        ? `The build did not finish within ${seconds} seconds of reaching the builder. No new version was activated; deploy again.`
-        : `The build waited ${seconds} seconds for the builder, which was building other apps, and did not start. No new version was activated; deploy again.`;
+      const message = unfinishedBuild(started ? "build" : "queue", BUILD_DEADLINE_MS / 1000);
       stop.abort(new Error(message));
       answer(buildRefused(message));
     }, BUILD_DEADLINE_MS);
@@ -4482,6 +4859,7 @@ export const buildRouteWith =
     const outcome = await fairTurn(owner, (signal) =>
       buildApp(files, {
         signal,
+        lean: request.headers.get(leanBuildHeader) !== null,
         registry: env.NPM_REGISTRY,
         apps: env.APPS_PACKAGE,
         vendor:
@@ -4633,7 +5011,9 @@ const routeRequest = async <E extends Environment>(
         return json(await env.APPS.getByName(route.app).checkCredential(account, credential));
       }
       case "remove":
-        return json(await env.APPS.getByName(route.app).remove());
+        return json(await env.APPS.getByName(route.app).remove(route.app));
+      case "give-back":
+        return json(await env.APPS.getByName(route.app).giveBack(route.app));
       case "app": {
         const target = new URL(route.rest + url.search, "https://app.internal");
         const headers = new Headers(request.headers);

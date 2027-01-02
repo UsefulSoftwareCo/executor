@@ -19,17 +19,18 @@ import {
   journeyHarnessPackages,
   hostedHarnessPaths,
   hostedProductRoots,
-  desktopJourneySupport,
   desktopProductRoots,
   hostedTestPattern,
   journeyDeclarationOf,
   journeyEstimateMs,
   journeyFileOf,
   journeyHarnessPaths,
+  journeyMachinePaths,
   journeyMaxShards,
   journeyProductRoots,
   journeyRecordingsOf,
   journeyShardTargetMs,
+  journeySupportRoot,
   journeyPoolOf,
   journeyPools,
   journeyWorkersPerShard,
@@ -37,6 +38,8 @@ import {
   isProductCode,
   isProofCode,
   matchesPath,
+  productPathsOutsideWorkspaces,
+  suiteMachinePaths,
 } from "../../contracts/gate-paths.ts";
 import type { CommitSha } from "../../contracts/proof-manifest.ts";
 import { parseContractDiff } from "../contract-diff.ts";
@@ -260,6 +263,11 @@ export const planJourneys = (input: JourneyPlanInput) => {
   const paths = input.changes.map((change) => change.path);
   const everyJourney = input.kind === "mainline" ? ["the default branch runs every journey"] : [];
   const harness = paths.filter((path) => matchesPath(journeyHarnessPaths, path));
+  const machine = paths.filter((path) => matchesPath(journeyMachinePaths, path));
+  const outside = paths.filter(
+    (path) => matchesPath(productPathsOutsideWorkspaces, path) && isProductCode(path),
+  );
+  const support = paths.filter((path) => path.startsWith(journeySupportRoot));
   const product = paths.filter(
     (path) =>
       !matchesPath(journeyHarnessPaths, path) &&
@@ -272,6 +280,13 @@ export const planJourneys = (input: JourneyPlanInput) => {
     ...(product.length > 0
       ? [`code the Local product runs changed: ${listed(product)} (${product.length} files)`]
       : []),
+    ...(machine.length > 0
+      ? [`what prepares or runs a journey machine changed: ${listed(machine)}`]
+      : []),
+    ...(outside.length > 0
+      ? [`code the products load from outside the workspaces changed: ${listed(outside)}`]
+      : []),
+    ...(support.length > 0 ? [`what the journeys share changed: ${listed(support)}`] : []),
   ];
   const hostedProduct = paths.filter(
     (path) =>
@@ -294,8 +309,7 @@ export const planJourneys = (input: JourneyPlanInput) => {
         path === journeyFileOf(journey.id) ||
         path === journeyDeclarationOf(journey.id) ||
         path.startsWith(journeyRecordingsOf(journey.id)) ||
-        path === featureFileOf(journey.feature) ||
-        (desktop && path === desktopJourneySupport),
+        path === featureFileOf(journey.feature),
     );
     const hosted =
       (journey.instance === "cloud" || journey.instance === "self-host") && hostedProduct.length > 0
@@ -379,6 +393,10 @@ export const planHosted = (input: {
   if (input.kind === "mainline")
     return { planned: true, because: ["the default branch runs the hosted tests on every commit"] };
   const harness = input.paths.filter((path) => matchesPath(hostedHarnessPaths, path));
+  const machine = input.paths.filter((path) => matchesPath(suiteMachinePaths, path));
+  const outside = input.paths.filter(
+    (path) => matchesPath(productPathsOutsideWorkspaces, path) && isProductCode(path),
+  );
   const product = input.paths.filter(
     (path) =>
       !matchesPath(hostedHarnessPaths, path) &&
@@ -391,6 +409,12 @@ export const planHosted = (input: {
     ...(hostedTests.length > 0 ? [`a hosted test file changed: ${listed(hostedTests)}`] : []),
     ...(product.length > 0
       ? [`code Cloud or self-host runs changed: ${listed(product)} (${product.length} files)`]
+      : []),
+    ...(machine.length > 0
+      ? [`what prepares or runs a suite's machine changed: ${listed(machine)}`]
+      : []),
+    ...(outside.length > 0
+      ? [`code the products load from outside the workspaces changed: ${listed(outside)}`]
       : []),
   ];
   return { planned: because.length > 0, because };
@@ -538,7 +562,6 @@ export const journeyHarnessInputs = [
   "scripts/no-network.ts",
   "scripts/no-network",
   "ci/src/implementation/gate/namespace.ts",
-  ".github/actions/no-network",
   "lab/src",
   "lab/vendor",
   "lab/package.json",
@@ -549,7 +572,6 @@ export const journeyHarnessInputs = [
   "journeys/package.json",
   "scripts/journeys.ts",
   "vitest.journeys.config.ts",
-  ".github/actions/docker-store",
 ];
 
 export const journeyHarnessScripts = ["journeys:build", "journeys:build:desktop"];

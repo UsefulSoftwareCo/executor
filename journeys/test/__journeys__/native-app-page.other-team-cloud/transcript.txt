@@ -1,0 +1,44 @@
+→ GET /api/organizations/<organization>/apps/<id:1>/ui
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "status": "ready",
+    "url": "http://notes.<team-slug>.<loopback>",
+    "name": "Notes",
+    "icon": false,
+    "menuBar": false
+  }
+
+→ POST /api/organizations/second-<unique>/app-sign-ins
+  authorization: Bearer <the client's OAuth access token>
+  {
+    "request": "<id:2>"
+  }
+← 403
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "AppSignInRefused",
+    "reason": "ended",
+    "message": "This app sign-in request has ended or was already used. Open the app again."
+  }
+
+→ DELETE /api/organizations/<organization>/apps/<id:1>
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "app": "<id:1>"
+  }
+
+→ POST /api/organizations/second-<unique>/app-sign-ins
+  authorization: Bearer <the client's OAuth access token>
+  {
+    "request": "<id:2>"
+  }
+← 403
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "AppSignInRefused",
+    "reason": "ended",
+    "message": "This app sign-in request has ended or was already used. Open the app again."
+  }
+

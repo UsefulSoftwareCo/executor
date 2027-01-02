@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An object that does not notice the reset keeps taking calls and fails every one of them."
+}

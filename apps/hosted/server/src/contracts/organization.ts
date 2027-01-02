@@ -24,6 +24,7 @@ import {
   RequestInvalid,
   StorageError,
   publishingDomain,
+  withoutNul,
 } from "@executor-js/sdk/contracts";
 import {
   OrganizationIconUrl,
@@ -40,7 +41,9 @@ import {
 
 export { CurrentOrganization } from "./current-organization.ts";
 
-export const OrganizationId = Schema.NonEmptyString.pipe(Schema.brand("OrganizationId"));
+export const OrganizationId = Schema.NonEmptyString.check(withoutNul).pipe(
+  Schema.brand("OrganizationId"),
+);
 export type OrganizationId = typeof OrganizationId.Type;
 export const organizationSlugMaxLength = 45;
 export const OrganizationSlug = Schema.String.check(
@@ -145,6 +148,11 @@ export type OrganizationRouting = (
   HttpServerRequest.HttpServerRequest
 >;
 
+export class LimitedAccessRefusal extends Context.Service<
+  LimitedAccessRefusal,
+  () => OrganizationForbidden
+>()("hosted/LimitedAccessRefusal") {}
+
 export const OrganizationRoute = Context.Reference<OrganizationRouting | undefined>(
   "hosted/OrganizationRoute",
   { defaultValue: () => undefined },
@@ -210,6 +218,9 @@ export const Inventory = Schema.Struct({
     }),
   ),
   apps: Schema.Array(App),
+  deploymentsUnread: Schema.optionalKey(Schema.Literal(true)).annotate({
+    description: "Some apps' deployment state could not be read.",
+  }),
   accounts: Schema.Array(
     Schema.Struct({ ...Account.fields, health: Schema.optionalKey(AccountHealth) }),
   ),

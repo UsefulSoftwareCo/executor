@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/schedule-alarm.ts b/apps/hosted/cloud/src/implementation/schedule-alarm.ts
+--- a/apps/hosted/cloud/src/implementation/schedule-alarm.ts
++++ b/apps/hosted/cloud/src/implementation/schedule-alarm.ts
+@@ -83,7 +83,7 @@
+           if (Exit.isFailure(seen)) return yield* change;
+           const [due, late] = seen.value;
+           if (late) return yield* change;
+-          return yield* bringTo(yield* timeFor(due));
++          return yield* bringTo(yield* timeFor(due === null ? due : null));
+         }),
+       plan: <E, R>(next: Effect.Effect<Date | null, E, R>) =>
+         changing.withPermits(1)(

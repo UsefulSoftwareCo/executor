@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The day ignores daylight saving, so in summer the share starts again an hour after Google's limit does."
+}

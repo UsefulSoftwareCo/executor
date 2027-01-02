@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/node/host-client.ts
++++ b/packages/apps-host/src/node/host-client.ts
+@@ -410,7 +410,7 @@
+         ...(lean ? { [leanBuildHeader]: "true" } : {}),
+       });
+     const outOfMemory = (lean: boolean) => (unanswered: Unanswered) =>
+-      transport.stoppedForMemory?.(unanswered.cause, lean) === true;
++      transport.stoppedForMemory?.(unanswered.cause, lean) !== false;
+     return compile(false).pipe(
+       Effect.catchIf(outOfMemory(false), ({ error }) =>
+         Effect.logWarning("A build ran out of memory and is tried once more, without a preview", {

@@ -84,9 +84,26 @@ export const feature: Feature = {
       id: "oauth-client-details",
       outcome: "works",
       observed:
-        "When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add.",
+        "When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add. When a client saved for the service is not used because the service does not confirm the app's sign-in address, the form says so and asks for its details once more.",
       proof: "Copy redirect URL copies the address that the service then returns to.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "new-format-lists-hosts",
+      outcome: "works",
+      observed:
+        "For an app built with apps 2 or later, the form says that the app can read your sign-in and send it anywhere, and names the hosts the app lists for the connection, if it lists any. It says nothing there when the app's own OAuth client gets the token and nobody signs in.",
+      proof: "The hosts are those the app's version declares for the service.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "own-client-instead-of-executors",
+      outcome: "works",
+      observed:
+        "When Connect finds that no sign-in of Executor's own works with the app, the form says that the app needs your own OAuth client, without an error, and lets you choose a saved one or enter the details of a new one.",
+      proof:
+        "The notice names the service to create the client with, when the app declares its sign-in address, and the form shows the redirect URL to register.",
+      surfaces: ["cloud-web", "self-host-web"],
     },
     {
       id: "choose-sign-in-site",

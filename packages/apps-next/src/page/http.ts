@@ -1,4 +1,4 @@
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Option } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import {
   followTyping,
@@ -15,10 +15,23 @@ export const PageOrigin = Context.Reference<string>("apps/page/PageOrigin", {
   defaultValue: () => globalThis.location?.origin ?? "http://localhost",
 });
 
+/** The reads the document asked for with `<link rel="preload" as="fetch">`, by URL. */
+const preloadedReads = () =>
+  new Set(
+    Array.from(
+      globalThis.document?.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="fetch"]') ??
+        [],
+      (link) => link.href,
+    ),
+  );
+
 /**
  * Effect's fetch client, aimed at the app's own address. The browser sends the
  * app's session cookie with every same-origin request, and the `Origin` header
  * Executor checks on anything but a `GET`.
+ *
+ * The first read of a URL that `ui/index.html` preloads carries no tracing
+ * headers: Firefox reuses the preloaded answer only for a request without them.
  *
  * While a write the page sent (anything but a `GET` or a `HEAD`) is still in
  * flight, leaving or reloading the page asks the person first, as the browser
@@ -34,7 +47,13 @@ export const pageHttpClient: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
   Effect.gen(function* () {
     const origin = yield* PageOrigin;
     yield* followTyping;
-    const client = yield* HttpClient.HttpClient;
+    const preloaded = preloadedReads();
+    const client = HttpClient.transform(yield* HttpClient.HttpClient, (response, request) => {
+      const url = Option.getOrUndefined(HttpClientRequest.toUrl(request))?.href;
+      return request.method === "GET" && url !== undefined && preloaded.delete(url)
+        ? Effect.provideService(response, HttpClient.TracerPropagationEnabled, false)
+        : response;
+    });
     const warnOnLeave = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";

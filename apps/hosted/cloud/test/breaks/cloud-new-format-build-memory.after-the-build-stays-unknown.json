@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app host that stops while it loads the new version is reported as a failed build."
+}

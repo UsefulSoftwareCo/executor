@@ -261,7 +261,7 @@ POST /account-connect/api/cancel  200 application/json.provider.definition.auth.
 POST /account-connect/api/cancel  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 POST /account-connect/api/cancel  200 application/json.provider.definition.auth.*|5: closed object
 POST /account-connect/api/cancel  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /account-connect/api/cancel  200 application/json.provider.definition.hosts?: Array<string | string>
+POST /account-connect/api/cancel  200 application/json.provider.definition.hosts?: Array<string>
 POST /account-connect/api/cancel  200 application/json.provider.definition.name: string (minLength 1)
 POST /account-connect/api/cancel  200 application/json.provider.definition: closed object
 POST /account-connect/api/cancel  200 application/json.provider.id: string (pattern "^prv_[\\s\\S]+$")
@@ -355,6 +355,7 @@ POST /account-connect/api/oauth/setup  200 application/json|1.firstParty?: close
 POST /account-connect/api/oauth/setup  200 application/json|1.grant: "authorization_code"
 POST /account-connect/api/oauth/setup  200 application/json|1.issuer: string
 POST /account-connect/api/oauth/setup  200 application/json|1.mode: "automatic" | "client-required"
+POST /account-connect/api/oauth/setup  200 application/json|1.namedIssuer?: string
 POST /account-connect/api/oauth/setup  200 application/json|1.operatorScopeRefusal?.client: string (minLength 1)
 POST /account-connect/api/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead: Array<closed object>
 POST /account-connect/api/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[].scope: string
@@ -362,6 +363,11 @@ POST /account-connect/api/oauth/setup  200 application/json|1.operatorScopeRefus
 POST /account-connect/api/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[]: closed object
 POST /account-connect/api/oauth/setup  200 application/json|1.operatorScopeRefusal?.scopes: [string, ...string] (minItems 1)
 POST /account-connect/api/oauth/setup  200 application/json|1.operatorScopeRefusal?: closed object
+POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?.current?: true
+POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?.scopes: Array<string>
+POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?.uncertain?: true
+POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?.userScopes: Array<string>
+POST /account-connect/api/oauth/setup  200 application/json|1.ownClient?: closed object
 POST /account-connect/api/oauth/setup  200 application/json|1.resource: closed object | closed object
 POST /account-connect/api/oauth/setup  200 application/json|1.resource|1.source: "declared" | "metadata" | "operator"
 POST /account-connect/api/oauth/setup  200 application/json|1.resource|1.value: string
@@ -369,6 +375,7 @@ POST /account-connect/api/oauth/setup  200 application/json|1.resource|1: closed
 POST /account-connect/api/oauth/setup  200 application/json|1.resource|2.source: "declared" | "operator" | "inferred_scope_audience" | "none"
 POST /account-connect/api/oauth/setup  200 application/json|1.resource|2.value: null
 POST /account-connect/api/oauth/setup  200 application/json|1.resource|2: closed object
+POST /account-connect/api/oauth/setup  200 application/json|1.savedForNamedIssuer?: true
 POST /account-connect/api/oauth/setup  200 application/json|1.scopes: Array<string>
 POST /account-connect/api/oauth/setup  200 application/json|1.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw" | null
 POST /account-connect/api/oauth/setup  200 application/json|1.userScopes?: Array<string> | null
@@ -678,7 +685,7 @@ POST /account-connect/api/read  200 application/json.provider.definition.auth.*|
 POST /account-connect/api/read  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 POST /account-connect/api/read  200 application/json.provider.definition.auth.*|5: closed object
 POST /account-connect/api/read  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /account-connect/api/read  200 application/json.provider.definition.hosts?: Array<string | string>
+POST /account-connect/api/read  200 application/json.provider.definition.hosts?: Array<string>
 POST /account-connect/api/read  200 application/json.provider.definition.name: string (minLength 1)
 POST /account-connect/api/read  200 application/json.provider.definition: closed object
 POST /account-connect/api/read  200 application/json.provider.id: string (pattern "^prv_[\\s\\S]+$")

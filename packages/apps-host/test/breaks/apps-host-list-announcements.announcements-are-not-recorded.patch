@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/records.ts b/packages/apps-host/src/worker/records.ts
+index 515c6f0af6..6626eec45a 100644
+--- a/packages/apps-host/src/worker/records.ts
++++ b/packages/apps-host/src/worker/records.ts
+@@ -901,7 +901,6 @@ export class Records {
+     const spans = new Map<string, Array<SpanRecord>>();
+     const logs = new Map<string, Array<LogRecord>>();
+     for (const span of batch.spans) {
+-      if (isListAnnouncement(span)) continue;
+       const list = spans.get(span.traceId) ?? [];
+       list.push(span);
+       spans.set(span.traceId, list);

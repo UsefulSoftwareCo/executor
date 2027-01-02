@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the uncaught errors the app logs while quitting are named, one it logs while running passes unnoticed, although Electron shows its error box for both."
+}

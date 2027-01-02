@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/pages.ts b/packages/apps-host/src/node/pages.ts
+--- a/packages/apps-host/src/node/pages.ts
++++ b/packages/apps-host/src/node/pages.ts
+@@ -415,7 +415,7 @@ export const pagesRoutes = (options: {
+                   (row["state"] === "linked" && !held.has(row)),
+                 checking: checking.has(String(row["account"])),
+                 check:
+-                  unreadable !== undefined
++                  unreadable !== undefined && declaration.name === ""
+                     ? unusable(unreadable)
+                     : row["used_one_password"] === true
+                       ? usedOnePassword(row["account"] as AccountId)

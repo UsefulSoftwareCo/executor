@@ -55,23 +55,23 @@ are resolved from the process working directory. `bun run with:local …` loads
 
 ## Configuration
 
-| Variable                                | Meaning                                                                                                                                                                                     |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `EXECUTOR_DATA_DIR`                     | Directory containing `executor.pglite/`, `browser-auth.pglite/`, `builds/` and the [service files](#background-service); defaults to `.local/executor` (`~/.executor/v2/cli` in releases).  |
-| `EXECUTOR_PORT`                         | Loopback listener port; wins over the background service's `port` setting, then defaults to `4312`. `0` chooses any free port.                                                              |
-| `EXECUTOR_API_KEY`                      | Optional supplied bearer token; set with the encryption key. At least 32 characters.                                                                                                        |
-| `EXECUTOR_ENCRYPTION_KEY`               | Optional supplied AES key; set with the API key. Exactly 64 hexadecimal characters.                                                                                                         |
-| `EXECUTOR_KEY_STORAGE`                  | Optional key storage for a new directory: `file` for `keys.json`, `os` for the OS credential store without the key file fallback. See [Key storage](#key-storage).                          |
-| `EXECUTOR_MCP_TIMEOUT_MS`               | Catalog discovery plus program timeout; defaults to `300000`.                                                                                                                               |
-| `EXECUTOR_MCP_MAX_TOOL_CALLS`           | Admitted calls per execute, including search; defaults to `100`.                                                                                                                            |
-| `EXECUTOR_TOOL_LISTING_FRESH_SECONDS`   | Reuse an app's evaluated tool list this long before refreshing it in the background; defaults to `30`.                                                                                      |
-| `EXECUTOR_TOOL_LISTING_RENEW_SECONDS`   | Renew the tool lists search serves in the background once they are this old; defaults to `86400`.                                                                                           |
-| `EXECUTOR_TOOL_LISTING_MAX_AGE_SECONDS` | Never serve an evaluated tool list older than this; `0` evaluates every list. Defaults to `604800`.                                                                                         |
-| `EXECUTOR_TOOL_LISTING_LOAD_SECONDS`    | Stop evaluating an app's tool list after this long when no request is waiting for it; defaults to `45`.                                                                                     |
-| `EXECUTOR_EVALUATION_MEMORY_MB`         | Memory for kept tool lists and app declarations; defaults to `256`.                                                                                                                         |
-| `EXECUTOR_COMMAND_VARIABLES`            | Names of further environment variables, separated by commas, for commands that new-format apps start. `EXECUTOR_` names are ignored.                                                        |
-| `EXECUTOR_APP_WORKERS`                  | Most app and data Workers kept loaded; defaults to `64`. Idle ones above it unload and reload on their next call. An app with a database runs its calls in a data Worker, which counts too. |
-| `EXECUTOR_APP_WORKER_IDLE_SECONDS`      | Unload an app or data Worker not called for this long, even below `EXECUTOR_APP_WORKERS`; `0` turns this off. Defaults to `300`.                                                            |
+| Variable                                | Meaning                                                                                                                                                                                                                                                    |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXECUTOR_DATA_DIR`                     | Directory containing `executor.pglite/`, `browser-auth.pglite/`, `builds/` and the [service files](#background-service); defaults to `.local/executor` (`~/.executor/v2/cli` in releases).                                                                 |
+| `EXECUTOR_PORT`                         | Loopback listener port; wins over the background service's `port` setting, then defaults to `4312`. `0` chooses any free port.                                                                                                                             |
+| `EXECUTOR_API_KEY`                      | Optional supplied bearer token; set with the encryption key. At least 32 characters.                                                                                                                                                                       |
+| `EXECUTOR_ENCRYPTION_KEY`               | Optional supplied AES key; set with the API key. Exactly 64 hexadecimal characters.                                                                                                                                                                        |
+| `EXECUTOR_KEY_STORAGE`                  | Optional key storage for a new directory: `file` for `keys.json`, `os` for the OS credential store without the key file fallback. See [Key storage](#key-storage).                                                                                         |
+| `EXECUTOR_MCP_TIMEOUT_MS`               | Catalog discovery plus program timeout; defaults to `300000`.                                                                                                                                                                                              |
+| `EXECUTOR_MCP_MAX_TOOL_CALLS`           | Admitted calls per execute, including search; defaults to `100`.                                                                                                                                                                                           |
+| `EXECUTOR_TOOL_LISTING_FRESH_SECONDS`   | Reuse an app's evaluated tool list this long before refreshing it in the background; defaults to `30`.                                                                                                                                                     |
+| `EXECUTOR_TOOL_LISTING_RENEW_SECONDS`   | Renew the tool lists search serves in the background once they are this old; defaults to `86400`.                                                                                                                                                          |
+| `EXECUTOR_TOOL_LISTING_MAX_AGE_SECONDS` | Never serve an evaluated tool list older than this; `0` evaluates every list. Defaults to `604800`.                                                                                                                                                        |
+| `EXECUTOR_TOOL_LISTING_LOAD_SECONDS`    | Stop evaluating an app's tool list after this long when no request is waiting for it; defaults to `45`.                                                                                                                                                    |
+| `EXECUTOR_EVALUATION_MEMORY_MB`         | Memory for kept tool lists and app declarations; defaults to `256`.                                                                                                                                                                                        |
+| `EXECUTOR_COMMAND_VARIABLES`            | Names of further environment variables, separated by commas, for commands that new-format apps start. `EXECUTOR_` names are ignored.                                                                                                                       |
+| `EXECUTOR_APP_WORKERS`                  | Most app and data Workers kept loaded; defaults to `64`. Idle ones above it unload and reload on their next call. An app with a database runs its calls in a data Worker, which counts too. New-format apps are counted separately, up to the same number. |
+| `EXECUTOR_APP_WORKER_IDLE_SECONDS`      | Unload an app or data Worker not called for this long, even below `EXECUTOR_APP_WORKERS`; `0` turns this off. Defaults to `300`.                                                                                                                           |
 
 ### Key storage
 
@@ -229,7 +229,7 @@ start`. A target that refuses `executor service status`, as a release from
   storage version of the data comes from the running server's release or, with
   none running, from the database, opened under the data directory's lock. What
   each release reads comes from `src/implementation/data-versions.ts` for
-  releases up to `2.0.0-beta.121`; later ones add themselves to
+  releases up to `2.0.0-beta.122`; later ones add themselves to
   `release-storage.json` in the data directory when they start.
 - A registered server stops itself, removing its registration, once its
   executable is no longer the file it started from: every 5 seconds it compares
@@ -314,8 +314,16 @@ start also removes, without waiting, a registration whose process does not
 answer and has exited, or, when that cannot be told, as for one from another
 boot, no longer holds the data directory's lock with a refresh in the last 30
 seconds. A registration with
-`group` is signalled with its process group on POSIX, so its telemetry
-collector and app runtimes stop with it. Both routes refuse requests with an
+`group` is signalled with its process group on POSIX. On macOS and Linux each
+collector and app runtime leads a private process group. A shell in that group
+reads a pipe from the server. When the server dies, even by SIGKILL, EOF ends
+only that group, with SIGTERM for the collector so it can drain. A normal stop
+waits for the collector itself to exit. In containers, an exited shell can
+remain in its group until PID 1 collects its status. A server taking
+over a lock left by a known dead server on the same boot also checks for older
+orphan helpers holding this directory's collector lock or app storage open.
+It rechecks their start times before signalling them. A stale timestamp alone
+never authorizes cleanup. Both routes refuse requests with an
 `Origin` header. The password changes with every server process, so do not give
 it to MCP clients.
 

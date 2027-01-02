@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/app-sessions.ts b/apps/hosted/server/src/implementation/app-sessions.ts
+--- a/apps/hosted/server/src/implementation/app-sessions.ts
++++ b/apps/hosted/server/src/implementation/app-sessions.ts
+@@ -161,7 +161,7 @@
+         Effect.mapError(unavailable),
+       );
+       if (grant.revoked) return yield* refuse("revoked", new UiUnauthorized());
+-      if (grant.userId !== user || grant.resource !== target.organization)
++      if (grant.userId !== user)
+         return yield* refuse("wrong_resource", new UiUnauthorized());
+       if (grant.connection !== null || grant.policy.kind !== "all")
+         return yield* refuse("resource_denied", new UiForbidden());

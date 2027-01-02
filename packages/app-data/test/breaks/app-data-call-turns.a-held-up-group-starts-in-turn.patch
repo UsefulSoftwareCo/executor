@@ -1,0 +1,13 @@
+diff --git a/packages/app-data/src/cloudflare.ts b/packages/app-data/src/cloudflare.ts
+index 1bd1078d72..c49c85e683 100644
+--- a/packages/app-data/src/cloudflare.ts
++++ b/packages/app-data/src/cloudflare.ts
+@@ -488,7 +488,7 @@ export const makeFacetSupervisor = (
+               invocation.body.length,
+               refusable ? refused("full") : undefined,
+               admit(invocation.identity, invocation.concurrent).pipe(
+-                Effect.tap(({ turn }) => turn),
++                Effect.tap(({ turn, pass }) => Effect.andThen(turn, Effect.sync(pass))),
+               ),
+             )
+             .pipe(Effect.withSpan("runtime.app.data.admit"));

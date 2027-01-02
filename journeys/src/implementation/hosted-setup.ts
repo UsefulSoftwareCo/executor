@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import http from "node:http";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,6 +9,8 @@ import {
   createCloudTemplate,
   evidenceSubdirectory,
   packForRegistry,
+  removeLeftRunImages,
+  removeRunImage,
   startCloud,
   type PackedForRegistry,
 } from "@executor-js/lab";
@@ -17,6 +18,11 @@ import { Effect, Exit, Scope } from "effect";
 import type { TestProject } from "vitest/node";
 import { hostedInstances, type HostedInstance } from "../contracts/journey.ts";
 import { imageWaitFileVariable } from "../../../lab/src/contracts/images.ts";
+import {
+  journeysImages,
+  runImageLabels,
+  runImageName,
+} from "../../../lab/src/contracts/run-image.ts";
 import {
   productStartFileVariable,
   type ProductStart,
@@ -40,9 +46,6 @@ const run = <A, E>(
   scope: Scope.Scope,
 ) => Effect.runPromise(effect.pipe(Scope.provide(scope), Effect.provide(NodeServices.layer)));
 
-export const selfHostImageTag = (product: string) =>
-  `executor-lab-journeys:${createHash("sha256").update(product).digest("hex").slice(0, 12)}`;
-
 export const journeySelfHostImageVariable = "JOURNEY_SELF_HOST_IMAGE";
 
 const preparedSelfHostImage = (image: string) => {
@@ -55,6 +58,9 @@ const preparedSelfHostImage = (image: string) => {
     );
   return image;
 };
+
+const buildsSelfHostImage = () =>
+  wanted().includes("self-host") && (process.env[journeySelfHostImageVariable] ?? "") === "";
 
 const wanted = (): ReadonlyArray<HostedInstance> =>
   (process.env.JOURNEY_HOSTED ?? "")
@@ -82,7 +88,7 @@ const mailControl = (next: (to: string, after: number) => Promise<unknown>) =>
     server.listen({ host: "127.0.0.1", port: 0 }, () => resolve(server));
   });
 
-export default async function setup(project: TestProject) {
+const start = async (project: TestProject, ownImage: string | undefined) => {
   const needs = wanted();
   const product = process.env.JOURNEY_PRODUCT ?? process.cwd();
   const logs = join(process.env.JOURNEY_EVIDENCE_DIR ?? product, evidenceSubdirectory, "hosted");
@@ -104,15 +110,15 @@ export default async function setup(project: TestProject) {
     "self-host"?: NonNullable<ProductStart["self-host"]>;
   } = {};
   if (needs.includes("self-host")) {
-    const prepared = process.env[journeySelfHostImageVariable];
     const built =
-      prepared !== undefined && prepared !== ""
-        ? { image: preparedSelfHostImage(prepared), seconds: 0 }
+      ownImage === undefined
+        ? { image: preparedSelfHostImage(process.env[journeySelfHostImageVariable]!), seconds: 0 }
         : await run(
             buildSelfHostImage({
               checkout: product,
               logFile: join(logs, "self-host-image.log"),
-              tag: selfHostImageTag(product),
+              tag: ownImage,
+              labels: runImageLabels(ownImage),
             }),
             scope,
           );
@@ -130,9 +136,9 @@ export default async function setup(project: TestProject) {
     );
     record["self-host"] = { imageMs, registryMs: Date.now() - started - imageMs };
     process.stdout.write(
-      prepared !== undefined && prepared !== ""
+      ownImage === undefined
         ? `journeys: self-host image ${built.image.slice(0, 19)} prepared for these runs, read and not built.\n`
-        : `journeys: self-host image ready in ${built.seconds} s.\n`,
+        : `journeys: self-host image ${ownImage}, ${built.image.slice(0, 19)}, ready in ${built.seconds} s.\n`,
     );
   }
   if (needs.includes("cloud")) {
@@ -153,7 +159,7 @@ export default async function setup(project: TestProject) {
         directory: join(product, ".lab", `journeys-cloud-${process.pid}`),
         logFile: join(logs, "cloud.log"),
         template,
-        environment: { TEST_STAGE_AUTH_RATE_LIMIT: "false" },
+        environment: { TEST_STAGE_AUTH_RATE_LIMIT: "false", EXECUTOR_ORGANIZATION_HOLD: "on" },
         onLine: (line) =>
           Effect.sync(() => {
             if (!closing && deaths.observe(line, Date.now()))
@@ -204,4 +210,25 @@ export default async function setup(project: TestProject) {
     for (const close of closers) await close();
     await Effect.runPromise(Scope.close(scope, Exit.void));
   };
+};
+
+export default async function setup(project: TestProject) {
+  if (!buildsSelfHostImage()) return start(project, undefined);
+  const lab = <A>(effect: Effect.Effect<A, never, NodeServices.NodeServices>) =>
+    Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
+  for (const name of await lab(removeLeftRunImages(journeysImages)))
+    process.stdout.write(`journeys: removed ${name}, left behind by a run that was killed.\n`);
+  const image = runImageName(journeysImages, Date.now());
+  const remove = async () => {
+    process.stdout.write(
+      (await lab(removeRunImage(journeysImages, image)))
+        ? `journeys: removed this run's self-host image ${image}.\n`
+        : `journeys: this run's self-host image ${image} was not built or could not be removed. If it is there, a run that starts a day from now or later removes it.\n`,
+    );
+  };
+  const stop = await start(project, image).catch(async (error: unknown) => {
+    await remove();
+    throw error;
+  });
+  return () => stop().finally(remove);
 }

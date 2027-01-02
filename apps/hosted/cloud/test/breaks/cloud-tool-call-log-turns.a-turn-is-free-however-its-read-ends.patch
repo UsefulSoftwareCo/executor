@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/tool-call-log-turns.ts b/apps/hosted/server/src/implementation/tool-call-log-turns.ts
+--- a/apps/hosted/server/src/implementation/tool-call-log-turns.ts
++++ b/apps/hosted/server/src/implementation/tool-call-log-turns.ts
+@@ -11,7 +11,7 @@
+ const takeTurn = (sql: SqlClient.SqlClient, organization: string, atOnce: number) => {
+   const places = Array.from({ length: atOnce }, (_, place) => {
+     const name = `tool-call-log:${place}`;
+-    return sql`when pg_try_advisory_xact_lock(
++    return sql`when pg_try_advisory_lock(
+       hashtext(${name}::text), hashtext(${organization}::text)) then true`;
+   });
+   return sql`select case ${sql.join(" ", false)(places)} else false end as taken`.pipe(

@@ -1,5 +1,5 @@
-import { PGlite } from "@electric-sql/pglite";
 import { PgliteClient } from "@effect/sql-pglite";
+import { emptyPglite } from "@executor-js/lab";
 import {
   makeNewFormatAccounts,
   withAppsHost,
@@ -35,6 +35,7 @@ import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { hostedAppsHostAccountRules } from "@executor-js/hosted-server/apps-host-accounts";
 import { hostedResourceLifecycle } from "@executor-js/hosted-server/resource-lifecycle";
 import {
+  approvalAfterAnswer,
   AppId,
   OwnerId,
   PrefetchHost,
@@ -154,6 +155,7 @@ export interface Round {
   readonly app: string;
   readonly tool: string;
   readonly answered: boolean;
+  readonly answers?: unknown;
   readonly service: string;
   readonly team: string;
 }
@@ -165,6 +167,29 @@ const idsOf = (scope: Readonly<Record<string, object>> | undefined): Accounts =>
       [linked].flat().flatMap((account) => ("id" in account ? [String(account.id)] : [])),
     ]),
   );
+export const saysAlreadyAnswered = (answer: string) => answer.includes(approvalAfterAnswer);
+const decided = { jsonrpc: "2.0", id: 1, result: { approval: "ask" } };
+const unreadRules = {
+  "no answer": () => new Response("The app is busy", { status: 500 }),
+  "no decision": () => Response.json({ ...decided, result: {} }),
+  "a decision in a failed answer": () => Response.json(decided, { status: 500 }),
+  "the decision on another request": () => Response.json({ ...decided, id: 2 }),
+  "a decision beside an error": () => Response.json({ ...decided, error: "busy" }),
+  "a decision outside the protocol": () => Response.json({ id: 1, result: decided.result }),
+  "another request's decision in a stream": () =>
+    new Response(`data: ${JSON.stringify({ ...decided, id: 2 })}\n\n`, {
+      headers: { "content-type": "text/event-stream" },
+    }),
+};
+export type UnreadRule = keyof typeof unreadRules;
+export const everyUnreadRule = Object.keys(unreadRules) as ReadonlyArray<UnreadRule>;
+export interface ListedAgain {
+  readonly description?: string;
+  readonly name: string;
+  readonly readOnly: boolean;
+  readonly approval?: "per-call";
+  readonly revision?: string;
+}
 export interface SignIn {
   readonly person?: "ada" | "ben";
   readonly policy?: Policy;
@@ -208,10 +233,7 @@ const answerOf = (text: string) => {
 };
 
 const world = Effect.gen(function* () {
-  const pg = yield* Effect.acquireRelease(
-    Effect.sync(() => new PGlite()),
-    (live) => Effect.promise(() => live.close()),
-  );
+  const pg = yield* emptyPglite;
   const seen = {
     statements: [] as Array<string>,
     catalogs: 0,
@@ -230,6 +252,7 @@ const world = Effect.gen(function* () {
     open: false,
     closed: undefined,
   };
+  const unreadable = { tables: undefined as RegExp | undefined };
   const between = { reads: 0, change: undefined as Change | undefined };
   const query = pg.query.bind(pg);
   const write = (change: Change) =>
@@ -242,6 +265,8 @@ const world = Effect.gen(function* () {
     else seen.statements.push(statement);
     if (boundary && callBatch.open) seen.batches += 1;
     if (failing.connection()) throw new Error("The connection was lost");
+    if (/^\s*(?:select|with)/iu.test(statement) && unreadable.tables?.test(statement) === true)
+      throw new Error("Storage is down");
     const answered = await (/executor_apps|hosted_app_access/u.test(statement) &&
     failing.reads(rest[0] ?? [], callBatch.open)
       ? query("select 1 / 0")
@@ -293,6 +318,8 @@ const world = Effect.gen(function* () {
   const used: Array<UsedAccounts> = [];
   const asking = new Map<string, Question>();
   const bodies = new Map<string, Effect.Effect<void>>();
+  const during = new Map<string, Effect.Effect<void>>();
+  const approvalRules = { unread: undefined as UnreadRule | undefined };
   const listing = { before: Effect.void as Effect.Effect<void> };
   const runtime = yield* appRuntime({
     name: "runtime.stand-in",
@@ -433,6 +460,10 @@ const world = Effect.gen(function* () {
         const headers = new Headers(init.headers);
         const answer = (result: object) => Response.json({ jsonrpc: "2.0", id: 1, result });
         const done = { resultType: "complete", structuredContent: { app }, content: [] };
+        if (headers.get("mcp-method") === "executor/approval")
+          return approvalRules.unread === undefined
+            ? answer({ approval: "ask" })
+            : unreadRules[approvalRules.unread]();
         if (headers.get("mcp-method") !== "tools/call") return answer(done);
         const tool = headers.get("mcp-name") ?? "";
         ran.push(`${app}.${tool}`);
@@ -448,6 +479,7 @@ const world = Effect.gen(function* () {
             app,
             tool,
             answered,
+            answers: params.inputResponses,
             service: await accountFor(
               app,
               id,
@@ -458,6 +490,7 @@ const world = Effect.gen(function* () {
             team: await accountFor(app, id, "team", { kind: "app" }, source?.pins),
           });
         }
+        if (!answered) await Effect.runPromise(during.get(tool) ?? Effect.void);
         return answer(
           asking.get(tool) === "input" && !answered
             ? {
@@ -564,7 +597,7 @@ const world = Effect.gen(function* () {
   );
   const cloudSessions = new Map<string, Effect.Success<typeof cloudSession>>();
   const revoked = new Set<string>();
-  const browsers = new Set<string>();
+  const modes = new Map<string, "browser" | "automatic">();
   const origins = { origin, issuer: origin, resourceOrigins: singleResourceOrigin(origin) };
   const bearers = new Map<string, string>();
   const accessOf = (client: string) =>
@@ -575,7 +608,7 @@ const world = Effect.gen(function* () {
       grant: {
         id: "grant",
         policy: policies.get(client) ?? everything,
-        target: { kind: "mcp", mode: browsers.has(client) ? "browser" : "model" },
+        target: { kind: "mcp", mode: modes.get(client) ?? "model" },
       },
     }).pipe(Effect.orDie);
   const signedIn = (client: string) =>
@@ -684,6 +717,7 @@ const world = Effect.gen(function* () {
         ran: ran.slice(before.ran),
         used: used.slice(before.ran),
         rounds: rounds.slice(before.rounds),
+        roundsBy: rounds.length,
         statements: seen.statements.slice(before.statements),
         catalogs: seen.catalogs - before.catalogs,
         hints: seen.hints.slice(before.hints),
@@ -886,8 +920,11 @@ const world = Effect.gen(function* () {
       ),
     newBrowserClient: (policy: Policy) => {
       const client = newClient(policy);
-      browsers.add(client);
+      modes.set(client, "browser");
       return client;
+    },
+    acceptApprovals: (client: string) => {
+      modes.set(client, "automatic");
     },
     approveOnPage: (client: string, requestId: string | undefined) => {
       return handled(
@@ -918,6 +955,16 @@ const world = Effect.gen(function* () {
         name: "resume",
         arguments: { requestId, response: { action: "accept", content: {} } },
       }),
+    roundsSince: ({ roundsBy }: { readonly roundsBy: number }) => rounds.slice(roundsBy),
+    decline: (client: string, requestId: string | undefined) =>
+      sent(client, {
+        name: "resume",
+        arguments: { requestId, response: { action: "decline" } },
+      }),
+    listAgain: (app: AppId, listed: ReadonlyArray<ListedAgain>) =>
+      sql`update apps_host_deployments set tools = ${JSON.stringify(
+        listed.map((tool) => ({ description: "", inputSchema: { type: "object" }, ...tool })),
+      )}::jsonb where app = ${app}`.pipe(Effect.asVoid, Effect.orDie),
     addApp: (
       slug: string,
       options: { readonly newFormat?: boolean; readonly account?: boolean } = {},
@@ -1118,6 +1165,63 @@ const world = Effect.gen(function* () {
         Effect.sync(() => asking.set(tool, asks)),
         () => work,
         () => Effect.sync(() => asking.delete(tool)),
+      ),
+    whileUnreadable: <A, E, R>(tables: RegExp, work: Effect.Effect<A, E, R>) =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          unreadable.tables = tables;
+        }),
+        () => work,
+        () =>
+          Effect.sync(() => {
+            unreadable.tables = undefined;
+          }),
+      ),
+    whileRulesUnread: <A, E, R>(reason: UnreadRule, work: Effect.Effect<A, E, R>) =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          approvalRules.unread = reason;
+        }),
+        () => work,
+        () =>
+          Effect.sync(() => {
+            approvalRules.unread = undefined;
+          }),
+      ),
+    whileItRuns: <A, E, R>(
+      tool: string,
+      change: Effect.Effect<void>,
+      work: Effect.Effect<A, E, R>,
+    ) =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => during.set(tool, change)),
+        () => work,
+        () => Effect.sync(() => during.delete(tool)),
+      ),
+    settledActivity: (app: AppId) =>
+      Effect.gen(function* () {
+        for (let tries = 0; ; tries++) {
+          const rows = yield* sql<{ readonly status: string }>`
+            select status from hosted_tool_calls
+              where app_id = ${app} and status <> 'awaiting-approval'`.pipe(Effect.orDie);
+          if (rows.length > 0 || tries === 40) return rows.map(({ status }) => status);
+          yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 25)));
+        }
+      }),
+    whileFailing: <A, E, R>(
+      operation: "delete" | "insert" | "update",
+      table: string,
+      work: Effect.Effect<A, E, R>,
+    ) =>
+      Effect.acquireUseRelease(
+        Effect.promise(() =>
+          pg.exec(`create or replace function storage_down() returns trigger language plpgsql
+              as $$ begin raise exception 'storage is down'; end $$;
+            create trigger storage_down before ${operation} on ${table}
+              for each row execute function storage_down();`),
+        ),
+        () => work,
+        () => Effect.promise(() => pg.exec(`drop trigger storage_down on ${table};`)),
       ),
     clear: Effect.gen(function* () {
       yield* sql`delete from hosted_app_account_links`;

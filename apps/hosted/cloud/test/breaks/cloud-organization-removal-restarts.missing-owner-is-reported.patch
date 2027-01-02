@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removals.ts b/apps/hosted/server/src/implementation/organization-removals.ts
+index 3bc6c0d3d4..babc5d5112 100644
+--- a/apps/hosted/server/src/implementation/organization-removals.ts
++++ b/apps/hosted/server/src/implementation/organization-removals.ts
+@@ -138,7 +138,7 @@ export const organizationsWithoutOwner = (sql: SqlClient.SqlClient) =>
+   sql`select member."organizationId" as organization_id from member
+     where not exists (select 1 from hosted_organization_removal removal
+       where removal.organization_id = member."organizationId" and removal.status <> 'held')
+-    group by member."organizationId" having count(*) filter (where member.role = 'owner') = 0
++    group by member."organizationId" having count(*) filter (where member.role in ('owner', 'admin')) = 0
+     order by member."organizationId"`.pipe(
+     Effect.flatMap(Schema.decodeUnknownEffect(Removed)),
+     Effect.map((rows) => rows.map((row) => row.organization_id)),

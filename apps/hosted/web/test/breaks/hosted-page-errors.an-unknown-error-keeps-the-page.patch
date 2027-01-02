@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/contracts/errors.ts b/apps/hosted/web/src/contracts/errors.ts
+index 217797ebec..7b10345075 100644
+--- a/apps/hosted/web/src/contracts/errors.ts
++++ b/apps/hosted/web/src/contracts/errors.ts
+@@ -251,6 +251,6 @@ export const appError = (cause: Cause.Cause<PageError>): string =>
+     onSome: (error) =>
+       isRefusal(error)
+         ? unfinished()
+-        : failureWords(Schema.NonEmptyString, error, messageOf, unfinished),
++        : messageOf(error),
+     onNone: unfinished,
+   });

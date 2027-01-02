@@ -137,4 +137,5 @@ export interface DesktopDriver {
     masked?: ReadonlyArray<{ readonly text: string; readonly as: string }>,
   ) => Effect.Effect<Checkpoint, JourneyStepFailed>;
   readonly unread: Effect.Effect<ReadonlyArray<string>>;
+  readonly finish: Effect.Effect<void, JourneyStepFailed>;
 }

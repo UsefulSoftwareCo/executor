@@ -2,7 +2,7 @@
   authorization: Bearer <the server's API key>
 ← 200
   {
-    "version": "0.0.1-beta.168"
+    "version": "0.0.1-beta.170"
   }
 
 → POST /v1/apps/deploy
@@ -17,7 +17,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.168\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.170\"\n  }\n}\n"
       },
       {
         "path": "skills/greeting/SKILL.md",
@@ -33,6 +33,10 @@
 (repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
   {
     "app": {
+      "format": {
+        "name": "v1",
+        "summary": "This app's format is v1 (apps 0.0.1)."
+      },
       "id": "<id:1>",
       "slug": "greeter",
       "code": "<id:2>",
@@ -167,7 +171,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.168\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.170\"\n  }\n}\n"
       }
     ]
   }
@@ -175,6 +179,10 @@
 (repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
   {
     "app": {
+      "format": {
+        "name": "v1",
+        "summary": "This app's format is v1 (apps 0.0.1)."
+      },
       "id": "<id:6>",
       "slug": "atlas",
       "code": "<id:7>",

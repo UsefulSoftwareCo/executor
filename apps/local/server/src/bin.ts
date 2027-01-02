@@ -10,7 +10,10 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Cause, Console, Effect, Runtime } from "effect";
 import { CliError, Command } from "effect/cli";
 import { cli, entry, explained } from "./implementation/cli.ts";
+import { reachThisComputerDirectly } from "./implementation/own-requests.ts";
 import { processOutput } from "./implementation/process-output.ts";
+
+reachThisComputerDirectly();
 
 NodeRuntime.runMain(
   Command.run(cli, { version: process.env.EXECUTOR_BUILD_VERSION ?? "0.0.0-dev" }).pipe(

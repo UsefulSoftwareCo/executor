@@ -29,8 +29,8 @@
     - /url: /connections
   - button "Add app"
   - textbox "Search apps…": greet
-  - link "Open Greeter":
+  - link "Open Greeter, not deployed yet":
     - /url: /apps/<id:2>
     - strong: Greeter
-    - text: No account required
+    - text: Not deployed yet
   - status

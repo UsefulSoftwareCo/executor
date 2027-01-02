@@ -1,0 +1,13 @@
+diff --git a/packages/app-data/src/cloudflare.ts b/packages/app-data/src/cloudflare.ts
+index 1bd1078d72..ce89a2ca7a 100644
+--- a/packages/app-data/src/cloudflare.ts
++++ b/packages/app-data/src/cloudflare.ts
+@@ -285,7 +285,7 @@ export const makeFacetSupervisor = (
+               return { signal, place: signal === undefined ? turns.join() : undefined };
+             }),
+             ({ place }) =>
+-              place === undefined ? Effect.void : Effect.andThen(Effect.sync(place.pass), leave),
++              place === undefined ? Effect.void : leave,
+           );
+           if (place !== undefined) return place;
+           if (signal !== undefined) yield* Deferred.await(signal);

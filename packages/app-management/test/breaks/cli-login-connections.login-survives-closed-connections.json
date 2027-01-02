@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The CLI sends the next login request on a connection it kept from an earlier one, which the server is closing, so that request is lost and login ends with exit code 1."
+}

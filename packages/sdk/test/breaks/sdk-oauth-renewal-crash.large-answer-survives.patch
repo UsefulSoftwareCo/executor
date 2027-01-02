@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth-renewal-relay.ts b/packages/sdk/src/implementation/oauth-renewal-relay.ts
+--- a/packages/sdk/src/implementation/oauth-renewal-relay.ts
++++ b/packages/sdk/src/implementation/oauth-renewal-relay.ts
+@@ -82,7 +82,7 @@ export class OAuthRenewals extends DurableObject {
+     try {
+       const { iv, sealed } = await seal(key, answer);
+       const entries = { answer: { kept, iv, length: sealed.byteLength } };
+-      for (let index = 0; index * part < sealed.byteLength; index++)
++      for (let index = 0; index < 1; index++)
+         entries["part" + index] = sealed.slice(index * part, (index + 1) * part);
+       await this.ctx.storage.setAlarm(Date.now() + retention, { allowUnconfirmed: true });
+       await this.ctx.storage.put(entries, { allowUnconfirmed: true });

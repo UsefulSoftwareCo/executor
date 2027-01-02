@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "When a turn passes on at once, calls that arrive together all start before the first one can answer."
+}

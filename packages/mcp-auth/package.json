@@ -11,6 +11,7 @@
     "./device": "./src/contracts/device.ts",
     "./sign-in-end": "./src/contracts/sign-in-end.ts",
     "./oauth": "./src/implementation/oauth.ts",
+    "./database-text": "./src/implementation/database-text.ts",
     "./node-database": "./src/implementation/node-database.ts"
   },
   "dependencies": {

@@ -1,15 +1,16 @@
 import { createHash } from "node:crypto";
 import { Effect, Layer, Redacted, Schema, Stream } from "effect";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { emptyDatabase } from "@executor-js/lab";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { httpsOnlyUrlPolicy } from "@executor-js/utils/url-policy";
 import { AccountId, AppId, BuildId } from "../src/contracts/shared.ts";
 import { Provider } from "../src/contracts/provider.ts";
 import { BuiltApp } from "../src/contracts/runtime.ts";
 import { CurrentActor, createExecutor, makeExecutorStorage, runtimeAdapter } from "../src/core.ts";
 import type { Executor } from "../src/contracts/executor.ts";
+import type { FirstPartyOAuthClient } from "../src/contracts/oauth.ts";
 import { appRuntime } from "../src/implementation/app-runtime.ts";
 import { aesGcmCredentials } from "../src/implementation/credentials.ts";
 import { StoredAccount } from "../src/contracts/storage.ts";
@@ -24,7 +25,9 @@ import { memoryRegistry, memoryRepositories } from "../src/testing.ts";
 export const service = "https://mcp.service.test";
 export const resource = `${service}/mcp`;
 export const elsewhere = "https://elsewhere.test";
+export const xTokenAddress = "https://api.x.com/2/oauth2/token";
 export const currentCallback = "https://executor.test/api/oauth/callback";
+export const clientDocument = "https://executor.test/oauth/client";
 export const previousCallback = "https://v2.executor.test/api/oauth/callback";
 export const scopesSupported = ["read", "write"] as const;
 
@@ -36,6 +39,7 @@ export interface Advertised {
   readonly authMethods: ReadonlyArray<string>;
   readonly scopes: ReadonlyArray<string>;
   readonly registers: boolean;
+  readonly documents?: boolean;
   readonly token?: string;
   readonly unavailable?: "refuses" | "unreachable" | undefined;
 }
@@ -48,8 +52,11 @@ export interface ElsewhereRequest {
 export type RenewalAnswer =
   | "accepted"
   | "client rejected"
+  | "token refused"
+  | "request refused"
   | "address missing"
   | "address removed"
+  | "sign-in ended"
   | "unavailable"
   | "rate limited"
   | "unreadable";
@@ -62,6 +69,7 @@ const standInServer = () => {
     scopes: scopesSupported,
     registers: true,
   };
+  let asked: ReadonlyArray<string> = [];
   const clients = new Map<string, ReadonlyArray<string>>();
   const codes = new Map<string, { readonly client: string; readonly redirect: string }>();
   const tokenRequests: Array<{ readonly grant: string; readonly redirect: string | null }> = [];
@@ -74,6 +82,7 @@ const standInServer = () => {
     authorization_endpoint: `${service}/authorize`,
     token_endpoint: advertised.token ?? `${service}/token`,
     ...(advertised.registers ? { registration_endpoint: `${service}/register` } : {}),
+    ...(advertised.documents === true ? { client_id_metadata_document_supported: true } : {}),
     response_types_supported: ["code"],
     grant_types_supported: ["authorization_code", "refresh_token"],
     code_challenge_methods_supported: ["S256"],
@@ -116,7 +125,7 @@ const standInServer = () => {
       : new Response(null, { status: 200 });
   };
   const answer = async (request: Request): Promise<Response> => {
-    const url = new URL(request.url);
+    const url = new URL(request.url === xTokenAddress ? `${service}/token` : request.url);
     if (url.origin === elsewhere) return answerElsewhere(url, request);
     if (url.origin !== service) return new Response(null, { status: 404 });
     if (url.pathname === "/mcp")
@@ -164,6 +173,18 @@ const standInServer = () => {
       tokenRequests.push({ grant, redirect: form.get("redirect_uri") });
       if (grant === "refresh_token") {
         if (renewal === "client rejected") return json({ error: "invalid_client" }, 401);
+        if (renewal === "sign-in ended") return json({ error: "invalid_grant" }, 400);
+        if (renewal === "token refused" || renewal === "request refused")
+          return json(
+            {
+              error: "invalid_request",
+              error_description:
+                renewal === "token refused"
+                  ? "Value passed for the token was invalid."
+                  : "Value passed for the redirect uri was invalid.",
+            },
+            400,
+          );
         if (renewal === "address missing") return new Response("Not found", { status: 404 });
         if (renewal === "address removed") return new Response("Gone", { status: 410 });
         if (renewal === "unavailable") return new Response("Unavailable", { status: 503 });
@@ -197,6 +218,7 @@ const standInServer = () => {
   );
   const approve = (authorizationUrl: string) => {
     const sent = new URL(authorizationUrl).searchParams;
+    asked = (sent.get("scope") ?? "").split(" ");
     const client = sent.get("client_id") ?? "";
     const redirect = sent.get("redirect_uri") ?? "";
     if (!(clients.get(client) ?? []).includes(redirect))
@@ -224,6 +246,7 @@ const standInServer = () => {
     addClient: (client: string, redirects: ReadonlyArray<string>) => clients.set(client, redirects),
     registered: (client: string) => clients.get(client),
     registrations: () => clients.size,
+    askedScopes: () => asked,
     tokenRequests: () => [...tokenRequests],
     describeElsewhere: (change: Record<string, unknown>) => {
       elsewhereMetadata = change;
@@ -232,7 +255,10 @@ const standInServer = () => {
   };
 };
 
-const runtimeFor = (declared: () => Readonly<Record<string, unknown>>) => ({
+const runtimeFor = (
+  declared: () => Readonly<Record<string, unknown>>,
+  hosts: ReadonlyArray<string> | undefined,
+) => ({
   name: "runtime.stand-in",
   loadBuild: () => Effect.die(new Error("The stand-in runtime keeps no builds")),
   build: () =>
@@ -245,6 +271,7 @@ const runtimeFor = (declared: () => Readonly<Record<string, unknown>>) => ({
             [requirement]: {
               definition: {
                 name: "Service",
+                ...(hosts === undefined ? {} : { hosts }),
                 auth: {
                   [method]: {
                     type: "oauth2",
@@ -287,7 +314,11 @@ export interface OAuthCallbackHost {
     readonly redirectUri?: string;
     readonly declares?: Readonly<Record<string, unknown>>;
     readonly saved?: string;
-    readonly client?: { readonly clientId: string; readonly clientSecret?: string };
+    readonly client?: {
+      readonly clientId: string;
+      readonly clientSecret?: string;
+      readonly save?: boolean;
+    };
   }) => Effect.Effect<SignInResult, unknown>;
   readonly anotherPerson: () => Effect.Effect<void, unknown>;
   readonly grant: (account: string) => Effect.Effect<Record<string, unknown>, unknown>;
@@ -318,10 +349,16 @@ export interface OAuthCallbackHost {
   >;
 }
 
+export interface OAuthCallbackHostOptions {
+  readonly hosts?: ReadonlyArray<string> | undefined;
+  readonly firstPartyClients?: ReadonlyArray<FirstPartyOAuthClient>;
+}
+
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
 export const withOAuthCallbackHost = <A, E>(
   use: (host: OAuthCallbackHost) => Effect.Effect<A, E>,
+  { hosts, firstPartyClients = [] }: OAuthCallbackHostOptions = {},
 ): Effect.Effect<A, unknown> =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -334,7 +371,9 @@ export const withOAuthCallbackHost = <A, E>(
       httpClient: server.http,
       clientName: "Executor test",
       urlPolicy: httpsOnlyUrlPolicy,
+      clientMetadataUrl: clientDocument,
       previousRedirectUris: [previousCallback],
+      firstPartyClients,
     };
     const executor = yield* createExecutor({
       database: storage,
@@ -342,7 +381,9 @@ export const withOAuthCallbackHost = <A, E>(
       git: memoryRepositories(),
       markdown: markdownRefusals,
       blobs: memoryBlobStore(),
-      runtime: runtimeAdapter((yield* appRuntime(runtimeFor(() => declared) as never)) as never),
+      runtime: runtimeAdapter(
+        (yield* appRuntime(runtimeFor(() => declared, hosts) as never)) as never,
+      ),
       registry: memoryRegistry(),
       origin: "https://v2.executor.test",
       oauth,
@@ -415,7 +456,7 @@ export const withOAuthCallbackHost = <A, E>(
                     ...(entered.clientSecret === undefined
                       ? {}
                       : { clientSecret: Redacted.make(entered.clientSecret) }),
-                    save: true,
+                    ...(entered.save === false ? {} : { save: true }),
                   },
                 }),
           } as never)) as unknown as {
@@ -527,6 +568,6 @@ export const withOAuthCallbackHost = <A, E>(
     Effect.provideService(CurrentActor, "user_oauth_callbacks" as never),
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
     ),
   );

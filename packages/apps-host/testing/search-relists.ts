@@ -1,5 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { makeControlledClock } from "@executor-js/lab";
+import { emptyDatabase, makeControlledClock } from "@executor-js/lab";
 import type { McpBackend } from "@executor-js/mcp";
 import {
   AppId,
@@ -14,7 +14,6 @@ import { HttpRouter } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import type { AppDescription } from "../../apps-next/src/contract.ts";
-import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
 import { makeControlPlane } from "../src/node/control-plane.ts";
 import { AppsHostPlane } from "../src/node/executor.ts";
 import { appsHostBackend } from "../src/node/gateway.ts";
@@ -23,6 +22,7 @@ import { AppHostUnanswered } from "../src/contracts/host-api.ts";
 import type { AppsHost } from "../src/node/host-client.ts";
 import { relistTurnLimits } from "../src/node/relist-turns.ts";
 import { migrateAppsHost } from "../src/node/storage-migrations.ts";
+import { removedRecords } from "./removed-records.ts";
 
 const Greet = Tool.make("greet", {
   description: "Greets the caller",
@@ -167,7 +167,7 @@ const makeStaleApps = (count: number, lists: Lists) =>
               : Effect.succeed({ build: builds.get(app), description }),
           ),
         deployed: () => Effect.void,
-        remove: () => Effect.void,
+        remove: (app: string) => removedRecords(sql, app),
         prune: () => Effect.succeed({ removed: 0 }),
       } as unknown as AppsHost),
       sql,
@@ -340,7 +340,7 @@ const makeStaleApps = (count: number, lists: Lists) =>
 export const staleApps = (count: number, lists: Lists = "for everyone") =>
   Effect.gen(function* () {
     const services = yield* Layer.build(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(emptyDatabase(), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
     );
     return yield* makeStaleApps(count, lists).pipe(Effect.provideContext(services));
   });

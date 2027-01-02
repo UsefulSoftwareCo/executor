@@ -93,10 +93,10 @@
 (request is shown as an <id:N>: each sign-in attempt has a new random id)
   {
     "_tag": "OrganizationForbidden",
-    "message": "Your current membership or role does not allow this action in this organization.",
+    "message": "A limited connection cannot open app pages. Use a sign-in with full access to the app's organization.",
     "recovery": {
-      "action": "Check that you’re using the right account and organization. Copy the fix prompt into your agent to investigate the missing access.",
-      "instructions": "Check the signed-in identity, organization, and permission required for the failed operation. Identify a wrong context or a missing access grant and the supported way to resolve it. Do not bypass authorization or assume changing integration code can grant access."
+      "action": "Sign in again with full access, then open the app.",
+      "instructions": "The token's access is limited, so it cannot open app pages. Ask the user to sign in with full access. Do not widen the limited connection yourself."
     }
   }
 

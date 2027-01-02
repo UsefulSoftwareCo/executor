@@ -64,7 +64,7 @@ import {
 } from "./workerd-client.ts";
 import { workerdHostModules } from "./workerd-bundle.ts";
 import { withMemoryFlags } from "./workerd-flags.ts";
-import { appWorkerIdleSeconds, appWorkerLimit } from "./app-worker-residency.ts";
+import { appWorkerIdleSeconds, appWorkerLimit } from "../contracts/app-workers.ts";
 
 const frameworkPath = "/framework";
 

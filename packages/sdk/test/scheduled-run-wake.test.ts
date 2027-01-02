@@ -1,10 +1,9 @@
 import { PgliteClient } from "@effect/sql-pglite";
 import { expect } from "@effect/vitest";
-import { makeControlledClock, property, tests } from "@executor-js/lab";
+import { emptyDatabase, makeControlledClock, property, tests } from "@executor-js/lab";
 import { Clock, Effect, Layer, Schema } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { Statement } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { ScheduledRunId, ScheduleId } from "../src/contracts/schedules.ts";
 import { AppId, OwnerId } from "../src/contracts/shared.ts";
 import { database } from "../src/implementation/database.ts";
@@ -35,7 +34,11 @@ const scheduler = Effect.gen(function* () {
   return { db: database(storage), dispatcher };
 });
 
-const services = Layer.mergeAll(pgliteLayer(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto);
+const services = Layer.mergeAll(
+  emptyDatabase(),
+  SecureRandom.layerWebCrypto,
+  Digest.layerWebCrypto,
+);
 
 tests(declarations, {
   "ready-run-wakes-now": property(

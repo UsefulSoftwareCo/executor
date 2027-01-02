@@ -38,6 +38,7 @@ import {
   SlugHintStale,
   type McpBackend,
   type McpOptions,
+  nativePageNotFound,
 } from "@executor-js/mcp";
 
 type NativeAppsOf = NonNullable<McpBackend<Error>["nativeApps"]>;
@@ -190,6 +191,7 @@ const requestToolMode = Effect.flatMap(RequestToolMode, (mode) =>
 const namedSettings = (url: URL) => ({
   mode: namedApprovalMode(url),
   toolMode: namedToolMode(url),
+  connection: requestedMcpAddress(url)?.connection,
 });
 const RequestPartition = Context.Reference<string | undefined>("hosted/McpRequestPartition", {
   defaultValue: () => undefined,
@@ -250,7 +252,10 @@ const requestBackend = (appsHost: boolean): McpBackend<RequestError> => ({
             (backend) => backend.nativeApps?.visible ?? Effect.succeed(new Set<string>()),
           ),
           readPage: (input: { readonly slug: string; readonly uri: string }) =>
-            gated((backend) => backend.nativeApps?.readPage(input) ?? Effect.succeed(undefined)),
+            gated(
+              (backend) =>
+                backend.nativeApps?.readPage(input) ?? Effect.succeed(nativePageNotFound),
+            ),
           served: gated((backend) => backend.nativeApps?.served ?? Effect.succeed([])),
           resources: gated((backend) => backend.nativeApps?.resources ?? Effect.succeed([])),
           resourceTemplates: gated(

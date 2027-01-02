@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A request sent as one that follows redirects contacts the address the service named."
+}

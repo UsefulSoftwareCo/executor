@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a response without a body keeps the headers the app sets, an app can answer a call that changed something with the app host's own mark, and the agent is told that the call did not run."
+}

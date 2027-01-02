@@ -1,8 +1,8 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { OAuthClientId } from "@executor-js/sdk/contracts";
+import { HttpUrl, OAuthClientId } from "@executor-js/sdk/contracts";
 import { Effect } from "effect";
-import { chosenClient, type ClientChoice } from "../src/contracts/credentials.ts";
+import { chosenClient, savedElsewhere, type ClientChoice } from "../src/contracts/credentials.ts";
 import declarations from "./oauth-client-choice.verifies.ts";
 
 const saved = (id: string): ClientChoice => ({ kind: "registered", id: OAuthClientId.make(id) });
@@ -26,6 +26,31 @@ tests(declarations, {
         expect(chosenClient([], undefined)).toBeUndefined();
         expect(chosenClient([current, first, second, manual], undefined)).toEqual(current);
         expect(chosenClient([current, manual], undefined)).toEqual(current);
+      }),
+    { runs: 1 },
+  ),
+  "an-unused-saved-client-is-explained": property(
+    {},
+    () =>
+      Effect.sync(() => {
+        const setup = {
+          mode: "client-required",
+          grant: "authorization_code",
+          scopes: [],
+          resource: { value: null, source: "none" },
+          issuer: HttpUrl.make("https://auth.service.test/token"),
+          clients: [],
+        } as const;
+        const namedIssuer = HttpUrl.make("https://auth.service.test");
+        const unused = { ...setup, namedIssuer, savedForNamedIssuer: true } as const;
+        expect(savedElsewhere(unused, "Service", [manual])).toBe(
+          "Your saved client for auth.service.test can’t be used here, because that service doesn’t confirm the sign-in address Service uses. Enter the client’s details once more.",
+        );
+        for (const usable of [first, automatic, current])
+          expect(savedElsewhere(unused, "Service", [usable, manual])).toBeUndefined();
+        expect(savedElsewhere({ ...setup, namedIssuer }, "Service", [manual])).toBeUndefined();
+        expect(savedElsewhere(setup, "Service", [manual])).toBeUndefined();
+        expect(savedElsewhere("unresolved", "Service", [manual])).toBeUndefined();
       }),
     { runs: 1 },
   ),

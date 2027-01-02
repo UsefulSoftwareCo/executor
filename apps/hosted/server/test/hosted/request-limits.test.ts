@@ -1,17 +1,10 @@
 import { expect } from "@effect/vitest";
-import { hostedProduct, hostedTestHost, tests } from "@executor-js/lab";
-import { Effect, Redacted, Stream } from "effect";
+import { hostedProduct, hostedTestHost, sendPastLimit, tests } from "@executor-js/lab";
+import { Effect, Redacted } from "effect";
 import { type HttpClient, HttpClientRequest } from "effect/http";
 import declarations from "./request-limits.verifies.ts";
 
 const mebibyte = 1024 * 1024;
-const filler = new TextEncoder().encode("a".repeat(64 * 1024));
-
-const justPast = (limit: number) =>
-  HttpClientRequest.bodyStream(
-    Stream.fromIterable(Array.from({ length: limit / filler.length + 1 }, () => filler)),
-    { contentType: "application/json" },
-  );
 
 const sent = (
   http: HttpClient.HttpClient,
@@ -19,18 +12,13 @@ const sent = (
   limit: number,
   headers: Record<string, string> = {},
 ) =>
-  http
-    .execute(
-      HttpClientRequest.post(path).pipe(
-        HttpClientRequest.setHeaders({ accept: "application/json, text/event-stream", ...headers }),
-        justPast(limit),
-      ),
-    )
-    .pipe(
-      Effect.flatMap((answer) =>
-        Effect.map(answer.text, (text) => ({ status: answer.status, text })),
-      ),
-    );
+  sendPastLimit(
+    http,
+    HttpClientRequest.post(path).pipe(
+      HttpClientRequest.setHeaders({ accept: "application/json, text/event-stream", ...headers }),
+    ),
+    { limit },
+  );
 
 tests(declarations, {
   "requests-over-a-limit-are-refused": () =>
@@ -47,9 +35,13 @@ tests(declarations, {
         yield* sent(anyone, "/api/auth/request-password-reset", mebibyte),
         yield* sent(administrator, groups, 64 * mebibyte),
       ]).toEqual([
-        { status: 413, text: expect.stringMatching(/"code":-32600,.*larger than 64 MiB/u) },
-        { status: 413, text: expect.stringContaining("larger than 1 MiB") },
-        { status: 413, text: expect.stringContaining("larger than 64 MiB") },
+        {
+          status: 413,
+          text: expect.stringMatching(/"code":-32600,.*larger than 64 MiB/u),
+          beforeTheEnd: true,
+        },
+        { status: 413, text: expect.stringContaining("larger than 1 MiB"), beforeTheEnd: true },
+        { status: 413, text: expect.stringContaining("larger than 64 MiB"), beforeTheEnd: true },
       ]);
       const mcp = yield* host.mcp;
       const answer = yield* mcp.callTool("call", {

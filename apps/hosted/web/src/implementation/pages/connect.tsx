@@ -18,6 +18,7 @@ import { connectionToolListAtom } from "../../contracts/tools.ts";
 import {
   mcpAgentsAtom,
   mcpConnectionsAtom,
+  renameMcpAgentAtom,
   revokeMcpAgentAtom,
   revokeMcpConnectionAtom,
   saveMcpConnectionAtom,
@@ -137,6 +138,7 @@ export function ConnectPage() {
       agents={
         <ConnectedAgents
           query={mcpAgentsAtom(organization)}
+          rename={renameMcpAgentAtom(organization)}
           revoke={revokeMcpAgentAtom(organization)}
           Failure={HostedFailure}
         />

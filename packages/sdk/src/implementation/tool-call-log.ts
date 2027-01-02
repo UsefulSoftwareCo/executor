@@ -9,6 +9,7 @@ import {
   ToolCallKindObserved,
   type ToolCallResult,
   type ToolKind,
+  type ToolPending,
   type ToolResumeResult,
 } from "../contracts/tools.ts";
 import { ToolCallId, type ToolCallCaller } from "../contracts/tool-call-log.ts";
@@ -39,6 +40,7 @@ export interface ToolCallEnding {
   readonly status: "awaiting-approval" | "succeeded" | "failed" | "denied" | "expired";
   readonly errorType?: string | undefined;
   readonly statusCode?: number | undefined;
+  readonly approval?: { readonly id: ApprovalRequestId; readonly expiresAt: number } | undefined;
 }
 
 const ErrorTag = Schema.Struct({
@@ -210,8 +212,14 @@ export const loggedToolCall = <E, R, S>(
     return logged;
   });
 
-const resumedEnding = (result: ToolResumeResult): ToolCallEnding | undefined =>
+const resumedEnding = (
+  result: ToolResumeResult | typeof ToolPending.Type,
+): ToolCallEnding | undefined =>
   Match.value(result).pipe(
+    Match.when({ status: "approval-required" }, ({ requestId, expiresAt }): ToolCallEnding => ({
+      status: "awaiting-approval",
+      approval: { id: requestId, expiresAt },
+    })),
     Match.when({ status: "completed" }, completed),
     Match.when({ status: "denied" }, (): ToolCallEnding => ({ status: "denied" })),
     Match.when({ status: "cancelled" }, (): ToolCallEnding => ({ status: "denied" })),
@@ -227,10 +235,10 @@ const resumedEnding = (result: ToolResumeResult): ToolCallEnding | undefined =>
     Match.exhaustive,
   );
 
-export const loggedToolResume = <E, R, S>(
+export const loggedToolResume = <A extends ToolResumeResult | typeof ToolPending.Type, E, R, S>(
   store: ToolCallLogStore<S>,
   requestId: ApprovalRequestId,
-  work: Effect.Effect<ToolResumeResult, E, R>,
+  work: Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
     const startedAt = yield* Clock.currentTimeMillis;
@@ -242,6 +250,6 @@ export const loggedToolResume = <E, R, S>(
       const stored = yield* store.resume(requestId, ending, startedAt, wait);
       if (wait) reference = stored;
     }
-    const logged: LoggedCall<ToolResumeResult, E> = { exit, reference };
+    const logged: LoggedCall<A, E> = { exit, reference };
     return logged;
   });

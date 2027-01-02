@@ -30,6 +30,7 @@ const workerIds = [
   "McpServer",
   "OAuthRenewals",
   "WebhookOverflow",
+  "YouTubeShare",
 ];
 const workerNameLength = 54;
 const destinationsPerPage = 20;
@@ -39,6 +40,7 @@ const recordKinds: Readonly<Record<string, "removed" | "kept" | "planetscale">> 
     [
       ...workerIds,
       "AppWorkflows",
+      "OrganizationEmails",
       "OrganizationRemoval",
       "Provisioning",
       "V1Import",

@@ -23,21 +23,10 @@ import {
   type GateReport,
   type StepResult,
 } from "../../contracts/gate.ts";
-import { isProofCode, verdictTargetMs } from "../../contracts/gate-paths.ts";
-import { attemptOf } from "./attempt-clock.ts";
-import { testChangeRelation } from "./change-relation.ts";
-import { machineHistoryFile } from "./plan.ts";
-import { clipText, CommitSha, ContractDiff, type Check } from "../../contracts/proof-manifest.ts";
-import { buildBundle } from "../proof-build.ts";
+import { isProofCode } from "../../contracts/gate-paths.ts";
+import { ContractDiff } from "../../contracts/proof-manifest.ts";
 import { contractDiff, git } from "../proof-git.ts";
-import {
-  evidenceNotStoredDescription,
-  evidenceNotStoredDetail,
-  markNoVerdict,
-  markPending,
-  notStoredStatusFile,
-  publishGateBundle,
-} from "../proof-publish.ts";
+import { markPending } from "../proof-publish.ts";
 import { localContext, resolveCommits, type ForgeContext } from "./forge.ts";
 import {
   githubAnnotation,
@@ -45,12 +34,10 @@ import {
   githubGroup,
   githubOutputs,
   githubSummary,
-  githubTimeline,
   isGithubActions,
-  jobErrorOf,
 } from "./forge-github.ts";
 import { testRoots, workingTree, workspaceGraph } from "./inputs.ts";
-import { assembleJourneyEvidence, manifestPlanOf } from "./journey-evidence.ts";
+import { packPassedEvidence, passedEvidenceDays, roundPassed } from "./passed-evidence.ts";
 import {
   journeyStepId,
   journeyStepResult,
@@ -60,20 +47,8 @@ import {
   tailOf,
 } from "./journeys.ts";
 import { makeKnownStore } from "./known.ts";
-import { noVerdictTitles } from "../../contracts/verdict.ts";
-import { noVerdictStatusOf } from "../proof-comment.ts";
-import { measuredMachineCosts, recordMachineRun, type MachineHistory } from "./machine-costs.ts";
-import { noVerdictMessage, noVerdictOf, type MissingMachine } from "./no-verdict.ts";
-import {
-  blocks,
-  inputsNoteOf,
-  lateCause,
-  manifestGateOf,
-  renderMarkdown,
-  renderText,
-  stepPassed,
-  verdictOf,
-} from "./report.ts";
+import type { MissingMachine } from "./no-verdict.ts";
+import { blocks, renderMarkdown, renderText, stepPassed, verdictOf } from "./report.ts";
 import { runSteps } from "./run.ts";
 import { flakeEventOf, renderFlakeEvent, type FlakeEvent } from "./watch.ts";
 import { gateSteps, stepsOfGroup } from "./steps.ts";
@@ -183,15 +158,8 @@ const sharedFlags = {
   baseRef: Flag.String("base-ref").pipe(Flag.withDefault("origin/main")),
 };
 
-export const proofStatusPostedFile = "proof-status-posted";
-
 export const evidenceIncompleteLine = (names: ReadonlyArray<string>) =>
   `GitHub could not return the evidence of ${names.length} journey machine${names.length === 1 ? "" : "s"} (${names.join(", ")}), each after its own retries and a second pass; the proof is stored with every other machine's evidence, and the journeys of these machines show as evidence missing.`;
-
-const rerunNote = (attempt: number) =>
-  attempt <= 1
-    ? ""
-    : ` This is attempt ${attempt}, and every report artifact is named for the attempt that made it, so only jobs that ran in this attempt report into it. After "re-run failed jobs" the jobs that had passed did not run again: use "re-run all jobs".`;
 
 const markProofPending = (context: ForgeContext, head: string) =>
   Effect.gen(function* () {
@@ -464,6 +432,11 @@ const journeysCommand = Command.make(
       };
       yield* writeReport(out, report);
       yield* announce(report, yield* isGithubActions);
+      if ((yield* isGithubActions) && roundPassed(report)) {
+        const passed = yield* fs.makeTempDirectory({ prefix: "gate-passed-evidence-" });
+        yield* Effect.sync(() => packPassedEvidence({ from: out, to: passed, plan }));
+        yield* githubOutputs({ evidence: passed, "evidence-days": String(passedEvidenceDays) });
+      }
       if (report.verdict === "fail") process.exitCode = 1;
     }),
 ).pipe(
@@ -471,23 +444,6 @@ const journeysCommand = Command.make(
     "Build the change and run this machine's planned journeys on it, in the pinned browser image.",
   ),
 );
-
-const readReports = (directory: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const reports: Array<{ readonly report: GateReport; readonly directory: string }> = [];
-    for (const entry of yield* fs.readDirectory(directory, { recursive: true })) {
-      const file = path.join(directory, entry);
-      const name = path.basename(entry);
-      if (name === "report.json" && !entry.includes(`evidence${path.sep}`))
-        reports.push({
-          report: yield* Schema.decodeUnknownEffect(GateReportJson)(yield* fs.readFileString(file)),
-          directory: path.dirname(file),
-        });
-    }
-    return reports;
-  });
 
 const missingStep = (id: string, title: string): StepResult => ({
   id: Schema.decodeSync(StepId)(id),
@@ -553,371 +509,7 @@ export const mergeReports = (reports: ReadonlyArray<GateReport>, plan: GatePlan 
   return { report, missing, missingMachines, failedElsewhere };
 };
 
-const checksOf = (report: GateReport, url: string): ReadonlyArray<Check> =>
-  report.steps.map((step) => ({
-    name: step.title,
-    status: stepPassed(step)
-      ? "passed"
-      : step.outcome === "not-run" || !blocks(step)
-        ? "skipped"
-        : "failed",
-    durationMs: step.durationMs,
-    url,
-  }));
-
-const recordKnown = (known: string, report: GateReport, harnessKey?: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    yield* fs.makeDirectory(path.join(known, "journeys"), { recursive: true });
-    for (const run of report.journeys ?? [])
-      for (const outcome of run.outcomes.filter((candidate) => candidate.status === "passed"))
-        yield* fs.writeFileString(
-          path.join(known, "journeys", `${outcome.journey}.json`),
-          JSON.stringify({ journey: outcome.journey, durationMs: outcome.durationMs }),
-        );
-    if (report.timeline !== undefined) {
-      const historyFile = path.join(known, machineHistoryFile);
-      const earlier: MachineHistory = (yield* fs.exists(historyFile))
-        ? JSON.parse(yield* fs.readFileString(historyFile))
-        : {};
-      const now = measuredMachineCosts({ timeline: report.timeline, runs: report.journeys ?? [] });
-      yield* fs.writeFileString(
-        historyFile,
-        JSON.stringify(recordMachineRun(earlier, now, harnessKey)),
-      );
-    }
-  });
-
-const finish = Command.make(
-  "finish",
-  {
-    reports: Flag.Directory("reports", { mustExist: true }),
-    out: Flag.String("out"),
-    evidenceMissing: Flag.Boolean("evidence-missing").pipe(Flag.withDefault(false)),
-    evidenceIncomplete: Flag.String("evidence-incomplete").pipe(Flag.optional),
-    plan: Flag.String("plan").pipe(Flag.optional),
-    known: Flag.String("known").pipe(Flag.optional),
-    publish: Flag.Boolean("publish").pipe(Flag.withDefault(false)),
-  },
-  (flags) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const found = yield* readReports(flags.reports);
-      if (found.length === 0) {
-        yield* Console.log(
-          `gate: no step reports arrived; a step job did not finish. See the run's jobs.${rerunNote(attemptOf(process.env))}`,
-        );
-        process.exitCode = 1;
-        return;
-      }
-      const planFile = Option.getOrUndefined(flags.plan);
-      const plan = planFile === undefined ? undefined : yield* readPlan(planFile);
-      const merged = mergeReports(
-        found.map((entry) => entry.report),
-        plan,
-      );
-      const github = yield* isGithubActions;
-      const timeline = github
-        ? yield* githubTimeline.pipe(
-            Effect.tapError((error) => Console.log(`gate: ${error.message}`)),
-            Effect.option,
-          )
-        : Option.none();
-      const incompleteFile = Option.getOrUndefined(flags.evidenceIncomplete);
-      const notDownloaded =
-        incompleteFile === undefined
-          ? []
-          : (yield* fs.readFileString(incompleteFile))
-              .split("\n")
-              .map((line) => line.trim())
-              .filter((line) => line !== "");
-      if (notDownloaded.length > 0 && github)
-        yield* Console.log(
-          `::warning title=Evidence incomplete::${evidenceIncompleteLine(notDownloaded)}`,
-        );
-      const thisRun = github ? (yield* githubContext).run : undefined;
-      const tests = merged.report.tests;
-      let report: GateReport = {
-        ...merged.report,
-        ...(tests === undefined || plan === undefined
-          ? {}
-          : {
-              tests: {
-                ...tests,
-                failures: tests.failures.map((failure) => {
-                  const change = testChangeRelation({
-                    file: failure.file,
-                    changedFiles: plan.changedFiles,
-                    workspaces: plan.workspaces ?? [],
-                  });
-                  return change === undefined ? failure : { ...failure, change };
-                }),
-              },
-            }),
-        ...(notDownloaded.length === 0 ? {} : { evidenceNotDownloaded: notDownloaded }),
-        ...(thisRun === undefined ? {} : { run: thisRun }),
-        ...(Option.isSome(timeline) ? { timeline: timeline.value } : {}),
-      };
-      const unprepared = noVerdictOf({
-        missing: merged.missingMachines,
-        timeline: Option.getOrUndefined(timeline),
-        failedElsewhere: merged.failedElsewhere,
-      });
-      if (unprepared !== undefined) {
-        const errors = new Map<string, string>();
-        for (const machine of unprepared) {
-          if (machine.id === undefined) continue;
-          const error = yield* jobErrorOf(machine.id).pipe(
-            Effect.tapError((failure) =>
-              Console.log(
-                `gate: the error of "${machine.job}" could not be read: ${String(failure)}`,
-              ),
-            ),
-            Effect.option,
-          );
-          if (Option.isSome(error) && error.value !== undefined)
-            errors.set(machine.job, error.value.split("\n")[0]!.slice(0, 300));
-        }
-        const message = noVerdictMessage({
-          commit: plan?.commits.tested ?? "",
-          unprepared,
-          errors,
-        });
-        yield* fs.makeDirectory(flags.out, { recursive: true });
-        yield* fs.writeFileString(path.join(flags.out, "no-verdict.txt"), message);
-        yield* fs.writeFileString(
-          path.join(flags.out, "no-verdict-status.txt"),
-          noVerdictStatusOf(message),
-        );
-        if (github) {
-          yield* Console.log(`::error title=${noVerdictTitles.notRun}::${message}`);
-          yield* githubSummary(`### gate: no verdict\n\n${message}`);
-        } else yield* Console.log(message);
-        const context = github ? yield* githubContext : undefined;
-        const token = yield* Config.Redacted("GITHUB_TOKEN").pipe(Config.option);
-        if (
-          flags.publish &&
-          plan !== undefined &&
-          context?.subject !== undefined &&
-          context.run !== undefined &&
-          Option.isSome(token)
-        )
-          yield* markNoVerdict({
-            subject: context.subject,
-            head: plan.commits.head,
-            runUrl: context.run.url,
-            message,
-            access: {
-              repository: yield* Config.NonEmptyString("GITHUB_REPOSITORY"),
-              token: token.value,
-              apiUrl: yield* Config.NonEmptyString("GITHUB_API_URL").pipe(
-                Config.withDefault("https://api.github.com"),
-              ),
-            },
-          }).pipe(
-            Effect.andThen(
-              fs.writeFileString(path.join(flags.out, proofStatusPostedFile), plan.commits.head),
-            ),
-            Effect.catch((error) =>
-              Console.log(
-                `::warning title=The no-verdict status could not be posted::${String(error).replaceAll("\n", " ")}`,
-              ),
-            ),
-          );
-        yield* writeReport(flags.out, {
-          ...report,
-          noVerdict: { cause: "machines not prepared", detail: message },
-        });
-        const knownHere = Option.getOrUndefined(flags.known);
-        if (knownHere !== undefined)
-          yield* recordKnown(path.resolve(knownHere), report, plan?.journeys.harnessKey);
-        process.exitCode = 1;
-        return;
-      }
-      if (merged.missing.length > 0)
-        yield* Console.log(
-          `gate: the ${merged.missing.join(", ")} job sent no report, so the gate fails.${rerunNote(attemptOf(process.env))}`,
-        );
-      const known = Option.getOrUndefined(flags.known);
-      if (known !== undefined)
-        yield* recordKnown(path.resolve(known), report, plan?.journeys.harnessKey);
-      const context = github ? yield* githubContext : undefined;
-      const runUrl = context?.run?.url ?? "";
-      const evidence = path.join(flags.out, "..", "gate-evidence");
-      yield* fs.remove(evidence, { recursive: true, force: true });
-      yield* fs.makeDirectory(evidence, { recursive: true });
-      if (plan !== undefined) {
-        yield* Effect.sync(() =>
-          assembleJourneyEvidence({
-            plan,
-            reports: flags.reports,
-            out: evidence,
-            runs: report.journeys ?? [],
-            checks: checksOf(report, runUrl),
-          }),
-        );
-      } else {
-        yield* fs.writeFileString(
-          path.join(evidence, "plan.json"),
-          JSON.stringify({ features: [], items: [] }),
-        );
-        yield* fs.writeFileString(
-          path.join(evidence, "checks.json"),
-          JSON.stringify(checksOf(report, runUrl)),
-        );
-      }
-      yield* fs.makeDirectory(flags.out, { recursive: true });
-      const late =
-        report.timeline === undefined
-          ? undefined
-          : lateCause({
-              timeline: report.timeline,
-              decidedAt: yield* Clock.currentTimeMillis,
-              limitMs: verdictTargetMs,
-            });
-      if (late !== undefined) {
-        report = { ...report, late };
-        if (github)
-          yield* Console.log(`::warning title=The verdict is late::${late.replaceAll("\n", " ")}`);
-      }
-      const inputs = report.timeline === undefined ? undefined : inputsNoteOf(report.timeline);
-      if (inputs !== undefined) {
-        report = { ...report, inputs };
-        if (github) yield* Console.log(`::warning title=Machine inputs::${inputs}`);
-      }
-      yield* writeReport(flags.out, report);
-      yield* announce(report, github);
-      if (report.timeline !== undefined) {
-        report = {
-          ...report,
-          timeline: {
-            ...report.timeline,
-            verdictPostedAt: DateTime.formatIso(yield* DateTime.now),
-          },
-        };
-        yield* writeReport(flags.out, report);
-      }
-      if (flags.publish && flags.evidenceMissing) {
-        report = {
-          ...report,
-          proof: {
-            stored: false,
-            cause: "the forge could not return the evidence",
-            detail: evidenceNotStoredDetail,
-          },
-        };
-        yield* writeReport(flags.out, report);
-        yield* fs.writeFileString(
-          path.join(flags.out, notStoredStatusFile),
-          evidenceNotStoredDescription,
-        );
-        yield* Console.log(`::error title=Proof not stored::${evidenceNotStoredDescription}`);
-        yield* githubSummary(`\n### Proof not stored\n\n- ${evidenceNotStoredDescription}\n`);
-        process.exitCode = 1;
-      } else if (flags.publish && context !== undefined) {
-        let diff: ContractDiff | undefined;
-        for (const entry of found) {
-          const file = path.join(entry.directory, "contract-diff.json");
-          if (diff === undefined && (yield* fs.exists(file)))
-            diff = yield* Schema.decodeUnknownEffect(ContractDiffJson)(
-              yield* fs.readFileString(file),
-            );
-        }
-        const run = context.run;
-        if (context.subject !== undefined && run !== undefined && diff !== undefined) {
-          const bundle = path.join(flags.out, "..", "gate-bundle");
-          yield* fs.remove(bundle, { recursive: true, force: true });
-          const repository = yield* Config.NonEmptyString("GITHUB_REPOSITORY");
-          const manifest = yield* buildBundle({
-            evidenceDirectory: evidence,
-            outputDirectory: bundle,
-            repositoryDirectory: flags.out,
-            repository,
-            subject: context.subject,
-            commits: {
-              head: Schema.decodeSync(CommitSha)(report.commits.head),
-              base: Schema.decodeSync(CommitSha)(report.commits.base),
-              tested: Schema.decodeSync(CommitSha)(report.commits.tested),
-            },
-            run: {
-              id: run.id,
-              attempt: run.attempt,
-              event: run.event,
-              ref: run.ref,
-              workflowRef: yield* Config.NonEmptyString("GITHUB_WORKFLOW_REF"),
-              url: run.url,
-            },
-            contract: { computed: diff },
-            gate: manifestGateOf(report),
-            ...(plan === undefined
-              ? {}
-              : { plan: manifestPlanOf(plan), reports: { gate: report, plan } }),
-          });
-          const oidcUrl = yield* Config.String("ACTIONS_ID_TOKEN_REQUEST_URL").pipe(Config.option);
-          const oidcToken = yield* Config.Redacted("ACTIONS_ID_TOKEN_REQUEST_TOKEN").pipe(
-            Config.option,
-          );
-          const published = yield* publishGateBundle({
-            directory: bundle,
-            oidcRequest:
-              Option.isSome(oidcUrl) && Option.isSome(oidcToken)
-                ? { url: oidcUrl.value, token: oidcToken.value }
-                : undefined,
-            access: {
-              repository,
-              token: yield* Config.Redacted("GITHUB_TOKEN"),
-              apiUrl: yield* Config.NonEmptyString("GITHUB_API_URL").pipe(
-                Config.withDefault("https://api.github.com"),
-              ),
-            },
-          });
-          yield* Console.log(
-            `proof: ${manifest.verdict}, ${published.stored ? `stored at ${published.viewer}` : `NOT stored (${published.notStored})`}; status ${published.statusProblem === undefined ? "posted" : `NOT posted (${published.statusProblem})`}; comment ${published.comment}; ${published.githubCalls} GitHub calls; comment updated after ${published.millisecondsToCommentUpdated} ms`,
-          );
-          yield* githubSummary(
-            `\n### Proof ${manifest.verdict}\n\n- ${published.stored ? `Stored. Viewer: ${published.viewer}` : `Not stored: ${published.notStored}`}\n- Status: ${published.statusProblem === undefined ? "posted" : `could not be posted: ${published.statusProblem}`}\n- Comment: ${published.commentProblem === undefined ? published.comment : `could not be written: ${published.commentProblem}`}\n- GitHub API calls: ${published.githubCalls}\n`,
-          );
-          report = {
-            ...report,
-            proof:
-              published.notStored === undefined
-                ? { stored: true }
-                : {
-                    stored: false,
-                    cause: "the store refused or failed",
-                    detail: clipText(published.notStored),
-                  },
-          };
-          yield* writeReport(flags.out, report);
-          if (published.statusProblem === undefined)
-            yield* fs.writeFileString(
-              path.join(flags.out, proofStatusPostedFile),
-              manifest.commits.head,
-            );
-          for (const [what, problem] of [
-            ["The proof status could not be posted", published.statusProblem],
-            ["The proof comment could not be written", published.commentProblem],
-          ] as const)
-            if (problem !== undefined) {
-              yield* Console.log(`::error title=${what}::${problem.replaceAll("\n", " ")}`);
-              process.exitCode = 1;
-            }
-        } else
-          yield* Console.log(
-            "proof: nothing to publish for this event (no pull request, rehearsal or default-branch target).",
-          );
-      }
-      if (report.verdict === "fail") process.exitCode = 1;
-    }),
-).pipe(
-  Command.withDescription(
-    "Merge the reports of one run into the gate's verdict, assemble the journeys' evidence, and publish it as proof.",
-  ),
-);
-
 export const gateCommand = Command.make("gate").pipe(
-  Command.withDescription("The one result a pull request must pass."),
-  Command.withSubcommands([run, watch, journeysCommand, finish]),
+  Command.withDescription("Run groups of checks, tests and journeys."),
+  Command.withSubcommands([run, watch, journeysCommand]),
 );

@@ -3,10 +3,13 @@ import { property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
 import {
   answerThrough,
+  fileOf,
+  hardlyPackable,
   manyTools,
   originalsWhileSharing,
   readBothWays,
   savedInPieces,
+  toolCalls,
 } from "../testing/large-answers.ts";
 import declarations from "./large-answers.verifies.ts";
 
@@ -79,6 +82,7 @@ tests(declarations, {
         );
         expect(answer.sent).toBe(chars < 1_000_000 ? "text" : form);
         expect(answer.value).toEqual(value);
+        if (chars > 8_000_000) expect(answer.packedLeft).toBe(0);
       }),
     {
       runs: 4,
@@ -88,6 +92,55 @@ tests(declarations, {
         "large, packed whole": { chars: 1_200_000, form: "body" },
       },
     },
+  ),
+  "tool-answers-go-by-their-size": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const answers = [
+          { value: "x".repeat(999_000), steps: ["text"] },
+          { value: "漢".repeat(499_000), steps: ["text"] },
+          { value: "漢".repeat(500_001), steps: ["asked", "parts"] },
+          { value: "\ufeff".repeat(1_200_000), steps: ["asked", "parts"] },
+          { value: ["x".repeat(17_000_000), "漢"], steps: ["text", "asked"] },
+          { value: hardlyPackable(1_200_000), steps: ["text", "asked"] },
+        ];
+        for (const { value, steps } of answers)
+          for (const server of ["new", "before"] as const) {
+            const call = yield* toolCalls(value, server);
+            const answer = yield* call.answer;
+            expect(JSON.stringify(answer) === JSON.stringify(value)).toBe(true);
+            expect(call.steps).toEqual(
+              server === "new" ? steps : steps.length === 1 ? ["text"] : ["text", "asked"],
+            );
+          }
+      }),
+    { runs: 1 },
+  ),
+  "large-tool-answers-wait-where-they-are-made": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const file = fileOf(20_000_000);
+        const call = toolCalls(file, "new");
+        const waiting = [yield* call, yield* call, yield* call];
+        for (const { asked, steps } of waiting) {
+          expect(yield* asked).toBe(file.length + 22);
+          expect(steps).toEqual(["asked"]);
+        }
+        const oneMore = yield* call;
+        yield* oneMore.asked;
+        expect(oneMore.steps).toEqual(["parts", "asked"]);
+        for (const { answer, steps } of waiting) {
+          expect((yield* answer) === file).toBe(true);
+          expect(steps).toEqual(["asked", "parts"]);
+        }
+        const next = yield* call;
+        yield* next.asked;
+        expect(next.steps).toEqual(["asked"]);
+        for (const { answer } of [oneMore, next]) expect((yield* answer) === file).toBe(true);
+      }),
+    { runs: 1 },
   ),
   "saved-in-pieces": property(
     { tools: between(0, 60), definitions: between(0, 4), words: between(0, 2_000) },

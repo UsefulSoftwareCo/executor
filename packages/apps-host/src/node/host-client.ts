@@ -9,6 +9,7 @@ import {
   PINS_HEADER,
   type CallPins,
   buildOwnerHeader,
+  leanBuildHeader,
   HostPaths,
   PLATFORM_STOP_HEADER,
   HOST_FAILURE_HEADER,
@@ -21,6 +22,7 @@ import {
   type RecordsRequest,
   type BuildOutcome,
   type PreparedBuild,
+  type AppRemoval,
   type RunningBuild,
   type StoredBuild,
 } from "../contracts/host-api.ts";
@@ -36,7 +38,9 @@ import {
   type CallerIdentity,
   type Result,
 } from "../../../apps-next/src/contract.ts";
+import type { GivenBack } from "../contracts/capability-paths.ts";
 import { AppsHostUnavailable } from "../contracts/errors.ts";
+import { buildOutOfMemory } from "@executor-js/sdk/core";
 
 export interface AppsHost {
   readonly build: (
@@ -63,7 +67,8 @@ export interface AppsHost {
     build: string,
     owner: string,
   ) => Effect.Effect<Result<PreparedBuild>, AppsHostUnavailable>;
-  readonly remove: (app: string) => Effect.Effect<void, AppsHostUnavailable>;
+  readonly remove: (app: string) => Effect.Effect<boolean | undefined, AppsHostUnavailable>;
+  readonly giveBack: (app: string) => Effect.Effect<Result<GivenBack>, AppsHostUnavailable>;
   readonly touch: (app: string) => Effect.Effect<void, AppsHostUnavailable>;
   readonly icon: (
     src: string,
@@ -212,7 +217,7 @@ export interface FileStore {
     url: URL,
     request: HttpServerRequest.HttpServerRequest,
   ) => Effect.Effect<HttpServerResponse.HttpServerResponse, unknown>;
-  readonly removeApp: (app: string) => Effect.Effect<void, unknown>;
+  readonly removeApp: (app: string) => Effect.Effect<boolean, unknown>;
 }
 
 export interface HostStores {
@@ -232,6 +237,12 @@ export interface HostTransport {
   readonly secret: string;
   readonly send: (request: Request) => Promise<Response>;
   readonly socket: (url: URL, headers: Readonly<Record<string, string>>) => HostSocket;
+  readonly stoppedForMemory?: ((cause: unknown, lean: boolean) => boolean) | undefined;
+}
+
+interface Unanswered {
+  readonly error: AppsHostUnavailable;
+  readonly cause?: unknown;
 }
 
 const VENDOR_GRACE_MS = 10 * 60_000;
@@ -336,7 +347,11 @@ export const makeAppsHost = (transport: HostTransport, stores: HostStores): Apps
           ? `${String(cause)} (${String(cause.cause)})`
           : String(cause),
     });
-  const post = <A>(pathname: string, body: unknown, extra: Readonly<Record<string, string>> = {}) =>
+  const request = <A>(
+    pathname: string,
+    body: unknown,
+    extra: Readonly<Record<string, string>> = {},
+  ): Effect.Effect<A, Unanswered> =>
     Effect.gen(function* () {
       const started = Date.now();
       const waited = () => `${Date.now() - started} ms`;
@@ -350,29 +365,65 @@ export const makeAppsHost = (transport: HostTransport, stores: HostStores): Apps
               body: JSON.stringify(body),
             }),
           ),
-        catch: (cause) =>
-          new AppsHostUnavailable({
+        catch: (cause) => ({
+          cause,
+          error: new AppsHostUnavailable({
             message: `The app host did not answer ${pathname} (waited ${waited()}): ${String(cause)}`,
           }),
+        }),
       });
       if (!response.ok) {
         const text = yield* Effect.promise(() => response.text().catch(() => ""));
-        return yield* new AppsHostUnavailable({
-          message: `The app host answered ${response.status} to ${pathname} after ${waited()}${text === "" ? "" : `: ${text.slice(0, 1_000)}`}`,
+        return yield* Effect.fail({
+          error: new AppsHostUnavailable({
+            message: `The app host answered ${response.status} to ${pathname} after ${waited()}${text === "" ? "" : `: ${text.slice(0, 1_000)}`}`,
+          }),
         });
       }
       return yield* Effect.tryPromise({
         try: () => response.json() as Promise<A>,
-        catch: (cause) =>
-          new AppsHostUnavailable({
+        catch: (cause) => ({
+          cause,
+          error: new AppsHostUnavailable({
             message: `The app host's answer to ${pathname} after ${waited()} was not JSON: ${String(cause)}`,
           }),
+        }),
       });
-    }).pipe(
-      Effect.tapError((error) =>
-        Effect.logError("The app host failed a request", { path: pathname, reason: error.message }),
+    });
+  const logged = (pathname: string, error: AppsHostUnavailable) =>
+    Effect.logError("The app host failed a request", { path: pathname, reason: error.message });
+  const reported =
+    (pathname: string) =>
+    ({ error }: Unanswered) =>
+      Effect.andThen(logged(pathname, error), Effect.fail(error));
+  const post = <A>(pathname: string, body: unknown) =>
+    request<A>(pathname, body).pipe(Effect.catch(reported(pathname)));
+  const build: AppsHost["build"] = (files, owner) => {
+    const compile = (lean: boolean) =>
+      request<BuildOutcome>(HostPaths.compile, files, {
+        [buildOwnerHeader]: owner,
+        ...(lean ? { [leanBuildHeader]: "true" } : {}),
+      });
+    const outOfMemory = (lean: boolean) => (unanswered: Unanswered) =>
+      transport.stoppedForMemory?.(unanswered.cause, lean) === true;
+    return compile(false).pipe(
+      Effect.catchIf(outOfMemory(false), ({ error }) =>
+        Effect.logWarning("A build ran out of memory and is tried once more, without a preview", {
+          reason: error.message,
+        }).pipe(
+          Effect.andThen(Effect.annotateCurrentSpan("build.memory_retry", true)),
+          Effect.andThen(compile(true)),
+          Effect.catchIf(outOfMemory(true), (again) =>
+            Effect.as(logged(HostPaths.compile, again.error), {
+              ok: false,
+              error: { reason: "BuildFailed", message: buildOutOfMemory, outOfMemory: true },
+            } satisfies BuildOutcome),
+          ),
+        ),
       ),
+      Effect.catch(reported(HostPaths.compile)),
     );
+  };
   const stoppedByThePlatform = async (response: Response): Promise<Response> => {
     if (response.headers.get(HOST_FAILURE_HEADER) !== null) {
       const failed = (await response.json().catch(() => ({}))) as { readonly message?: unknown };
@@ -502,8 +553,7 @@ export const makeAppsHost = (transport: HostTransport, stores: HostStores): Apps
     );
   };
   return {
-    build: (files, owner) =>
-      post<BuildOutcome>(HostPaths.compile, files, { [buildOwnerHeader]: owner }),
+    build,
     storeBuild: (build, stored) =>
       Schema.encodeEffect(StoredBuildJson)(stored).pipe(
         Effect.flatMap((content) => stores.builds.put(build, content)),
@@ -529,14 +579,14 @@ export const makeAppsHost = (transport: HostTransport, stores: HostStores): Apps
     deploy: (app, build, owner) =>
       post<Result<PreparedBuild>>(HostPaths.deploy(app), { build, owner }),
     remove: (app) =>
-      post<Result<null>>(HostPaths.remove(app), {}).pipe(
-        Effect.flatMap((removed) =>
-          removed.ok
-            ? Effect.void
-            : Effect.fail(new AppsHostUnavailable({ message: removed.error.message })),
+      post<Result<AppRemoval | null>>(HostPaths.remove(app), {}).pipe(
+        Effect.flatMap((answer) =>
+          answer.ok
+            ? Effect.succeed(answer.value?.removed)
+            : Effect.fail(new AppsHostUnavailable({ message: answer.error.message })),
         ),
-        Effect.asVoid,
       ),
+    giveBack: (app) => post<Result<GivenBack>>(HostPaths.giveBack(app), {}),
     touch: (app) => post<unknown>(HostPaths.touch(app), {}).pipe(Effect.asVoid),
     icon: (src) =>
       post<

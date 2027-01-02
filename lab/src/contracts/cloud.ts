@@ -60,6 +60,7 @@ export class CloudStartFailed extends Schema.TaggedError<CloudStartFailed>()("Cl
     "postgres",
     "spawn",
     "plan-failed",
+    "part-failed",
     "exited",
     "hung",
   ]),

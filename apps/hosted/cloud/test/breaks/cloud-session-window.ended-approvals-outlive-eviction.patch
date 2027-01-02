@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/mcp-interaction-store.ts b/apps/hosted/cloud/src/infrastructure/mcp-interaction-store.ts
+--- a/apps/hosted/cloud/src/infrastructure/mcp-interaction-store.ts
++++ b/apps/hosted/cloud/src/infrastructure/mcp-interaction-store.ts
+@@ -38,7 +38,7 @@ export const mcpInteractionStore = (
+       const record = decodeRecord(value);
+       if (record._tag === "None" || at - record.value.expiresAt > retention) kv.delete(name);
+       else if (record.value.end !== undefined || record.value.expiresAt <= at)
+-        over.push({ name, endedAt: endOf(record.value) });
++        over.push({ name, endedAt: record.value.expiresAt });
+     }
+     over.sort((a, b) => b.endedAt - a.endedAt);
+     for (const { name } of over.slice(kept)) kv.delete(name);

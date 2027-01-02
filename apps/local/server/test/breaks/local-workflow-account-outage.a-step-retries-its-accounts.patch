@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/workerd-entry.ts b/packages/sdk/src/implementation/workerd-entry.ts
+--- a/packages/sdk/src/implementation/workerd-entry.ts
++++ b/packages/sdk/src/implementation/workerd-entry.ts
+@@ -581,7 +581,6 @@
+                   nativeStep.do(name, options, () =>
+                     Effect.runPromise(
+                       work().pipe(
+-                        Effect.mapError((error) => stepFailure(options, error)),
+                         Effect.catch((error) =>
+                           Effect.die(
+                             error.retryable

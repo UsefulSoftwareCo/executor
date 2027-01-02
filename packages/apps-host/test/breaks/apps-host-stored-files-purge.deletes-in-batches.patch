@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/stores/r2-files.ts b/packages/apps-host/src/stores/r2-files.ts
+--- a/packages/apps-host/src/stores/r2-files.ts
++++ b/packages/apps-host/src/stores/r2-files.ts
+@@ -543,7 +543,7 @@ export const r2FileStore = (bucket: R2FilesBucketLike, limits: FileLimits): File
+         if (ended && found === 0) return true;
+         if (ended) found = 0;
+       }
+-      return false;
++      return true;
+     });
+ 
+   const handle = (

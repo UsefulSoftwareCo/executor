@@ -1,6 +1,8 @@
-import { Effect, Layer, Redacted, Schema } from "effect";
+import { readFile } from "node:fs/promises";
+import { Clock, Duration, Effect, Layer, Redacted, Schema } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { FetchHttpClient, HttpClient } from "effect/http";
+import { TestClock } from "effect/testing";
 import { pgliteLayer } from "fumadb-effect/pglite";
 import {
   isFirstPartyGrant,
@@ -15,15 +17,18 @@ import { database } from "../src/implementation/database.ts";
 import { hostCrypto } from "../src/implementation/host-crypto.ts";
 import { makeOAuth } from "../src/implementation/oauth.ts";
 import { makeExecutorStorage } from "../src/implementation/storage.ts";
+import { stalledStatus } from "./renewal-stall.ts";
 
 const Input = Schema.fromJsonString(
   Schema.Struct({
     data: Schema.String,
+    emptyCluster: Schema.String,
     vendor: Schema.String,
     relay: Schema.String,
     seed: Schema.Boolean,
     sends: Schema.Boolean,
     rejections: Schema.Int,
+    later: Schema.Int,
   }),
 );
 
@@ -31,28 +36,41 @@ const account = AccountId.make("acc_renewed");
 const owner = OwnerId.make("organization:one");
 const provider = ProviderId.make("prv_vendor");
 
-const relayed = (origin: string, sends: boolean): OAuthRenewals => {
+const pollMs = 100;
+const stalled = Symbol("stalled");
+const relayed = (origin: string, sends: boolean, clock: TestClock.TestClock): OAuthRenewals => {
+  const outwaited = Effect.gen(function* () {
+    for (let second = 0; second < 60; second++) yield* clock.adjust("1 second");
+    return yield* Effect.die("The renewal still waits for a stalled relay after a minute.");
+  });
+  const ask = async (path: string, body: unknown) => {
+    const response = await fetch(`${origin}${path}`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    return response.status === stalledStatus ? stalled : ((await response.json()) as unknown);
+  };
   const post = (path: string, body: unknown) =>
-    fetch(`${origin}${path}`, { method: "POST", body: JSON.stringify(body) }).then((response) =>
-      response.json(),
+    Effect.tryPromise(() => ask(path, body)).pipe(
+      Effect.flatMap((answer) => (answer === stalled ? outwaited : Effect.succeed(answer))),
     );
   return {
     sends,
-    reach: (id) => Effect.tryPromise(() => post("/reach", { id })).pipe(Effect.asVoid),
+    reach: (id) => post("/reach", { id }).pipe(Effect.asVoid),
     exchange: ({ id, key, request }) =>
-      Effect.tryPromise(async () => {
-        const answer = (await post("/exchange", { id, key: [...key], request })) as Omit<
-          OAuthRenewalAnswer,
-          "body"
-        > & { readonly body: ReadonlyArray<number> };
-        return { ...answer, body: Uint8Array.from(answer.body) };
-      }),
-    settle: (renewal) => Effect.tryPromise(() => post("/settle", renewal)).pipe(Effect.asVoid),
+      post("/exchange", { id, key: [...key], request }).pipe(
+        Effect.map((received) => {
+          const answer = received as Omit<OAuthRenewalAnswer, "body"> & {
+            readonly body: ReadonlyArray<number>;
+          };
+          return { ...answer, body: Uint8Array.from(answer.body) };
+        }),
+      ),
+    settle: (renewal) => post("/settle", renewal).pipe(Effect.asVoid),
   };
 };
 
-const main = Effect.gen(function* () {
-  const input = yield* Schema.decodeUnknownEffect(Input)(process.argv[2]);
+const renew = Effect.fnUntraced(function* (input: typeof Input.Type, clock: TestClock.TestClock) {
   const storage = yield* makeExecutorStorage({ provider: "postgresql" });
   const db = database(storage);
   const credentials = yield* aesGcmCredentials(
@@ -121,7 +139,7 @@ const main = Effect.gen(function* () {
     httpClient: yield* HttpClient.HttpClient,
     clientName: "Executor",
     urlPolicy: { allowPrivateHosts: true, allowLoopbackHttp: true } as never,
-    renewals: relayed(input.relay, input.sends),
+    renewals: relayed(input.relay, input.sends, clock),
   });
   const stored = yield* db.findFirst("accounts", { where: (b) => b("id", "=", account) });
   if (stored === null) return yield* Effect.die("the account is missing");
@@ -154,23 +172,39 @@ const main = Effect.gen(function* () {
     access: grant.fields["access_token"],
     refresh: grant.refreshToken,
   };
-}).pipe(
-  Effect.catch((error) => Effect.succeed({ failed: String((error as { _tag?: string })._tag) })),
-  Effect.flatMap((result) =>
-    Effect.sync(() => process.stdout.write(`result:${JSON.stringify(result)}\n`)),
-  ),
-);
+});
 
-const { data } = JSON.parse(process.argv[2] ?? "{}") as { readonly data: string };
+const input = Schema.decodeUnknownSync(Input)(process.argv[2]);
+const main = Effect.gen(function* () {
+  const started = (yield* TestClock.withLive(Clock.currentTimeMillis)) + input.later;
+  yield* TestClock.setTime(started);
+  const clock = yield* TestClock.testClockWith(Effect.succeed);
+  const result = yield* renew(input, clock).pipe(
+    Effect.catch((error) => Effect.succeed({ failed: String((error as { _tag?: string })._tag) })),
+    Effect.provideService(Clock.Clock, {
+      ...clock,
+      sleep: (duration) =>
+        Duration.toMillis(duration) <= pollMs
+          ? clock.withLive(Effect.sleep(duration))
+          : clock.sleep(duration),
+    }),
+  );
+  const waited = (yield* Clock.currentTimeMillis) - started;
+  process.stdout.write(`result:${JSON.stringify({ result, waited })}\n`);
+});
+
+const cluster = input.seed
+  ? { loadDataDir: new Blob([await readFile(input.emptyCluster)]) }
+  : undefined;
 await Effect.runPromise(
   main.pipe(
     Effect.provide(
       Layer.mergeAll(
-        pgliteLayer({ dataDir: data }),
+        pgliteLayer({ dataDir: input.data, ...cluster }),
         SecureRandom.layerWebCrypto,
         Digest.layerWebCrypto,
         FetchHttpClient.layer,
-      ),
+      ).pipe(Layer.provideMerge(TestClock.layer({ warningDelay: "1 hour" }))),
     ),
   ),
 );

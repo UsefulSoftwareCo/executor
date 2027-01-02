@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1329,7 +1329,7 @@ export const makeOAuth = (
+         previous === undefined ? undefined : yield* reconnectClient(input, previous, resolved);
+       const keeps = reconnect !== undefined && !(reconnect.replaceable && mode === "automatic");
+       const uncertain =
+-        account?.allowedHosts === null &&
++        false &&
+         (registration === "client_id_metadata_document" ||
+           (previous !== undefined && !isFirstPartyGrant(previous)));
+       return {

@@ -1,4 +1,4 @@
-import { Duration, Effect } from "effect";
+import { Duration, Effect, Exit } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { ClockHang, hangAfter, requestHeader } from "../contracts/clock.ts";
 import type { ControlledClock } from "./controlled-clock.ts";
@@ -16,14 +16,18 @@ export const liveHang = <A, E, R>(effect: Effect.Effect<A, E, R>, onHang: () => 
 export const trackedClient = (clock: ControlledClock, client: HttpClient.HttpClient) => {
   const requests = new Map<
     string,
-    { readonly label: string; readonly done: Effect.Effect<void> }
+    {
+      readonly label: string;
+      readonly done: Effect.Effect<void>;
+      readonly givenUp: Effect.Effect<void>;
+    }
   >();
   return client.pipe(
     HttpClient.mapRequestEffect((request) =>
       Effect.gen(function* () {
         const label = `${request.method} ${new URL(request.url, "http://lab.invalid").pathname}`;
         const tracked = yield* clock.track(label);
-        requests.set(tracked.id, { label: `${tracked.id} ${label}`, done: tracked.done });
+        requests.set(tracked.id, { ...tracked, label: `${tracked.id} ${label}` });
         return HttpClientRequest.setHeader(request, requestHeader, tracked.id);
       }),
     ),
@@ -40,10 +44,10 @@ export const trackedClient = (clock: ControlledClock, client: HttpClient.HttpCli
             ],
           }),
       ).pipe(
-        Effect.ensuring(
+        Effect.onExit((exit) =>
           Effect.suspend(() => {
             requests.delete(id);
-            return entry?.done ?? Effect.void;
+            return (Exit.isSuccess(exit) ? entry?.done : entry?.givenUp) ?? Effect.void;
           }),
         ),
       );

@@ -17,60 +17,63 @@ import {
 } from "../testing/renewal-relay.ts";
 import declarations from "./oauth-renewal-crash.verifies.ts";
 
+const killedAt = Schema.Literals(["vendor answering", "answer kept"]);
+
+const survives = ({
+  at,
+  expired,
+  large,
+  off,
+}: {
+  readonly at: typeof killedAt.Type;
+  readonly expired: boolean;
+  readonly large: boolean;
+  readonly off: boolean;
+}) =>
+  Effect.gen(function* () {
+    const { result, requests } = yield* Effect.promise(() =>
+      renewThroughCrash(at, expired ? 1 : 3600, large ? 3_000_000 : 0, !off),
+    );
+    const renewals = expired ? 2 : 1;
+    expect(result).toEqual({
+      status: "ready",
+      access: `access-${renewals}`,
+      refresh: `refresh-${renewals}`,
+    });
+    expect(requests).toEqual(expired ? ["refresh-0", "refresh-1"] : ["refresh-0"]);
+  });
+
 tests(declarations, {
   "renewed-sign-in-survives": property(
-    {
-      at: Schema.Literals(["vendor answering", "answer kept"]),
-      expired: Schema.Boolean,
-      large: Schema.Boolean,
-      off: Schema.Boolean,
-    },
-    ({ at, expired, large, off }) =>
-      Effect.gen(function* () {
-        const { result, requests } = yield* Effect.promise(() =>
-          renewThroughCrash(at, expired ? 1 : 3600, large ? 3_000_000 : 0, !off),
-        );
-        const renewals = expired ? 2 : 1;
-        expect(result).toEqual({
-          status: "ready",
-          access: `access-${renewals}`,
-          refresh: `refresh-${renewals}`,
-        });
-        expect(requests).toEqual(expired ? ["refresh-0", "refresh-1"] : ["refresh-0"]);
-      }),
+    { at: killedAt, off: Schema.Boolean },
+    ({ at, off }) => survives({ at, expired: false, large: false, off }),
     {
       runs: 1,
       regressions: {
-        "killed while the service answers": {
-          at: "vendor answering",
-          expired: false,
-          large: false,
-          off: false,
-        },
-        "killed before saving the answer": {
-          at: "answer kept",
-          expired: false,
-          large: false,
-          off: false,
-        },
-        "killed before saving a large answer": {
-          at: "answer kept",
-          expired: false,
-          large: true,
-          off: false,
-        },
-        "killed, then found by a server with the relay off": {
-          at: "answer kept",
-          expired: false,
-          large: false,
-          off: true,
-        },
-        "found after the renewed token expired": {
-          at: "answer kept",
-          expired: true,
-          large: false,
-          off: false,
-        },
+        "killed while the service answers": { at: "vendor answering", off: false },
+        "killed before saving the answer": { at: "answer kept", off: false },
+        "killed, then found by a server with the relay off": { at: "answer kept", off: true },
+      },
+    },
+  ),
+  "expired-answer-is-renewed-again": property(
+    { at: killedAt, off: Schema.Boolean },
+    ({ at, off }) => survives({ at, expired: true, large: false, off }),
+    {
+      runs: 1,
+      regressions: {
+        "found after the renewed token expired": { at: "answer kept", off: false },
+      },
+    },
+  ),
+  "large-answer-survives": property(
+    { at: killedAt, expired: Schema.Boolean, off: Schema.Boolean },
+    ({ at, expired, off }) => survives({ at, expired, large: true, off }),
+    {
+      runs: 1,
+      seed: 2,
+      regressions: {
+        "killed before saving a large answer": { at: "answer kept", expired: false, off: false },
       },
     },
   ),
@@ -207,6 +210,8 @@ tests(declarations, {
       },
     },
   ),
+  // external: this proves that our relay asks to be kept until its answer is stored. That Cloudflare
+  // then keeps it past 10 idle seconds is the platform's promise, which no test here checks.
   "slowly-stored-answer-survives": property(
     {},
     () =>

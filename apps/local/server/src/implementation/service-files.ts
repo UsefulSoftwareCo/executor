@@ -30,6 +30,7 @@ import {
   serviceRegistrationFile,
   serviceSettingsFile,
 } from "../contracts/service.ts";
+import { stopAbandonedHelpers } from "./abandoned-helpers.ts";
 import { writeAtomically } from "./atomic-file.ts";
 import {
   holdPipe,
@@ -171,6 +172,7 @@ export const lockDataDirectory = (
     const attempt = take(file, serviceLockStale, () => {
       Deferred.doneUnsafe(lost, Effect.void);
     });
+    let previous: ServiceLockOwner | undefined;
     const takeOver = Effect.scoped(
       Effect.gen(function* () {
         yield* Effect.acquireRelease(
@@ -181,6 +183,7 @@ export const lockDataDirectory = (
         const aside = `${file}.abandoned`;
         yield* fs.remove(aside, { recursive: true, force: true }).pipe(Effect.mapError(inUse));
         yield* fs.rename(file, aside).pipe(Effect.mapError(inUse));
+        previous = Option.getOrUndefined(yield* readLockOwner(aside));
         yield* fs.remove(aside, { recursive: true }).pipe(Effect.ignore);
         return yield* attempt;
       }),
@@ -227,6 +230,13 @@ export const lockDataDirectory = (
       written = true;
       yield* fs.utimes(file, set, set);
     }).pipe(Effect.ignore);
+    if (
+      written &&
+      holder.port !== undefined &&
+      previous?.port !== undefined &&
+      previous.host === hostname()
+    )
+      yield* stopAbandonedHelpers(directory, previous);
     return { lost: Deferred.await(lost), held };
   });
 

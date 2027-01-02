@@ -52,6 +52,15 @@ const crossings = [
     ],
   },
   {
+    file: "apps/hosted/self-host/testing/served-apps.ts",
+    sites: [
+      {
+        serves: "Self-host's tests: the dashboard view of one app, as the API provides it",
+        gate: "none",
+      },
+    ],
+  },
+  {
     file: "apps/local/server/testing/served-apps.ts",
     sites: [
       {

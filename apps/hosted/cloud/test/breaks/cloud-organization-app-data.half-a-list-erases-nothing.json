@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a half-finished list counted, the apps on it would be erased after erasing app data was switched off."
+}

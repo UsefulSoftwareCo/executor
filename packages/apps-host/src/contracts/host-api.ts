@@ -56,6 +56,8 @@ export interface BuildFailure {
   readonly message: string;
   /** The app's own file the build refused to compile because it is over the compiled-file limit. */
   readonly tooLargeFile?: string | undefined;
+  /** The platform stopped the build, and the one retry after it, for using too much memory. */
+  readonly outOfMemory?: true | undefined;
 }
 
 export type BuildOutcome =
@@ -72,6 +74,10 @@ export interface RunningBuild {
   readonly build: string;
   readonly description: AppDescription;
   readonly databaseFull?: (DatabaseFullFact & { readonly message: string }) | null;
+}
+
+export interface AppRemoval {
+  readonly removed: boolean;
 }
 
 export interface PreparedBuild {
@@ -170,6 +176,7 @@ type Route =
       readonly kind:
         | "deploy"
         | "remove"
+        | "give-back"
         | "touch"
         | "running"
         | "events"
@@ -190,6 +197,8 @@ type Route =
 const segment = /^[A-Za-z0-9_-]+$/u;
 
 export const buildOwnerHeader = "x-executor-build-owner";
+/** Asks for a build without the parts an app can go live without, which takes less memory. */
+export const leanBuildHeader = "x-executor-build-lean";
 
 export const HostPaths = {
   build: (build: string) => `/builds/${encodeURIComponent(build)}`,
@@ -201,6 +210,7 @@ export const HostPaths = {
   addresses: "/addresses",
   deploy: (app: string) => `/apps/${app}/deploy`,
   remove: (app: string) => `/apps/${app}/remove`,
+  giveBack: (app: string) => `/apps/${app}/give-back`,
   touch: (app: string) => `/apps/${app}/touch`,
   running: (app: string) => `/apps/${app}/running`,
   events: (app: string) => `/apps/${app}/events`,
@@ -227,6 +237,7 @@ export const HostPaths = {
       if (
         action === "deploy" ||
         action === "remove" ||
+        action === "give-back" ||
         action === "touch" ||
         action === "running" ||
         action === "events" ||
@@ -259,6 +270,8 @@ export interface HostRestart {
 
 export const PLATFORM_STOP_HEADER = "x-executor-platform-stop";
 export const HOST_FAILURE_HEADER = "x-executor-host-failure";
+/** On a refusal the app host gave before handing the request to the app's code. */
+export const NOT_RUN_HEADER = "x-executor-not-run";
 
 export class AppHostFailed extends Error {
   override readonly name = "AppHostFailed";
@@ -284,6 +297,8 @@ export interface PlatformStopReport {
   readonly action: string;
   readonly retryable: boolean;
 }
+
+const PLATFORM_RESET = "The platform reset the app host";
 
 export const platformStops = {
   organizationNotNamed: (): PlatformStopReport => ({
@@ -332,6 +347,12 @@ export const platformStops = {
     action: "The call did not run.",
     retryable: true,
   }),
+  refused: (said: string): PlatformStopReport => ({
+    tag: "NotStarted",
+    message: `${said} For that reason the call did not run.`,
+    action: "The call did not run.",
+    retryable: false,
+  }),
   versionChanged: (): PlatformStopReport => ({
     tag: "NotStarted",
     message:
@@ -350,7 +371,7 @@ export const platformStops = {
     /\breset\b/iu.test(said)
       ? {
           tag: "StoppedByPlatform",
-          message: `The platform reset the app host after ${seconds} s, before the call ended; this is not one of the call's limits. The platform said: ${said}`,
+          message: `${PLATFORM_RESET} after ${seconds} s, before the call ended; this is not one of the call's limits. The platform said: ${said}`,
           action: "The call may have partly run; the reset was the platform's.",
           retryable: false,
         }
@@ -386,6 +407,14 @@ export const platformStopOfTag = (tag: string, message: string): PlatformStopRep
                 : tag === "OrganizationNotNamed"
                   ? { ...platformStops.organizationNotNamed(), message }
                   : undefined;
+
+/** Whether the app host, and not the app's own code, was what stopped. */
+export const stoppedTheHost = ({ tag, message }: PlatformStopReport) =>
+  tag === "AppHostRestarted" ||
+  tag === "NotStarted" ||
+  tag === "BegunElsewhere" ||
+  tag === "OrganizationNotNamed" ||
+  (tag === "StoppedByPlatform" && message.startsWith(PLATFORM_RESET));
 
 export const platformStopFrame = (stop: PlatformStopReport) => `${stop.tag}\u0000${stop.message}`;
 

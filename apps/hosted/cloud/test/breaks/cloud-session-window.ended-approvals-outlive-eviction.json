@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the stored records are ranked by when an approval would have expired instead of when it ended, one that waited longest is dropped first, and a session that left memory answers that it was never there, although it expired."
+}

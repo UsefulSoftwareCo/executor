@@ -42,7 +42,7 @@ const summary = (preview: UserRemovalPreview) => {
   return [
     deleted === 0
       ? undefined
-      : `${count(deleted, "organization")} where you are the only member ${deleted === 1 ? "is" : "are"} deleted with every app, account and credential in ${deleted === 1 ? "it" : "them"}.`,
+      : `${count(deleted, "organization")} that would be left without an owner ${deleted === 1 ? "is" : "are"} deleted for good with every app, account and credential in ${deleted === 1 ? "it" : "them"}.`,
     preview.personalAccounts === 0
       ? undefined
       : `${count(preview.personalAccounts, "personal account")} in your other organizations ${preview.personalAccounts === 1 ? "is" : "are"} deleted.`,

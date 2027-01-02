@@ -1,0 +1,14 @@
+- main:
+  - region "App versions":
+    - region "Source browser":
+      - button "Copy source": Copy
+- dialog "Activate this version?":
+  - heading "Activate this version?" [level=2]
+  - paragraph: New calls will use this code. App data and changes made in other services will not be rolled back.
+  - alert:
+    - strong: Unable to complete this request
+    - paragraph: This app changed while you were editing. Reload its source and try again.
+    - button "Retry"
+  - button "Cancel"
+  - button "Activate version"
+  - button "Close"

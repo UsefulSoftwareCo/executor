@@ -24,6 +24,7 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "
 import { Principal } from "./auth.ts";
 import { DesktopReadable } from "./authorization.ts";
 import {
+  LimitedAccessRefusal,
   OrganizationForbidden,
   OrganizationId,
   OrganizationReference,
@@ -209,6 +210,30 @@ export const AppSignInRefused = ApiError.define({
 });
 export type AppSignInRefused = typeof AppSignInRefused.Type;
 
+export class AppNotSharedRefused extends AppSignInRefused {
+  override get message() {
+    return "You do not have access to this app. Ask someone who manages it to share it with you.";
+  }
+}
+
+const limitedConnection =
+  "A limited connection cannot open app pages. Use a sign-in with full access to the app's organization.";
+export class LimitedConnectionForbidden extends OrganizationForbidden {
+  override get description() {
+    return limitedConnection;
+  }
+  override get message() {
+    return limitedConnection;
+  }
+  override get recovery() {
+    return {
+      action: "Sign in again with full access, then open the app.",
+      instructions:
+        "The token's access is limited, so it cannot open app pages. Ask the user to sign in with full access. Do not widen the limited connection yourself.",
+    };
+  }
+}
+
 export const HostedAppUi = HttpApiGroup.make("appUi")
   .add(
     HttpApiEndpoint.get("location", "/api/organizations/:organization/apps/:app/ui", {
@@ -260,9 +285,10 @@ export const HostedAppUi = HttpApiGroup.make("appUi")
     })
       .annotate(
         OpenApi.Description,
-        "Approve a pending private app sign-in for a native client. A web view that opens an app page is sent to /app-auth?request=…; the client passes that request here with its OAuth access token and loads the returned location in the same web view, which then holds the app session. Needs an OAuth grant with full access; cookies and API keys are refused.",
+        "Approve a pending private app sign-in for a native client. A web view that opens an app page is sent to /app-auth?request=…; the client passes that request here with its OAuth access token and loads the returned location in the same web view, which then holds the app session. Needs an OAuth grant with full access to the app's organization, for a user who has access to the app; limited connections, cookies and API keys are refused.",
       )
       .annotate(OpenApi.Override, { security: [{ oauth: ["executor"] }] })
+      .annotate(LimitedAccessRefusal, () => new LimitedConnectionForbidden())
       .middleware(RequireOrganization),
   );
 export const HostedAppUiApi = HttpApi.make("executor-hosted")

@@ -1,17 +1,31 @@
 import { CatalogFeedUnavailable } from "@executor-js/catalog/contracts";
+import { failureWords } from "@executor-js/ui/contracts/failure-words";
 import { registryErrorMessage } from "@executor-js/ui/contracts/registry-error";
-import { mayHaveWrittenFailure } from "@executor-js/sdk";
+import { buildOutOfMemory, mayHaveWrittenFailure } from "@executor-js/sdk";
 import type { HostedApi } from "@executor-js/hosted-server/contracts";
-import { Cause, Match, Option, type Schema } from "effect";
+import type {
+  HostedAppsHostApi,
+  HostedRecordsApi,
+  PagesRefusal,
+} from "@executor-js/hosted-server/apps-host/contracts";
+import { Cause, Match, Option, Schema } from "effect";
 import type { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import type { HttpClientError } from "effect/http";
 import { outdatedPageMessage, pageOutdated } from "@executor-js/dashboard-start/build-change";
 
-type Groups = (typeof HostedApi.groups)[keyof typeof HostedApi.groups];
+type Groups =
+  | (typeof HostedApi.groups)[keyof typeof HostedApi.groups]
+  | (typeof HostedAppsHostApi.groups)[keyof typeof HostedAppsHostApi.groups]
+  | (typeof HostedRecordsApi.groups)[keyof typeof HostedRecordsApi.groups];
 export type HostedError =
   | HttpApiEndpoint.Errors<HttpApiGroup.Endpoints<Groups>>
   | HttpClientError.HttpClientError
   | Schema.SchemaError;
+export type PageError = HostedError | typeof PagesRefusal.Type;
+const runGone = "This schedule or run is no longer available.";
+const forbidden = "You do not have permission to do this. Ask an organization admin.";
+const unfinished = () =>
+  pageOutdated() ? outdatedPageMessage : "Unable to complete this request. Try again.";
 const errorMessage = Match.type<HostedError>().pipe(
   Match.tagsExhaustive({
     AccessConflict: ({ reason }) =>
@@ -23,7 +37,7 @@ const errorMessage = Match.type<HostedError>().pipe(
         creator_unavailable:
           "Only me is available for apps with a current creator. Choose groups or everyone instead.",
       })[reason],
-    ScheduleNotFound: () => "This schedule or run is no longer available.",
+    ScheduleNotFound: () => runGone,
     ConnectionNotFound: () => "This connection was revoked or no longer exists.",
     ConnectionIdTaken: () => "This connection could not be created. Close the form and try again.",
     ConnectedAgentNotFound: () => "This agent is no longer connected.",
@@ -73,8 +87,10 @@ const errorMessage = Match.type<HostedError>().pipe(
     AppSkillNotFound: () => "This skill file is no longer available. Reload the app's skills.",
     VersionNotFound: () => "This version is no longer available. Reload the app and try again.",
     SkillDefinitionInvalid: ({ file }) => `Fix the skill definition in ${file} and deploy again.`,
-    VersionBuildFailed: () =>
-      "The app could not be built. Check its source or try a different catalog entry.",
+    VersionBuildFailed: ({ reason }) =>
+      reason === buildOutOfMemory
+        ? reason
+        : "The app could not be built. Check its source or try a different catalog entry.",
     BuildMemoryExceeded: (error) => `${error.description} ${error.recovery.action}`,
     MarkdownUnavailable: (error) => `${error.description} ${error.recovery.action}`,
     AppHostUnavailable: (error) =>
@@ -173,8 +189,7 @@ const errorMessage = Match.type<HostedError>().pipe(
     OrganizationIconInvalid: () => "Choose a PNG, JPG, or WebP image up to 2 MB.",
     OrganizationIconUnavailable: () => "The organization icon is unavailable. Try again.",
     OrganizationIconNotFound: () => "This organization icon is no longer available.",
-    OrganizationForbidden: () =>
-      "You do not have permission to do this. Ask an organization admin.",
+    OrganizationForbidden: () => forbidden,
     Unauthorized: () => "Your session has ended. Sign in again.",
     Forbidden: () => "You do not have permission to make this request.",
     AuthenticationUnavailable: () => "Sign-in is unavailable. Try again shortly.",
@@ -213,16 +228,31 @@ const errorMessage = Match.type<HostedError>().pipe(
       pageOutdated()
         ? outdatedPageMessage
         : "The server returned an unexpected response. Reload and try again.",
+    RunNotFound: () => runGone,
+    RunCleanedUp: () => runGone,
+    RecordsAccessDenied: () => forbidden,
+    AppUnavailable: () => "Your data could not load. Try again.",
+    TraceNotFound: unfinished,
+    TraceCleanedUp: unfinished,
+    QueryRejected: unfinished,
+    RunControlFailed: unfinished,
+    DatabaseFull: unfinished,
+    RecordsNotKept: unfinished,
   }),
 );
-export const appError = (cause: Cause.Cause<HostedError>): string =>
+const isRefusal = (error: PageError): error is typeof PagesRefusal.Type =>
+  !(error instanceof Error);
+const messageOf = (error: HostedError): string => {
+  const written = mayHaveWrittenFailure(error);
+  return written === undefined
+    ? errorMessage(error)
+    : `${written.description} ${written.recovery.action}`;
+};
+export const appError = (cause: Cause.Cause<PageError>): string =>
   Option.match(Cause.findErrorOption(cause), {
-    onSome: (error) => {
-      const written = mayHaveWrittenFailure(error);
-      return written === undefined
-        ? errorMessage(error)
-        : `${written.description} ${written.recovery.action}`;
-    },
-    onNone: () =>
-      pageOutdated() ? outdatedPageMessage : "Unable to complete this request. Try again.",
+    onSome: (error) =>
+      isRefusal(error)
+        ? unfinished()
+        : failureWords(Schema.NonEmptyString, error, messageOf, unfinished),
+    onNone: unfinished,
   });

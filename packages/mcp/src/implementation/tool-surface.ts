@@ -12,9 +12,20 @@ import {
 } from "effect";
 import { McpSchema } from "effect/ai";
 import { Base64Url } from "effect/encoding";
-import { AppSlug, type AppId, type Tool as AppTool } from "@executor-js/sdk/core";
+import {
+  AppSlug,
+  ToolName,
+  ToolSearchListing,
+  type AppId,
+  type Tool as AppTool,
+} from "@executor-js/sdk/core";
 import type { AppOnly, McpBackend } from "../contracts/backend.ts";
-import { ExecutionRejected, ExecutionResultMeta, SearchInput } from "../contracts/execute.ts";
+import {
+  defaultSearchLimits,
+  ExecutionRejected,
+  ExecutionResultMeta,
+  SearchInput,
+} from "../contracts/execute.ts";
 import type { ClientFamily, ToolMode } from "../contracts/tool-mode.ts";
 import { accountChoices, accountLabels, discoveryAccounts } from "./accounts.ts";
 import { toolPath } from "./execute.ts";
@@ -45,6 +56,7 @@ export const surfaceLimits = {
   detailConcurrency: 8,
   instructionDetails: 40,
   detailWait: "4 seconds",
+  accountWait: "45 seconds",
   outlineTargets: 50,
 } as const;
 
@@ -63,6 +75,7 @@ export interface AppDetail {
   readonly unlinked: boolean;
   readonly tools: ReadonlyArray<AppTool>;
   readonly more: number;
+  readonly description: string;
 }
 
 export type Layout =
@@ -213,14 +226,20 @@ const listedOperations = <E extends Error>(
   backend: McpBackend<E>,
   targets: ReadonlyArray<SearchTarget>,
   limit: number,
-): Effect.Effect<ReadonlyArray<readonly [AppId, Pick<AppDetail, "tools" | "more">]>> =>
+): Effect.Effect<
+  ReadonlyArray<readonly [AppId, Pick<AppDetail, "tools" | "more" | "description">]>
+> =>
   backend
     .searchTools({
       targets,
       query: "",
       offset: 0,
       limit,
-      outline: { tools: limit, described: surfaceLimits.describedOperations },
+      outline: {
+        tools: limit,
+        described: surfaceLimits.describedOperations,
+        appDescription: surfaceLimits.routerChars,
+      },
     })
     .pipe(
       Effect.map((page) => {
@@ -228,7 +247,14 @@ const listedOperations = <E extends Error>(
         for (const { target, tool } of page.items) if (forModel(tool)) tools[target]?.push(tool);
         return targets.map(
           ({ app }, index) =>
-            [app, { tools: tools[index] ?? [], more: page.unlisted?.[index] ?? 0 }] as const,
+            [
+              app,
+              {
+                tools: tools[index] ?? [],
+                more: page.unlisted?.[index] ?? 0,
+                description: page.appDescriptions?.[index] ?? "",
+              },
+            ] as const,
         );
       }),
       Effect.timeout(surfaceLimits.detailWait),
@@ -258,7 +284,10 @@ export const appDetails = <E extends Error>(
     );
     return new Map(
       listed.flatMap(({ target, ...detail }): ReadonlyArray<[AppId, AppDetail]> => {
-        const found = target === undefined ? { tools: [], more: 0 } : operations.get(detail.app);
+        const found =
+          target === undefined
+            ? { tools: [], more: 0, description: "" }
+            : operations.get(detail.app);
         return found === undefined ? [] : [[detail.app, { ...detail, ...found }]];
       }),
     );
@@ -693,23 +722,66 @@ const fieldsHint = (schema: InputSchema) => {
 };
 
 const operationHint = (tool: AppTool) => {
-  const own = accountInput(tool.inputSchema);
-  if (own === undefined) return `${tool.name}(${fieldsHint(tool.inputSchema)})`;
-  const fields = fieldsHint(own);
-  return `${tool.name}({ accountId, input: ${fields === "" ? "{}" : `{ ${fields} }`} })`;
+  return `${tool.name}(${fieldsHint(accountInput(tool.inputSchema) ?? tool.inputSchema)})`;
 };
 
 const accountFields = (choices: ReadonlyArray<string>) => ({
   accountId: {
     type: "string",
-    description: `The linked account to use, for operations that take { accountId, input }.${choices.length === 0 ? "" : ` Linked: ${withMore(fitList(choices, 600))}.`}`,
-  },
-  input: {
-    type: "object",
-    description:
-      "The operation's own fields, for operations that take { accountId, input }. {} when it has none.",
+    description: `The linked account to use. Pass it here, beside operation, on every call that runs one.${choices.length === 0 ? "" : ` Linked: ${withMore(fitList(choices, 600))}.`}${choices.length > 1 ? " Use the one the request points to. Only if nothing in it does, ask the user before creating, changing or sending anything. Name the account you used in your reply." : ""}`,
   },
 });
+
+const accountConflict = new ExecutionRejected({
+  message:
+    "This call names two different accounts, so nothing ran. Name one: pass accountId beside operation and only the operation's own fields in input.",
+});
+
+const takesAccount = <E extends Error>(backend: McpBackend<E>, app: AppId, operation: ToolName) =>
+  backend
+    .searchTools({
+      targets: [
+        {
+          listing: ToolSearchListing.make(""),
+          app,
+          accounts: { app: {} },
+          labels: [],
+          scopes: [{ readOnly: false, names: [operation] }],
+        },
+      ],
+      query: "",
+      offset: 0,
+      limit: 1,
+      takesAccount: true,
+    })
+    .pipe(
+      Effect.map(({ lists }) => lists?.includes(0) === true),
+      Effect.tap((takes) => Effect.annotateCurrentSpan("executor.tool.takes_account", takes)),
+      Effect.withSpan("mcp.tool.account"),
+      Effect.timeout(surfaceLimits.accountWait),
+      Effect.orElseSucceed(() => false),
+    );
+
+export const withChosenAccount = <E extends Error>(
+  backend: McpBackend<E>,
+  app: AppId,
+  operation: string,
+  given: Readonly<Record<string, unknown>>,
+): Effect.Effect<unknown, ExecutionRejected> => {
+  const input = given["input"] ?? {};
+  const accountId = given["accountId"];
+  if (typeof accountId !== "string" || !Schema.is(ToolName)(operation))
+    return Effect.succeed(input);
+  const { accountId: named, ...own } = Predicate.isReadonlyObject(input)
+    ? input
+    : { accountId: undefined };
+  const namesAccount = typeof named === "string" && named.startsWith("acc_");
+  if (namesAccount && named !== accountId) return Effect.fail(accountConflict);
+  if (namesAccount && "input" in own) return Effect.succeed(input);
+  return Effect.map(takesAccount(backend, app, operation), (takes) =>
+    takes ? { accountId, input: namesAccount ? own : input } : input,
+  );
+};
 
 const RouterPage = Schema.Struct({
   namespace: Schema.optionalKey(Schema.String),
@@ -745,14 +817,28 @@ const accountsText = (accounts: ReadonlyArray<string>) =>
         120,
       );
 
+const summary = (description: string) =>
+  cut(
+    description
+      .split(/[\r\n]+/u)
+      .map((line) => line.trim())
+      .find((line) => line !== "") ?? "",
+    defaultSearchLimits.descriptionChars,
+  );
+
 export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
   const tools = detail?.tools ?? [];
   const shown = tools.slice(0, surfaceLimits.describedOperations).map(operationHint);
   const accounts = accountsText(detail?.accounts ?? []);
   const intro = `Live ${app.name}${accounts === "" ? "" : ` (${accounts})`}: `;
-  const usage =
-    ". Pass { operation, input }, or {} to list tools. For the next page, pass the returned next as input.";
-  const fitted = fitList(shown, surfaceLimits.routerChars - intro.length - usage.length - 16);
+  const choosesAccount = tools.some((tool) => accountInput(tool.inputSchema) !== undefined);
+  const usage = `. Pass { operation, ${choosesAccount ? "accountId, " : ""}input }, or {} to list tools. For the next page, pass the returned next as input.`;
+  const about = summary(detail?.description ?? "");
+  const prefix = about === "" ? "" : `${about}${/[.!?:…]["'”’)\]]*$/u.test(about) ? "" : "."} `;
+  const fitted = fitList(
+    shown,
+    surfaceLimits.routerChars - intro.length - prefix.length - usage.length - 16,
+  );
   const more = tools.length - shown.length + fitted.more + (detail?.more ?? 0);
   const operations =
     shown.length > 0
@@ -769,7 +855,7 @@ export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
   return new McpSchema.Tool({
     name: app.router,
     title: app.name,
-    description: cut(`${intro}${operations}${usage}`, surfaceLimits.routerChars),
+    description: cut(`${intro}${prefix}${operations}${usage}`, surfaceLimits.routerChars),
     inputSchema: {
       type: "object",
       properties: {
@@ -778,13 +864,12 @@ export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
           ...(enumerable ? { enum: names } : {}),
           description: `A tool name of the ${app.slug} app. Omit to list its tools with their input types.`,
         },
+        ...(choosesAccount ? accountFields(detail?.choices ?? []) : {}),
         input: {
           type: "object",
-          ...(tools.some((tool) => accountInput(tool.inputSchema) !== undefined)
-            ? { properties: accountFields(detail?.choices ?? []) }
-            : {}),
-          description:
-            "The operation's input, matching its input type. Without an operation, the next object of the previous page of tools.",
+          description: choosesAccount
+            ? "The operation's own fields, {} when it has none. Without an operation, the next object of the previous page of tools."
+            : "The operation's input, matching its input type. Without an operation, the next object of the previous page of tools.",
         },
       },
     },

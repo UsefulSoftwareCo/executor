@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Goes on with the call when storage cannot remove the answered question. The test makes that delete fail, restarts, sends the same answer again and expects the app's host to be sent the call once."
+}

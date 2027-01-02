@@ -114,6 +114,19 @@ export interface NativePage {
   readonly _meta?: Readonly<Record<string, unknown>> | undefined;
 }
 
+export type NativePageMissing =
+  | "not-found"
+  | "app-error"
+  | "unreadable"
+  | "timed-out"
+  | "unreachable";
+
+export type NativePageRead =
+  | { readonly contents: ReadonlyArray<NativePage> }
+  | { readonly missing: NativePageMissing };
+
+export const nativePageNotFound: NativePageRead = { missing: "not-found" };
+
 export type NativeObject = Readonly<Record<string, unknown>>;
 
 export interface NativeListing {
@@ -132,7 +145,7 @@ export interface NativeApps<E extends Error> {
   readonly readPage: (input: {
     readonly slug: string;
     readonly uri: string;
-  }) => Effect.Effect<ReadonlyArray<NativePage> | undefined, E>;
+  }) => Effect.Effect<NativePageRead, E>;
   readonly served: Effect.Effect<ReadonlyArray<{ readonly app: string; readonly slug: string }>, E>;
   readonly resources: Effect.Effect<ReadonlyArray<NativeListing>, E>;
   readonly resourceTemplates: Effect.Effect<ReadonlyArray<NativeListing>, E>;
@@ -228,7 +241,7 @@ export interface McpBackend<E extends Error> {
     request: typeof ToolPending.Type,
     response: Parameters<Executor["tools"]["resume"]>[0]["response"],
     options?: ToolInvocationOptions,
-  ) => Effect.Effect<ToolResumeResult, E>;
+  ) => Effect.Effect<ToolResumeResult | typeof ToolPending.Type, E>;
 }
 
 export type McpCallOrigin = "call" | "calls" | "execute";
@@ -255,6 +268,15 @@ export const CurrentMcpCall = Context.Reference<McpCall | undefined>("executor/m
   defaultValue: () => undefined,
 });
 
+export const AcceptedAutomatically = Context.Reference<boolean>(
+  "executor/mcp/AcceptedAutomatically",
+  { defaultValue: () => false },
+);
+
+export const ToolAsked = Context.Reference<(readOnly: boolean) => void>("executor/mcp/ToolAsked", {
+  defaultValue: () => () => {},
+});
+
 export const CurrentCallerSession = Context.Reference<string | undefined>(
   "executor/mcp/CurrentCallerSession",
   { defaultValue: () => undefined },
@@ -266,6 +288,8 @@ export type LostQuestion =
   | {
       readonly status: "call";
       readonly path: string;
+      readonly call: Pick<Parameters<Executor["tools"]["call"]>[0], "app" | "tool" | "input">;
+      readonly readOnly: boolean;
       readonly form: Parameters<ElicitationHandler>[0];
       readonly answer: (
         response: ElicitationResponse,

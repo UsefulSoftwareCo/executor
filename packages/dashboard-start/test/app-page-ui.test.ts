@@ -1,8 +1,10 @@
 import {
+  AppDeleting,
   AppDetailLayout,
   AppDetailLoading,
   AppRuns,
   AppSettings,
+  AppsPage,
   DashboardProvider,
   DesktopAppActions,
 } from "./apps-dom.ts";
@@ -10,7 +12,7 @@ import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { App } from "@executor-js/sdk";
 import type { CatalogIcons } from "@executor-js/ui/contracts/icons";
-import type { AppLinkProps, AppView } from "@executor-js/ui/contracts/dashboard";
+import type { AppLinkProps, AppView, Inventory } from "@executor-js/ui/contracts/dashboard";
 import { Cause, Effect, Schema } from "effect";
 import { Atom, AsyncResult } from "effect/reactivity";
 import { act, createElement, type ReactNode } from "react";
@@ -144,6 +146,42 @@ tests(declarations, {
       }),
     { runs: 1 },
   ),
+  "says-it-is-being-deleted": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const { container, render } = yield* page;
+        const deleting = { ...next, deleting: true as const };
+        const list = (app: App) =>
+          createElement(AppsPage, {
+            query: Atom.make(
+              AsyncResult.success<Inventory>({
+                apps: [app],
+                accounts: [],
+                appLinks: [],
+                links: [],
+              }),
+            ),
+            Failure: () => null,
+            action: null,
+            connect: null,
+          });
+        yield* render(list(next));
+        expect(container.querySelector(".app-card")?.textContent).not.toContain("Deleting…");
+        yield* render(list(deleting));
+        expect(container.querySelector(".app-card")?.textContent).toContain("Deleting…");
+        yield* render(layout(next, "overview"));
+        expect(container.querySelector("nav")?.closest("[hidden]")).toBeNull();
+        yield* render(layout(deleting, "overview"));
+        expect(container.querySelector("nav")?.closest("[hidden]")).not.toBeNull();
+        yield* render(createElement(AppDeleting, { gone: false }));
+        expect(container.textContent).toContain("You can leave this page.");
+        yield* render(createElement(AppDeleting, { gone: true }));
+        expect(container.textContent).toContain("Its files and data are gone.");
+        expect(container.textContent).not.toContain("You can leave this page.");
+      }),
+    { runs: 1 },
+  ),
   "page-actions-keep-room": property(
     {},
     () =>
@@ -205,6 +243,16 @@ tests(declarations, {
         expect(container.querySelector("button")?.textContent).toBe("Delete app");
         yield* render(settings(AsyncResult.failure(Cause.die("unreadable"))));
         expect(container.querySelector("button")?.textContent).toBe("Delete app");
+        const updates = (read: AsyncResult.AsyncResult<string>) =>
+          createElement(AppSettings, {
+            app: today,
+            afterUpdates: [Atom.make(read)],
+            copyAction: createElement("button", null, "Make a copy"),
+          });
+        yield* render(updates(AsyncResult.initial()));
+        expect(container.querySelector("button")).toBeNull();
+        yield* render(updates(AsyncResult.success("on")));
+        expect(container.querySelector("button")?.textContent).toBe("Make a copy");
       }),
     { runs: 1 },
   ),

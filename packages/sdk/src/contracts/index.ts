@@ -33,3 +33,4 @@ export * from "./publications.ts";
 export * from "./apps-platform.ts";
 export { isNewFormatFailure, newFormatFailure } from "./new-format-failure.ts";
 export * from "./named-organizations.ts";
+export { textWithoutNul, withoutNul } from "./text-input.ts";

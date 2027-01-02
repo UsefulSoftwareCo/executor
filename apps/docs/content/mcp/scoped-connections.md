@@ -50,6 +50,7 @@ You'll know it worked when that MCP client calls `search` and returns only tools
 ## Managing connected agents and revoking access
 
 - **Revoking a scoped connection (Local, Self-host, Cloud):** On **Connections**, open the connection's **More actions** menu, click **Revoke connection**, and confirm. Revoking the connection blocks later MCP requests using grants issued through it.
+- On Self-host and Cloud, choose **Rename** under **Connected agents**, enter a name and choose **Save name**. The program name stays visible and access stays the same. Choose **Use original name** and save to undo the change. The name stays while the agent remains signed in. A fresh sign-in starts with the program name.
 - **Revoking an individual agent (Self-host and Cloud):** Scroll to **Connected agents** on **Connections** to view each authorized MCP client and its connection label or scope summary. Click **Revoke** and confirm **Revoke agent** to block subsequent requests from that client while leaving other agents using the same connection active.
 
 Revoking a grant or connection blocks later requests without undoing work already underway or external effects already made. On hosted Executor, a client with access to the built-in Executor app's connection-listing tool can list your connections. Manage connections through **Connections** in the dashboard; Executor exposes no MCP tools to create, edit, or revoke them.

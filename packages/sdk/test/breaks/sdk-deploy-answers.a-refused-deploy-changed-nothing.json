@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The answer says that nothing changed for every version of the Executor app, not only for the installed one."
+}

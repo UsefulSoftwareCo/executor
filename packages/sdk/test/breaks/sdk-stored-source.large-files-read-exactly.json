@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The pattern with a repeated group overflows V8's stack and makes Bun take a large file for text."
+}

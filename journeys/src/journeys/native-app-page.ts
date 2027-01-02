@@ -59,6 +59,23 @@ export const refused = onHosted({
   checkpoints: [],
 });
 
+export const explained = onHosted({
+  name: "explained",
+  title: (product) =>
+    `On ${product}, a refused app sign-in says why: no access to an unshared or removed app, a limited connection, or an API key, and a shared app opens`,
+  proves: ["apps.app-ui/native-refusal-explained"],
+  checkpoints: [],
+});
+
+const otherOrganizationDeclared = onHosted({
+  name: "other-team",
+  title: (product) =>
+    `On ${product}, a token of another organization cannot approve an app sign-in, and is answered the same once the app is gone`,
+  proves: ["apps.app-ui/native-refusal-explained"],
+  checkpoints: [],
+});
+export const otherOrganization = otherOrganizationDeclared.cloud;
+
 export const signOut = onHosted({
   name: "sign-out",
   title: (product) =>
@@ -70,5 +87,7 @@ export const signOut = onHosted({
 export const nativeAppPageJourneys: ReadonlyArray<Journey> = [
   ...open.declared,
   ...refused.declared,
+  ...explained.declared,
+  otherOrganization,
   ...signOut.declared,
 ];

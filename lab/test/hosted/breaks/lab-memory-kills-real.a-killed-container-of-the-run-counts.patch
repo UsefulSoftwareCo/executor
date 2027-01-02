@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/self-host.ts b/lab/src/implementation/self-host.ts
+--- a/lab/src/implementation/self-host.ts
++++ b/lab/src/implementation/self-host.ts
+@@ -146,7 +146,7 @@ const stopContainer = (step: SelfHostFailed["step"], id: string) =>
+         (yield* dockerSentSigkill(step, id, asked).pipe(Effect.orDie));
+       judged.add(id);
+       const loss = containerLoss(State, { reachedLimit, dockerSentSigkill: sent });
+-      if (loss !== undefined)
++      if (loss !== undefined && !id)
+         noteKilledContainer({ id, what: Name.slice(1), flagged: loss === "flagged" });
+     }
+     yield* stopped;

@@ -21,9 +21,9 @@ const format = SchemaIssue.makeFormatterStandardSchemaV1();
 const segment = (key: PropertyKey) =>
   typeof key === "number" ? `[${key}]` : `.${String(key).slice(0, 64)}`;
 
-const issues = (error: HttpApiError.HttpApiSchemaError): ReadonlyArray<RequestIssue> => {
+export const requestIssues = (rejected: SchemaIssue.Issue): ReadonlyArray<RequestIssue> => {
   const found = new Map<string, RequestIssue>();
-  for (const issue of format(error.cause.issue).issues) {
+  for (const issue of format(rejected).issues) {
     const path = `$${(issue.path ?? []).map((key) => segment(typeof key === "object" ? key.key : key)).join("")}`;
     const expected = issue.message.slice(0, maxExpected);
     found.set(`${path}\n${expected}`, { path, expected });
@@ -36,7 +36,9 @@ export const rejectRequest = (error: HttpApiError.HttpApiSchemaError) => {
   return part === undefined
     ? Effect.fail(error)
     : recordRequestRejection(error).pipe(
-        Effect.andThen(Effect.fail(new RequestInvalid({ part, issues: issues(error) }))),
+        Effect.andThen(
+          Effect.fail(new RequestInvalid({ part, issues: requestIssues(error.cause.issue) })),
+        ),
       );
 };
 

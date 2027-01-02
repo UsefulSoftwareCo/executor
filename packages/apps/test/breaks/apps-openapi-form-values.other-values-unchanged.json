@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Turning every value into text first sends an object as [object Object] and a list of objects without its JSON."
+}

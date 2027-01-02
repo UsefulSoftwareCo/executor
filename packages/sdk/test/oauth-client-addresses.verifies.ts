@@ -9,6 +9,11 @@ export default {
         "an app that names a service's issuer with a token address the service does not publish asks for a client of its own, and picking one saved for the service names both addresses",
       invariant: "oauth-client-used-only-at-its-address",
     },
+    "setup-names-the-service": {
+      title:
+        "the setup of an app that signs in at an address its named service does not publish gives both, and names no other service when the address is published",
+      invariant: "oauth-setup-names-the-service-of-unused-clients",
+    },
     "client-for-that-address-signs-in": {
       title:
         "a client entered for such an app signs in at its token address and is kept on reconnects, and is not offered to the service's own apps",

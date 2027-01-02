@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/contracts/version.ts
++++ b/packages/sdk/src/contracts/version.ts
+@@ -144,7 +144,7 @@
+   {
+     httpApiStatus: 422,
+     description:
+-      "Executor could not complete this operation normally. Unless the answer says otherwise, it may have made the app, run its code or migrations, or made the new version live: check the app before you deploy again. Identified by (owner, name). `message` describes the underlying error, such as compiler output or the error the app raised while declaring its requirements, with the failing stage and source location when available. Builds bind no accounts, so it holds no credentials.",
++      "The build failed: no version was retained, no new app was created, and an existing app's active version is unchanged. Identified by (owner, name). `message` describes the underlying error, such as compiler output or the error the app raised while declaring its requirements, with the failing stage and source location when available. Builds bind no accounts, so it holds no credentials.",
+   },
+ ) {
+   /** The name is the deployer's and the message quotes their source; telemetry records the stage. */

@@ -1,0 +1,9 @@
+--- a/packages/sdk/src/implementation/shown-app.ts
++++ b/packages/sdk/src/implementation/shown-app.ts
+@@ -48,6 +48,5 @@
+         ...(input.owner === undefined ? {} : { owner: input.owner }),
+       }),
+     );
+-    if (deploymentsUnread) return yield* new StorageError();
+     return apps.find((listed) => listed.id === app.id) ?? app;
+   });

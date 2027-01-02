@@ -38,6 +38,7 @@ GET /api/organizations/:organization/accounts/:account  200 application/json.app
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].copiedFrom|1.updates?: false
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].copiedFrom|1: closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].createdAt: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].deleting?: true
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].hostDeployment?: string
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].id: string (pattern "^app_[\\s\\S]+$")
@@ -260,7 +261,7 @@ GET /api/organizations/:organization/accounts/:account  200 application/json.app
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5: closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.hosts?: Array<string>
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.name: string (minLength 1)
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition: closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.health?: true
@@ -539,7 +540,7 @@ GET /api/organizations/:organization/accounts/:account  200 application/json.pro
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|5: closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.hosts?: Array<string | string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.hosts?: Array<string>
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.name: string (minLength 1)
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition: closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.id: string (pattern "^prv_[\\s\\S]+$")
@@ -779,7 +780,7 @@ GET /api/organizations/:organization/connections/:connection  200 application/js
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|5: closed object
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.hosts?: Array<string | string>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.hosts?: Array<string>
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.name: string (minLength 1)
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition: closed object
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.id: string (pattern "^prv_[\\s\\S]+$")
@@ -855,6 +856,7 @@ GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  20
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.grant: "authorization_code"
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.issuer: string
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.mode: "automatic" | "client-required"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.namedIssuer?: string
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?.client: string (minLength 1)
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?.instead: Array<closed object>
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?.instead[].scope: string
@@ -862,6 +864,11 @@ GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  20
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?.instead[]: closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?.scopes: [string, ...string] (minItems 1)
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.operatorScopeRefusal?: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.current?: true
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.scopes: Array<string>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.uncertain?: true
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?.userScopes: Array<string>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.ownClient?: closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource: closed object | closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource|1.source: "declared" | "metadata" | "operator"
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource|1.value: string
@@ -869,6 +876,7 @@ GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  20
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource|2.source: "declared" | "operator" | "inferred_scope_audience" | "none"
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource|2.value: null
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.resource|2: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.savedForNamedIssuer?: true
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.scopes: Array<string>
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw" | null
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.userScopes?: Array<string> | null

@@ -1,6 +1,6 @@
 import * as Cloudflare from "alchemy/Cloudflare";
 import type { DurableObjectNamespace, WorkerLoader } from "@cloudflare/workers-types";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Clock, Effect, Layer, Option, Schema } from "effect";
 import { EvaluatedSupervisor } from "@executor-js/app-data/evaluated";
 import { coloBindings, coloOf } from "./infrastructure/colo.ts";
 import {
@@ -29,6 +29,7 @@ import { cloudBuildReader } from "./infrastructure/blobs.ts";
 import { cloudOrigin } from "./infrastructure/stage.ts";
 import { loadCloudBuildRecord, loadCloudFramework } from "./implementation/build-storage.ts";
 import { cacheCalls } from "./implementation/cache-calls.ts";
+import { atFreshObject, notStarted } from "./implementation/webhook-retry.ts";
 import { cachedRuntimeBuilds } from "./implementation/runtime-build-cache.ts";
 import { appCredentialOutbound, appOutboundBindings } from "./infrastructure/app-outbound.ts";
 import { sentryBindings } from "./infrastructure/sentry.ts";
@@ -77,6 +78,10 @@ const annotateRefusal = (answer: unknown) =>
     onNone: () => Effect.void,
     onSome: ({ reply }) => Effect.annotateCurrentSpan("cache.refused", refusalOf(reply.error)),
   });
+const startedIn = (prefix: string, { isolate, setupMs }: EvaluatedSupervisor) => ({
+  ...(isolate === undefined ? {} : { [`${prefix}.isolate`]: isolate }),
+  ...(setupMs === undefined ? {} : { [`${prefix}.setup_ms`]: setupMs }),
+});
 const annotateCacheSupervisor = (reply: unknown) => {
   const answered = Schema.decodeUnknownOption(CacheAnswered)(reply);
   if (Option.isNone(answered))
@@ -103,6 +108,7 @@ const annotateCacheSupervisor = (reply: unknown) => {
             : {}),
       "cache.supervisor.instance_ms": instanceMs,
       "cache.supervisor.isolate_ms": isolateMs,
+      ...startedIn("cache.supervisor", answered.value.supervisor),
       "cache.supervisor.colo": colo,
       ...(handleMs === undefined ? {} : { "cache.supervisor.handle_ms": handleMs }),
     });
@@ -119,6 +125,8 @@ const annotateWake = (reply: unknown) =>
       Effect.annotateCurrentSpan({
         "executor.supervisor.cold": supervisor.woke,
         "executor.supervisor.isolate_cold": isolateWoke,
+        "executor.supervisor.instance_ms": supervisor.instanceMs,
+        ...startedIn("executor.supervisor", supervisor),
       }),
   });
 const currentTrace = Effect.currentSpan.pipe(
@@ -181,6 +189,7 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
     const runnerFor = yield* runnerBindings;
     const identity = yield* workerIdentity;
     return Effect.gen(function* () {
+      const setupStartedAt = yield* Clock.currentTimeMillis;
       const loader = yield* Schema.decodeUnknownEffect(NativeLoader)(
         environment.AppDataLoader,
       ).pipe(Effect.orDie);
@@ -193,6 +202,8 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
         loader,
         yield* credentials.outbound,
         serves,
+        false,
+        setupStartedAt,
       );
       const local: AppDataHost = {
         invoke: (input, load, elicit, controls) =>
@@ -242,14 +253,14 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
           elicitation: ((input: unknown) => Promise<unknown>) | null = null,
           workflows: ((input: unknown) => Promise<unknown>) | null = null,
         ) =>
-          supervisor
-            .invoke(input, load, elicitation, workflows)
-            .pipe(
-              withRemoteSpan(
-                new Request("https://app-data.internal", { headers: input.headers }),
-                "runtime.app.data.invoke",
-              ),
+          supervisor.invoke(input, load, elicitation, workflows, { refusable: true }).pipe(
+            withRemoteSpan(
+              new Request("https://app-data.internal", {
+                headers: { traceparent: input.headers.traceparent ?? "" },
+              }),
+              "runtime.app.data.invoke",
             ),
+          ),
         cancel: (id: string) => supervisor.cancel(id),
         run: (invocation: string, capabilities: RemoteCapabilities) =>
           supervisorRunner.pipe(
@@ -330,10 +341,9 @@ export default AppData.make(
           colo();
           return {
             invoke: (input, load, elicit, controls) =>
-              supervisor
-                .current()
-                .invoke(input, load, elicit, controls)
-                .pipe(Effect.provide(RuntimeContext.phantom)),
+              atFreshObject(supervisor, (object) =>
+                object.invoke(input, load, elicit, controls),
+              ).pipe(Effect.provide(RuntimeContext.phantom), notStarted),
             cancel: (id) =>
               supervisor.current().cancel(id).pipe(Effect.provide(RuntimeContext.phantom)),
             wake: (reason) =>

@@ -4,6 +4,7 @@ import {
   AccountId,
   AccountScope,
   AppId,
+  AppUseRefused,
   StorageError,
   StorageHost,
   type Account,
@@ -26,7 +27,7 @@ import {
   linkedAccounts,
   sourceActorLost,
 } from "./app-accounts.ts";
-import { executorAppVersionActivating } from "./executor-app-links.ts";
+import { executorAppVersionActivating, suppliedVersion } from "./executor-app-links.ts";
 import { organizationPresent } from "./organization-removals.ts";
 import { lockRemovedApp, recordRemovedApp } from "./removed-apps.ts";
 import { usableAppLinks } from "./resource-policy.ts";
@@ -238,7 +239,8 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
             (select count(*)::int from (${access}) access) as access,
             ${users} as accounts, ${linkRows} as "appLinks"`;
           const checked = (yield* Schema.decodeUnknownEffect(Schema.Array(AppRecheck))(rows))[0];
-          if (checked === undefined || checked.access !== 1) return yield* new StorageError();
+          if (checked === undefined) return yield* new StorageError();
+          if (checked.access !== 1) return yield* new AppUseRefused();
           return passedEvery(
             accounts,
             appUses,
@@ -495,6 +497,7 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
         }).pipe(Effect.catchTag("SqlError", () => new StorageError())),
       appVersionActivating: (input) =>
         Effect.flatMap(webhooks, (sources) => executorAppVersionActivating(sql, sources, input)),
+      suppliedVersion: (input) => suppliedVersion(sql, input),
       appRemoving: (app) =>
         sql`delete from hosted_app_account_links where app = ${app}`.pipe(
           Effect.asVoid,

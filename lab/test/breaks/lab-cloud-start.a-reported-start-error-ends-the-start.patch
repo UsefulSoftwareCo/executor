@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/start-errors.ts b/lab/src/implementation/start-errors.ts
+--- a/lab/src/implementation/start-errors.ts
++++ b/lab/src/implementation/start-errors.ts
+@@ -19,7 +19,7 @@
+         else error?.push(line);
+         return;
+       }
+-      if (yield* options.isUp(part)) return;
++      if (!(yield* options.isUp(part))) return;
+       const lines = [line];
+       error = lines;
+       yield* Effect.sleep(restOfErrorMillis).pipe(

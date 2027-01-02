@@ -2,7 +2,7 @@ import { Effect, Option, Schema } from "effect";
 import { BlobKey, type BlobStorage } from "../contracts/blobs.ts";
 import { VersionId, StorageError } from "../contracts/shared.ts";
 import { admitStoredSource } from "./source-room.ts";
-import { SourceFiles } from "../contracts/source.ts";
+import { StoredSourceFiles, type SourceFiles } from "../contracts/source.ts";
 
 export const versionSourceKey = (version: VersionId) =>
   BlobKey.make(`deployments/${version}/source.json`);
@@ -20,7 +20,7 @@ export const findVersionSource = (blobs: BlobStorage, version: VersionId) =>
       .pipe(Effect.mapError(() => new StorageError()));
     if (Option.isNone(bytes)) return Option.none<SourceFiles>();
     return Option.some(
-      yield* Schema.decodeUnknownEffect(Schema.fromJsonString(SourceFiles))(
+      yield* Schema.decodeUnknownEffect(Schema.fromJsonString(StoredSourceFiles))(
         new TextDecoder().decode(bytes.value),
       ).pipe(Effect.mapError(() => new StorageError())),
     );

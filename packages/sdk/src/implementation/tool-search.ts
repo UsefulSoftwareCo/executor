@@ -240,6 +240,13 @@ export const makeToolSearch = (options: {
         remaining: unlisted.reduce((sum, count) => sum + count, 0),
         missing: targets.flatMap((_, index) => (present.has(index) ? [] : [index])),
         unlisted,
+        ...(limits.appDescription === undefined
+          ? {}
+          : {
+              appDescriptions: targets.map(
+                (_, index) => present.get(index)?.appDescription ?? undefined,
+              ),
+            }),
       };
     });
   const present = (named: ToolSearchInput["targets"], targets: ReadonlyArray<RankedTarget>) =>
@@ -289,6 +296,13 @@ export const makeToolSearch = (options: {
     indexAt: (head: ListingHead, listing: ToolListing) => writeListing(head, listing),
     page: (input: Parameters<Executor["tools"]["search"]>[0]) =>
       Effect.gen(function* () {
+        if (input.takesAccount === true)
+          return {
+            items: [],
+            remaining: 0,
+            missing: [],
+            lists: yield* store.takesAccount(input.targets),
+          } satisfies ToolSearchPage;
         const terms = [...new Set(words(input.query))];
         const targets = yield* Effect.forEach(
           input.targets,

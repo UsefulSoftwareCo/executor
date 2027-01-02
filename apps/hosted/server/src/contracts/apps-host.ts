@@ -9,4 +9,7 @@ export const HostedAppsHostApi = HttpApi.make("hosted-apps-host")
   .add(appHostGroup(organizationPrefix).middleware(RequireOrganization))
   .middleware(RequestRejection);
 export { HostedRecordsApi } from "@executor-js/apps-host/contracts/records-api";
-export { LocalAppPagesApi as AppPagesApi } from "@executor-js/apps-host/contracts/pages-api";
+export {
+  LocalAppPagesApi as AppPagesApi,
+  PagesRefusal,
+} from "@executor-js/apps-host/contracts/pages-api";

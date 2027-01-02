@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Leaves the tool's approval rule out when an answered call is sent. The test changes the rule between the rounds and expects an approval request."
+}

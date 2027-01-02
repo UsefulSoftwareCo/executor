@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The setup leaves out the operator's client that the account signs in with again, and lists permissions the sign-in never asks for."
+}

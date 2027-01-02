@@ -1,0 +1,14 @@
+diff --git a/lab/src/contracts/run-image.ts b/lab/src/contracts/run-image.ts
+--- a/lab/src/contracts/run-image.ts
++++ b/lab/src/contracts/run-image.ts
+@@ -9,8 +9,8 @@
+ 
+ const runTag = /^run-(\d{13})-[0-9a-f]{16}$/u;
+ const startOf = (repository: RunImageRepository, name: string) =>
+-  name.startsWith(`${repository}:`)
+-    ? runTag.exec(name.slice(repository.length + 1))?.[1]
++  name.includes(":")
++    ? runTag.exec(name.slice(name.lastIndexOf(":") + 1))?.[1]
+     : undefined;
+ 
+ // external: the name carries the run's start, because Docker gives an image built from its cache the creation time of the cached layers.

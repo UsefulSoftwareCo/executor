@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removals.ts b/apps/hosted/server/src/implementation/organization-removals.ts
+--- a/apps/hosted/server/src/implementation/organization-removals.ts
++++ b/apps/hosted/server/src/implementation/organization-removals.ts
+@@ -133,9 +133,9 @@ export const eraseDueHolds = (sql: SqlClient.SqlClient, within: number) =>
+     const { begun } = yield* erasesNow(sql);
+     yield* sql`update hosted_organization_removal
+       set status = 'erasing', instance_id = 'restartable-' || organization_id, erase_at = now()
+-      where status = 'held' and erase_at <= now() and started_at <= now() - ${full}
++      where status = 'held' and erase_at <= now()
+         and organization_id in (select due.organization_id from hosted_organization_removal due
+-          where due.status = 'held' and due.erase_at <= now() and due.started_at <= now() - ${full}
++          where due.status = 'held' and due.erase_at <= now()
+           order by due.erase_at, due.organization_id
+           limit (select greatest(0, least(${within - begun}::bigint, ${dueHoldsPerDay} - count(*),
+               ${dueHoldsPerHour} - count(*) filter (where taken.erase_at > now() - interval '1 hour')))

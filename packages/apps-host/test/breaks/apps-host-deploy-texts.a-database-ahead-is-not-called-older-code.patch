@@ -1,0 +1,8 @@
+--- a/packages/apps-host/src/contracts/deploy-texts.ts
++++ b/packages/apps-host/src/contracts/deploy-texts.ts
+@@ -55,4 +55,4 @@
+   "Migrations that a deploy ran on the app's database before it stopped, or null. The version it deployed may be live. If an older version is active, its source may lack them. The next deploy that goes live clears it.";
+ 
+ export const databaseAheadMessage = (applied: AppliedMigrations) =>
+-  `A deploy stopped after running migrations. The version it deployed may be live: check which version the app runs. If that is an older version, code written for the older schema may fail. Keep every applied migration in the source. Applied migrations include ${named(applied)}.`;
++  `A deploy stopped after running migrations. The version it deployed may be live: check which version the app runs. This source lacks these migrations, so code written for the older one will fail. Keep every applied migration in the source. Applied migrations include ${named(applied)}.`;

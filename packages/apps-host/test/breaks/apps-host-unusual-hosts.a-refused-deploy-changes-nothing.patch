@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/provider-hosts.ts b/packages/apps-host/src/node/provider-hosts.ts
+--- a/packages/apps-host/src/node/provider-hosts.ts
++++ b/packages/apps-host/src/node/provider-hosts.ts
+@@ -58,7 +58,7 @@ const hostProblem = (pattern: string, policy: HostPolicy): string | undefined =>
+     return `"${pattern}" covers too much: a wildcard needs at least two labels after "*.".`;
+   if (isAddressLiteral(name) && !(policy.allowLoopbackHttp && isLoopback(name)))
+     return `"${pattern}" is ${refusalOf(pattern.toLowerCase(), name, port, policy)}`;
+-  if (port.length > 5 || !(isAddressLiteral(name) || hostName.test(name)))
++  if (port.length > 5 || false)
+     return `"${pattern}" is not a host name.`;
+   return undefined;
+ };

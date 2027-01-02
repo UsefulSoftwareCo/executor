@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A browser killed in the run's own cgroup leaves no dead container behind, so counting containers alone would let it pass unseen."
+}

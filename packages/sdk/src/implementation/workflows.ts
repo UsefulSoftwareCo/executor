@@ -33,13 +33,14 @@ import type { Executor } from "../contracts/executor.ts";
 import type { makeOAuth } from "./oauth.ts";
 import { database, query, transaction } from "./database.ts";
 import { storedApp, storedVersions } from "./stored-apps.ts";
-import { resolve, snapshot, type InvocationSnapshot } from "./tools.ts";
+import { resolve, resolveForRun, snapshot, type InvocationSnapshot } from "./tools.ts";
 import { invocationScope, scopedSelection } from "./selection.ts";
 import type { Declarations } from "./declarations.ts";
 import { AppNotFound, ownsDatabase } from "../contracts/apps.ts";
 import { AccountNotFound } from "../contracts/account.ts";
 import { AppEvaluationFailed, evaluationFailure } from "../contracts/tools.ts";
 import { appProviderFailure } from "./provider-error.ts";
+import { certainFailures, throughOutage } from "./through-outage.ts";
 
 const StoredRun = Schema.Struct({
   id: WorkflowRunId,
@@ -224,53 +225,51 @@ export const makeWorkflowRuns = (
       version: row.version,
       captured: { accounts: row.accounts, scope: row.scope },
     }).pipe(Effect.provideService(CurrentActor, row.actor ?? undefined));
+  const readContext = (run: WorkflowRunId) =>
+    Effect.gen(function* () {
+      const row = yield* read(run);
+      if (terminal(row))
+        return yield* failure(row.status === "terminated" ? "terminated" : "conflict");
+      const state = yield* captured(row);
+      return {
+        ...(yield* resolveForRun(state, resolveAccount).pipe(
+          Effect.provideService(CurrentActor, state.actor),
+        )),
+        hostApi: declarations.hostApi(state.version),
+        database: ownsDatabase(state.version.requirements),
+        workflowControls: controls(state),
+      };
+    });
+  const readSeed = (run: WorkflowRunId) =>
+    Effect.gen(function* () {
+      const row = yield* read(run);
+      if (row.status === "terminated" || row.status === "errored")
+        return yield* failure(row.status === "terminated" ? "terminated" : "conflict");
+      const state = yield* captured(row);
+      const payload = yield* decrypt(row);
+      if (row.status === "queued")
+        yield* query(() =>
+          db.updateMany("workflowRuns", {
+            where: (b) => b.and(b("id", "=", run), b("status", "=", "queued")),
+            set: { status: "running" },
+          }),
+        );
+      const hostApi = declarations.hostApi(state.version);
+      return {
+        runId: run,
+        app: row.app,
+        build: state.version.build,
+        ...(hostApi === undefined ? {} : { hostApi }),
+        version: row.version,
+        name: row.name,
+        input: payload.input,
+      };
+    });
+  const seed = (run: WorkflowRunId) => safe(readSeed(run).pipe(certainFailures), "engine", true);
   const context: WorkflowHost["context"] = (run) =>
-    safe(
-      Effect.gen(function* () {
-        const row = yield* read(run);
-        if (terminal(row))
-          return yield* failure(row.status === "terminated" ? "terminated" : "conflict");
-        const state = yield* captured(row);
-        return {
-          ...(yield* resolve(state, resolveAccount).pipe(
-            Effect.provideService(CurrentActor, state.actor),
-          )),
-          hostApi: declarations.hostApi(state.version),
-          database: ownsDatabase(state.version.requirements),
-          workflowControls: controls(state),
-        };
-      }),
-      "credentials",
-    );
-  const seed: WorkflowHost["seed"] = (run) =>
-    safe(
-      Effect.gen(function* () {
-        const row = yield* read(run);
-        if (row.status === "terminated" || row.status === "errored")
-          return yield* failure(row.status === "terminated" ? "terminated" : "conflict");
-        const state = yield* captured(row);
-        const payload = yield* decrypt(row);
-        if (row.status === "queued")
-          yield* query(() =>
-            db.updateMany("workflowRuns", {
-              where: (b) => b.and(b("id", "=", run), b("status", "=", "queued")),
-              set: { status: "running" },
-            }),
-          );
-        const hostApi = declarations.hostApi(state.version);
-        return {
-          runId: run,
-          app: row.app,
-          build: state.version.build,
-          ...(hostApi === undefined ? {} : { hostApi }),
-          version: row.version,
-          name: row.name,
-          input: payload.input,
-        };
-      }),
-      "engine",
-      true,
-    );
+    safe(readContext(run).pipe(certainFailures), "credentials", true);
+  const open: WorkflowHost["open"] = (run) =>
+    throughOutage(Effect.all({ seed: seed(run), context: context(run) }));
   const invoke: WorkflowHost["invoke"] = (run, input) =>
     safe(
       Effect.gen(function* () {
@@ -342,7 +341,7 @@ export const makeWorkflowRuns = (
     );
   const execute: WorkflowHost["execute"] = (run, driver) =>
     Effect.gen(function* () {
-      const existing = yield* safe(read(run), "engine", true);
+      const existing = yield* throughOutage(safe(read(run), "engine", true));
       if (existing.status === "complete") {
         const result = yield* decrypt(existing);
         return yield* Schema.decodeUnknownEffect(WorkflowValue)(result.output).pipe(
@@ -351,13 +350,12 @@ export const makeWorkflowRuns = (
       }
       const result = yield* safe(
         Effect.gen(function* () {
-          const current = yield* seed(run);
+          const { seed: current, context: bound } = yield* open(run);
           yield* Effect.annotateCurrentSpan({
             "executor.app.id": current.app,
             "executor.build.id": current.build,
             "executor.workflow.name": current.name,
           });
-          const bound = yield* context(run);
           return yield* runtime.workflow({
             app: current.app,
             build: current.build,
@@ -777,7 +775,7 @@ export const makeWorkflowRuns = (
     pinnedRuns,
     host: {
       get: (run) => safe(read(run).pipe(Effect.flatMap(view)), "engine", true),
-      seed,
+      open,
       context,
       invoke,
       execute,

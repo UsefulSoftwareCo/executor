@@ -1,6 +1,6 @@
 import { Effect, Exit, FileSystem, Option, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { leaveToClearing, makeRunCopy } from "./run-copies.ts";
+import { leaveToClearing, makeRunCopy, removeRunCopy } from "./run-copies.ts";
 
 export class PatchedCopyFailed extends Schema.TaggedError<PatchedCopyFailed>()(
   "PatchedCopyFailed",
@@ -118,6 +118,27 @@ const installedPackages = (directory: string) =>
     return found;
   });
 
+const linkWorkerd = (directory: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const command = path.join(directory, "node_modules", ".bin", "workerd");
+    if (!(yield* fs.exists(command))) return;
+    const script = yield* fs.realPath(command);
+    const beside = path.join(path.dirname(script), "..", "..", "@cloudflare");
+    const programs = (yield* fs.readDirectory(beside).pipe(Effect.orElseSucceed(() => [])))
+      .filter((name) => name.startsWith("workerd-"))
+      .map((name) => path.join(beside, name, "bin", "workerd"));
+    const program = programs[0];
+    if (program === undefined || programs.length > 1 || !(yield* fs.exists(program)))
+      return yield* new PatchedCopyFailed({
+        step: "linking workerd",
+        detail: `The copy needs workerd's program for this platform in ${beside}; found ${programs.join(", ") || "none"}.`,
+      });
+    yield* fs.remove(script);
+    yield* fs.symlink(yield* fs.realPath(program), script);
+  });
+
 export const offlineInstall = (options: { readonly root: string; readonly directory: string }) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -151,6 +172,7 @@ export const offlineInstall = (options: { readonly root: string; readonly direct
         "-c",
         script,
       ]);
+    yield* linkWorkerd(options.directory);
   });
 
 const stopOnHangUp = () => process.kill(process.pid, "SIGTERM");
@@ -164,8 +186,7 @@ export const runCopy = (label: string) =>
     (directory, exit) =>
       (Exit.hasInterrupts(exit)
         ? Effect.sync(() => leaveToClearing(directory))
-        : FileSystem.FileSystem.pipe(
-            Effect.flatMap((fs) => fs.remove(directory, { recursive: true, force: true })),
+        : Effect.tryPromise(() => removeRunCopy(directory)).pipe(
             Effect.catch(() => Effect.sync(() => leaveToClearing(directory))),
           )
       ).pipe(Effect.ensuring(Effect.sync(() => process.off("SIGHUP", stopOnHangUp)))),

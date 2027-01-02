@@ -1,13 +1,12 @@
 diff --git a/apps/hosted/web/src/implementation/pages/app-detail.tsx b/apps/hosted/web/src/implementation/pages/app-detail.tsx
-index 19f6de9fbf..7d0774e88a 100644
 --- a/apps/hosted/web/src/implementation/pages/app-detail.tsx
 +++ b/apps/hosted/web/src/implementation/pages/app-detail.tsx
-@@ -443,7 +443,7 @@ export function AppDetailPage({
+@@ -534,7 +534,7 @@
        key={appId}
        app={app}
        view={selectedView}
 -      canInspectSource={canManage}
 +      canInspectSource={true}
        sourceDisabledReason={sourceReason}
-       back={
-         <Link
+       back={back}
+       actions={

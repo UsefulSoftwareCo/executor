@@ -12,6 +12,7 @@ import {
   type App,
   AppId,
   type Executor,
+  OAuthRefusedRenewal,
   type OwnerId,
 } from "@executor-js/sdk/core";
 import { Effect, Schema } from "effect";
@@ -60,7 +61,7 @@ export const accountSignIn = (executor: Executor, owner: OwnerId, account: Accou
       Effect.map((state): LinkedAccountSignIn =>
         state.state === "saved"
           ? { state: "saved", reconnectAt: state.reconnectAt }
-          : state.state === "reconnect" && state.reason !== undefined
+          : state.state === "reconnect" && Schema.is(OAuthRefusedRenewal)(state.reason)
             ? { state: "reconnect", reason: state.reason }
             : { state: state.state },
       ),
@@ -116,6 +117,7 @@ const linkViews = (
 
 const linkRecords = (app: AppId, subject: string | null, requirement?: string) =>
   Effect.gen(function* () {
+    if (requirement?.includes("\0")) return [];
     const sql = yield* policyDatabase;
     return yield* sql`select l.requirement, l.account, l.created_at as "createdAt"
       from hosted_app_account_links l

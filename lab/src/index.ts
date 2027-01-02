@@ -15,6 +15,7 @@ export {
 } from "./implementation/in-process-local.ts";
 export { makeControlledClock, type ControlledClock } from "./implementation/controlled-clock.ts";
 export { EgressDenied, isLoopbackHost } from "./implementation/egress.ts";
+export { emptyDatabase, emptyPglite } from "./implementation/empty-database.ts";
 export { requireSession } from "./implementation/session.ts";
 
 export {
@@ -31,6 +32,7 @@ export * from "./contracts/journey.ts";
 export { launchBrowser, openBrowser } from "./implementation/browser.ts";
 export {
   checkoutCli,
+  writeCliFiles,
   launcherVersions,
   lockedSignInStore,
   npmRelease,
@@ -46,12 +48,14 @@ export * from "./contracts/desktop.ts";
 export { dialogText, menuText, openDesktop } from "./implementation/desktop.ts";
 export { freePort, serviceHandle } from "./implementation/service.ts";
 export {
+  answersInTurn,
   fixedAnswer,
   type StandInExchange,
   startFixedServer,
   type FixedAnswer,
   type FixedServer,
 } from "./implementation/fixed-server.ts";
+export { startOutageService, type OutageService } from "./implementation/outage-service.ts";
 export { startWebSocketEcho } from "./implementation/websocket-echo.ts";
 export { startEventCallback } from "./implementation/event-callback.ts";
 export { openAgent } from "./implementation/agent.ts";
@@ -82,6 +86,8 @@ export {
 export {
   buildSelfHostImage,
   copySelfHostVolume,
+  removeLeftRunImages,
+  removeRunImage,
   SelfHostFailed,
   selfHostDefaults,
   startSelfHost,
@@ -156,7 +162,7 @@ export {
   type ParamValue,
 } from "./implementation/requests.ts";
 export { classifyFailure, journeyVerdict } from "./implementation/journey-failure.ts";
-export { memoryKillCount, memoryKillsSince } from "./implementation/memory-kills.ts";
+export { markMemoryKills, memoryKillsSince } from "./implementation/memory-kills.ts";
 export { scaled, scaledText, timeScale, timeScaleVariable } from "./contracts/time-scale.ts";
 export {
   type CatalogApp,
@@ -173,4 +179,5 @@ export {
   withVariables,
 } from "./implementation/stdio-app.ts";
 export { appOfBeta123 } from "./implementation/retired-local-command.ts";
+export { sendPastLimit } from "./implementation/past-limit.ts";
 export { isolateFetch } from "./implementation/isolate-fetch.ts";

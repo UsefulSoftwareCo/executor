@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A run removes its copy all at once, the record of who made it included. If it is killed halfway, no clearing knows whose copy that is, and the rest stays for good."
+}

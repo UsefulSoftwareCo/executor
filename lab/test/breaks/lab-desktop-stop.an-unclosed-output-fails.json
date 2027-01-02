@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an output that has not closed within the limit is only noted, an uncaught error the app wrote last can be missed while the journey stays green."
+}

@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { addGreeter } from "../src/implementation/fixtures.ts";
 import { journey } from "../src/implementation/harness.ts";
 import { cli, web } from "../src/journeys/browse-apps.ts";
+import { initializeExecutorRepository } from "./support/api-apps.ts";
 
 const Listed = Schema.Array(
   Schema.Struct({ id: Schema.String, slug: Schema.String, name: Schema.String }),
@@ -28,7 +29,7 @@ journey(web, ({ local, cli, web }) =>
       page.getByRole("link", { name: "Open Executor" }).waitFor({ state: "detached" }),
     );
     const narrowed = yield* web.checkpoint("narrowed");
-    expect(narrowed).toContain('link "Open Greeter"');
+    expect(narrowed).toContain('link "Open Greeter, not deployed yet"');
     yield* web.act("search for something absent", (page) => search(page).fill("zzz"));
     yield* web.act("see no matches", (page) =>
       page.getByRole("heading", { name: "No matching apps" }).waitFor(),
@@ -41,12 +42,13 @@ journey(web, ({ local, cli, web }) =>
       page.getByRole("link", { name: "Open Executor" }).waitFor(),
     );
     const cleared = yield* web.checkpoint("cleared");
-    expect(cleared).toContain('link "Open Greeter"');
+    expect(cleared).toContain('link "Open Greeter, not deployed yet"');
   }),
 );
 
-journey(cli, ({ cli }) =>
+journey(cli, ({ local, cli }) =>
   Effect.gen(function* () {
+    yield* initializeExecutorRepository(local.url, yield* local.apiKey);
     const listed = yield* cli.run(["apps", "list"], { unorderedBy: "slug" });
     expect(listed.exitCode).toBe(0);
     const apps = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Listed))(listed.rawStdout);

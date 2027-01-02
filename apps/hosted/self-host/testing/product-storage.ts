@@ -63,7 +63,13 @@ export const productStorage = Effect.gen(function* () {
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "self-host-storage-" });
   const database = (file: string) =>
     Effect.acquireRelease(
-      Effect.sync(() => new DatabaseSync(path.join(directory, file))),
+      Effect.sync(() => {
+        const db = new DatabaseSync(path.join(directory, file));
+        // external: SQLite syncs the disk several times for every write, which takes minutes here
+        // on a busy disk. A crash in these tests is a copy of the database, never a power cut.
+        db.exec("PRAGMA synchronous = OFF");
+        return db;
+      }),
       (db) => Effect.sync(() => db.close()),
     );
   const db = yield* database("live.sqlite");

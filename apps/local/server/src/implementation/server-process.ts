@@ -52,6 +52,7 @@ import {
   localServices,
   lockDataDirectory,
   reportStartupFailure,
+  withHelperGuard,
   type LocalListener,
 } from "../node.ts";
 import { keyStorageSetting, localConfiguration } from "./bootstrap.ts";
@@ -533,7 +534,7 @@ export const serveProcess = (options: ServeOptions) =>
       process.stderr.on("error", () => {});
     });
     return yield* Effect.scoped(
-      serve(options, loadedMs, directory, { port, variable }, password),
+      serve(options, loadedMs, directory, { port, variable }, password).pipe(withHelperGuard),
     ).pipe(
       Effect.provideServiceEffect(
         ConfigProvider.ConfigProvider,

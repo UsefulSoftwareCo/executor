@@ -4,7 +4,7 @@ import { ApiError } from "@executor-js/utils/api-error";
 import type { UrlPolicy } from "@executor-js/utils/url-policy";
 import { AuthMethodName } from "./provider.ts";
 import { AccountConnectionId } from "./shared.ts";
-import { NonEmptyTextInput } from "./text-input.ts";
+import { NonEmptyTextInput, withoutNul } from "./text-input.ts";
 import { Match, Schema, SchemaGetter } from "effect";
 import {
   CredentialHost,
@@ -33,7 +33,9 @@ export const OAuthSignIn = Schema.Struct({
 
 export type OAuthSignIn = typeof OAuthSignIn.Type;
 
-export const OAuthClientId = Schema.NonEmptyString.pipe(Schema.brand("OAuthClientId"));
+export const OAuthClientId = Schema.NonEmptyString.check(withoutNul).pipe(
+  Schema.brand("OAuthClientId"),
+);
 export type OAuthClientId = typeof OAuthClientId.Type;
 
 /**
@@ -139,6 +141,12 @@ export const OAuthClientSetup = Schema.Union([
      * registered for it are the ones a connection may name.
      */
     issuer: HttpUrl,
+    /**
+     * The service the provider names, when a client is required and that service does not publish
+     * the address the provider signs in at. `issuer` is then that address, and clients stored for
+     * the service are not used.
+     */
+    namedIssuer: Schema.optionalKey(HttpUrl),
     /** Omitted when the provider does not declare one; the client secret is then optional. */
     tokenEndpointAuthMethod: Schema.optional(OAuthClientAuth),
     /**
@@ -146,6 +154,22 @@ export const OAuthClientSetup = Schema.Union([
      * authorization parameter, beside `scopes`. Omitted when the provider sends none.
      */
     userScopes: Schema.optional(Schema.Array(Schema.String)),
+    /**
+     * The permissions a client of the person's own asks for. Only with `firstParty`, and only when
+     * they differ from the instance's own client's, which `scopes` and `userScopes` then name.
+     * `current`: reconnecting `account` keeps such a client, unless another one is chosen.
+     * `uncertain`: `account` records no hosts, so whether a reconnect that leaves the choice of
+     * client to the instance asks for these permissions or for those of the instance's own client is
+     * known only once it starts. A reconnect that keeps a client (`current`) asks for these.
+     */
+    ownClient: Schema.optionalKey(
+      Schema.Struct({
+        scopes: Schema.Array(Schema.String),
+        userScopes: Schema.Array(Schema.String),
+        current: Schema.optionalKey(Schema.Literal(true)),
+        uncertain: Schema.optionalKey(Schema.Literal(true)),
+      }),
+    ),
     /**
      * A reconnect may pass `chooseAgain` to sign in with a client registered for it alone, so the
      * service asks again which account or organization to use. Present only where the service
@@ -172,7 +196,11 @@ export const CheckOAuthSetup = Schema.Struct({
   provider: ProviderId,
   method: AuthMethodName,
   redirectUri: Schema.optional(HttpUrl),
-  /** The account a reconnect would sign in again; adds `callbackUnknown`. */
+  /**
+   * The account a reconnect would sign in again; adds `callbackUnknown`. The instance's own client
+   * is left out when its token reaches none of the hosts the account was connected for. A client of
+   * the instance's that signs in no new accounts is included when the account already uses it.
+   */
   account: Schema.optional(AccountId),
 });
 
@@ -480,7 +508,8 @@ export type FirstPartyOAuthClientId = typeof FirstPartyOAuthClientId.Type;
  * An OAuth client the instance's operator provides, such as one-click Google sign-in. It is offered
  * for a provider method only when the method's authorization and token endpoints are exactly the
  * client's and the scopes it asks for are among `allowedScopes`; scopes the method only discovered
- * in the resource's advertised list are narrowed to `allowedScopes` instead. When the endpoints
+ * in the resource's advertised list are narrowed to `allowedScopes` instead. A sign-in for an app
+ * whose declared hosts include none that `placement` reaches is not offered it. When the endpoints
  * match but a requested scope is one of its `heldScopes`, the sign-in is refused before it reaches
  * the service (`OAuthSetupFailed` with `operator_scope_refused`) unless another automatic client
  * signs in.
@@ -1347,9 +1376,8 @@ const refusedRenewal = {
  * document decode this error as a closed object. The cause reaches them through `message` and
  * `recovery`; a later release can send this field once cached documents have refreshed.
  */
-const RefusedRenewal = Schema.optionalKey(AccountReconnectReason);
-const RefusedRenewalField = RefusedRenewal.pipe(
-  Schema.decodeTo(RefusedRenewal, {
+const RefusedRenewalField = Schema.optionalKey(OAuthRefusedRenewal).pipe(
+  Schema.decodeTo(Schema.optionalKey(AccountReconnectReason), {
     decode: SchemaGetter.passthrough(),
     encode: SchemaGetter.omit(),
   }),
@@ -1795,12 +1823,25 @@ const grantFields = {
  */
 const grantGeneration = Schema.optional(Schema.Int);
 /**
- * An unbroken run of renewals the service clearly refused: it rejected the OAuth client, or the
- * token address answered 404 or 410. Timeouts, outages and rate limits never count. `counted` is
- * the last refusal counted as an attempt and `triedAt` the last renewal sent.
+ * What a service refused when it refused a renewal. `token_refused`: the account's saved token, in
+ * an answer that does not say the grant has ended. Connecting the account again settles that one, so
+ * public results leave it out and ask only to reconnect.
+ */
+export type OAuthRenewalRefusal = OAuthRefusedRenewal | "token_refused";
+/**
+ * An unbroken run of renewals the service clearly refused: it rejected the OAuth client or the
+ * account's saved token, or the token address answered 404 or 410. Timeouts, outages and rate limits
+ * never count. `counted` is the last refusal counted as an attempt and `triedAt` the last renewal
+ * sent.
  */
 export const OAuthRenewalRefusals = Schema.Struct({
   reason: OAuthRefusedRenewal,
+  /**
+   * The service refused the saved token, not what `reason` says. Its own field because a server from
+   * before it was added cannot read a grant whose `reason` it does not know; that server pauses the
+   * renewals just the same.
+   */
+  tokenRefused: Schema.optionalKey(Schema.Literal(true)),
   since: Schema.Number,
   counted: Schema.Number,
   attempts: Schema.Int,
@@ -1888,27 +1929,28 @@ const hour = 3_600_000;
  * most every six hours, so an account whose service accepts it again recovers by itself.
  */
 const settledRefusals = { span: 24 * hour, attempts: 4, spacing: hour, retry: 6 * hour } as const;
+const refusedAs = (refusal: OAuthRenewalRefusal) =>
+  refusal === "token_refused"
+    ? ({ reason: "client_rejected", tokenRefused: true } as const)
+    : { reason: refusal };
 /** The run after a renewal failed: `refusal` extends it, any other failure ends an unsettled one. */
 export const refusalsAfter = (
   previous: OAuthRenewalRefusals | undefined,
-  refusal: OAuthRefusedRenewal | undefined,
+  refusal: OAuthRenewalRefusal | undefined,
   now: number,
 ): OAuthRenewalRefusals | undefined => {
   if (refusal === undefined)
     return previous !== undefined && refusalsSettled(previous)
       ? { ...previous, triedAt: now }
       : undefined;
-  if (previous === undefined)
-    return { reason: refusal, since: now, counted: now, attempts: 1, triedAt: now };
-  return now - previous.counted < settledRefusals.spacing
-    ? { ...previous, reason: refusal, triedAt: now }
-    : {
-        ...previous,
-        reason: refusal,
-        counted: now,
-        attempts: previous.attempts + 1,
-        triedAt: now,
-      };
+  const counts = previous === undefined || now - previous.counted >= settledRefusals.spacing;
+  return {
+    ...refusedAs(refusal),
+    since: previous?.since ?? now,
+    counted: counts ? now : previous.counted,
+    attempts: (previous?.attempts ?? 0) + (counts ? 1 : 0),
+    triedAt: now,
+  };
 };
 const refusalsSettled = (refusals: OAuthRenewalRefusals) =>
   refusals.attempts >= settledRefusals.attempts &&
@@ -1917,12 +1959,14 @@ const refusalsSettled = (refusals: OAuthRenewalRefusals) =>
  * Why a grant's renewals are settled as refused, or undefined. Never for the operator's client: a
  * refusal there means this Executor's own configuration, which no account can fix.
  */
-export const renewalRefused = (grant: OAuthGrant): OAuthRefusedRenewal | undefined =>
+export const renewalRefused = (grant: OAuthGrant): OAuthRenewalRefusal | undefined =>
   !isFirstPartyGrant(grant) && grant.refusals !== undefined && refusalsSettled(grant.refusals)
-    ? grant.refusals.reason
+    ? grant.refusals.tokenRefused === true
+      ? "token_refused"
+      : grant.refusals.reason
     : undefined;
 /** Why Executor does not renew a grant at `now`, or undefined when it may try. */
-export const renewalPaused = (grant: OAuthGrant, now: number): OAuthRefusedRenewal | undefined =>
+export const renewalPaused = (grant: OAuthGrant, now: number): OAuthRenewalRefusal | undefined =>
   !isFirstPartyGrant(grant) &&
   grant.refusals !== undefined &&
   now < grant.refusals.triedAt + settledRefusals.retry

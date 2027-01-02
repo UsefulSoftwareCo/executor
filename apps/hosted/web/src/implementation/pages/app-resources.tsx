@@ -6,14 +6,20 @@ import { resources } from "../../contracts/resources.ts";
 import { HostedFailure } from "../components/dashboard-bindings.tsx";
 import { useOrganizationRoute } from "../components/organization.tsx";
 
-export function AppResources({ app, view }: AppResourcesProps) {
+export function AppResources({
+  app,
+  view,
+  canManage,
+}: AppResourcesProps & { readonly canManage?: boolean }) {
   const { organization, slug } = useOrganizationRoute();
+  const target = { organization, app: app.id };
   return (
     <SharedPage
       app={app}
       view={view}
       resources={resources}
-      target={{ organization, app: app.id }}
+      target={target}
+      canManage={canManage}
       setupHref={(id) => `/org/${encodeURIComponent(slug)}/webhooks/${app.id}/${id}`}
       Failure={HostedFailure}
     />

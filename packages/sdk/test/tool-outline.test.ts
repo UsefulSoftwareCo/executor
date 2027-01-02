@@ -1,8 +1,7 @@
 import { expect } from "@effect/vitest";
-import { property, tests } from "@executor-js/lab";
+import { emptyDatabase, property, tests } from "@executor-js/lab";
 import { Effect, Layer, Schema } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import { AppId, OwnerId, ToolName, VersionId } from "../src/contracts/shared.ts";
 import { ToolSearchListing, type Tool, type ToolSearchTarget } from "../src/contracts/tools.ts";
 import { hostCrypto } from "../src/implementation/host-crypto.ts";
@@ -79,13 +78,45 @@ const scopes = {
 };
 const routers = [undefined, "issues", "issues.op_1", "absent"];
 
+const appTexts = {
+  none: undefined,
+  short: "Track the work.",
+  "blank lines first": "\n \t Track the work.\nAnd more.",
+  long: "ünï 😀 ".repeat(20),
+  "an escaped NUL": "Track\u0000 the work.",
+  "half a surrogate pair": "Track\ud800 the work.",
+  "a backslash before an escaped NUL": "Track\\\u0000 the work.",
+  "backslashes that only look like escapes": "C:\\udata, \\u0000 and \\\\ud800.",
+};
+const AppText = Schema.Literals([
+  "none",
+  "short",
+  "blank lines first",
+  "long",
+  "an escaped NUL",
+  "half a surrogate pair",
+  "a backslash before an escaped NUL",
+  "backslashes that only look like escapes",
+]);
+const unreadable: ReadonlyArray<typeof AppText.Type> = [
+  "an escaped NUL",
+  "half a surrogate pair",
+  "a backslash before an escaped NUL",
+];
+const appDescriptionOf = (text: typeof AppText.Type, limit: number) =>
+  unreadable.includes(text) || appTexts[text] === undefined
+    ? undefined
+    : [...appTexts[text].replace(/^[ \t\r\n]+/u, "")].slice(0, limit).join("");
+
 const limits = [
-  { tools: 25, described: 8 },
+  { tools: 25, described: 8, appDescription: 50 },
   { tools: 3, described: 2 },
   { tools: 1, described: 1 },
 ];
 const other = ToolSearchListing.make("listing_other");
 const otherApp = AppId.make("app_other");
+const texted = ToolSearchListing.make("listing_texted");
+const textedApp = AppId.make("app_texted");
 
 const outlinedInput = ({ properties, required }: Tool["inputSchema"]) => ({
   type: "object",
@@ -135,8 +166,8 @@ const outlined = (tool: Tool, described: boolean): Tool => {
 
 tests(declarations, {
   "outline-matches-each-listing": property(
-    { shapes: Schema.Array(Shape).check(Schema.isBetweenLength(1, 12)) },
-    ({ shapes }) =>
+    { shapes: Schema.Array(Shape).check(Schema.isBetweenLength(1, 12)), text: AppText },
+    ({ shapes, text }) =>
       Effect.gen(function* () {
         const storage = yield* makeExecutorStorage({ provider: "postgresql" });
         yield* storage.migrate;
@@ -153,6 +184,36 @@ tests(declarations, {
           otherApp,
           items.toReversed().map((tool) => ({ ...tool, app: otherApp })),
         );
+        yield* search.index(
+          {
+            listing: texted,
+            owner: OwnerId.make("owner"),
+            app: textedApp,
+            version,
+            at: 1,
+            accounts,
+          },
+          {
+            catalog: { version, accounts },
+            items: [
+              {
+                app: textedApp,
+                version,
+                name: ToolName.make("issues.track"),
+                description: "Track",
+                readOnly: true,
+                inputSchema: { type: "object" },
+              },
+            ],
+            routers: [
+              { path: "issues", description: "A group's text, \u0000 unreadable." },
+              {
+                path: "",
+                ...(appTexts[text] === undefined ? {} : { description: appTexts[text] }),
+              },
+            ],
+          },
+        );
         for (const scope of Object.values(scopes))
           for (const below of routers) {
             const target = (listing: ToolSearchListing, id: AppId): ToolSearchTarget => ({
@@ -168,6 +229,7 @@ tests(declarations, {
               target(gone, app),
               { ...target(other, otherApp), scopes: [] },
               target(kept, otherApp),
+              target(texted, textedApp),
             ];
             const each = yield* Effect.forEach(targets, (one) =>
               search.page({ targets: [one], query: "", offset: 0, limit: 25 }),
@@ -184,6 +246,15 @@ tests(declarations, {
               expect(page.unlisted).toEqual(
                 each.map((listed) => Math.max(0, listed.items.length - outline.tools)),
               );
+              expect(page.appDescriptions).toEqual(
+                outline.appDescription === undefined
+                  ? undefined
+                  : each.map(({ items }, target) =>
+                      target === 4 && items.length > 0
+                        ? appDescriptionOf(text, outline.appDescription)
+                        : undefined,
+                    ),
+              );
               const expected = each.flatMap((listed, target) =>
                 listed.items.slice(0, outline.tools).map((item, index) => ({
                   target,
@@ -199,13 +270,33 @@ tests(declarations, {
           }
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(pgliteLayer(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
+          Layer.mergeAll(emptyDatabase(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
         ),
       ),
     {
       runs: 3,
       regressions: {
+        ...Object.fromEntries(
+          AppText.literals.map((text) => [
+            `an app whose text is: ${text}`,
+            {
+              shapes: [
+                {
+                  group: "issues" as const,
+                  readOnly: false,
+                  properties: [],
+                  schema: "object" as const,
+                  output: false,
+                  accounts: 0 as const,
+                  ownAccountId: false,
+                },
+              ],
+              text,
+            },
+          ]),
+        ),
         "every kind of schema": {
+          text: "short",
           shapes: [
             {
               group: "repo",

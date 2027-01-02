@@ -42,7 +42,7 @@ export const feature: Feature = {
       id: "list",
       outcome: "works",
       observed:
-        "The Apps page lists each app with its linked accounts, and the sidebar shows how many apps there are. The built-in Executor app shows its icon even while the catalog loads. Apps with different tools for each member can show their MCP server's icon.",
+        "The Apps page lists each app with its linked accounts, or Not deployed yet while it has no version, and the sidebar shows how many apps there are. The built-in Executor app shows its icon even while the catalog loads. Apps with different tools for each member can show their MCP server's icon.",
       proof: "An app added elsewhere appears in the list after it is added.",
       surfaces: ["local-web", "cloud-web", "self-host-web", "cli"],
     },

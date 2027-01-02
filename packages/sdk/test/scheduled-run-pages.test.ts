@@ -1,8 +1,7 @@
 import { expect } from "@effect/vitest";
-import { property, tests } from "@executor-js/lab";
+import { emptyDatabase, property, tests } from "@executor-js/lab";
 import { Effect, Layer, Redacted, Result, Schema } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
-import { pgliteLayer } from "fumadb-effect/pglite";
 import {
   scheduledRunPageDefault,
   ScheduledRunId,
@@ -124,7 +123,7 @@ tests(declarations, {
           expect(Result.isFailure(yield* Effect.result(schedules.runs(refused)))).toBe(true);
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(pgliteLayer(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
+          Layer.mergeAll(emptyDatabase(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
         ),
       ),
     {

@@ -1,0 +1,11 @@
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -229,7 +229,7 @@ export const makeApps = (
+     },
+   ) =>
+     Effect.gen(function* () {
+-      const recovery = options?.recovery === undefined ? {} : { recovery: options.recovery };
++      const recovery = {};
+       const files = yield* Schema.decodeUnknownEffect(SourceFiles)(suppliedFiles).pipe(
+         Effect.mapError(
+           () =>

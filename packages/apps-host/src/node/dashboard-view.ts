@@ -1,9 +1,11 @@
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import type { McpBackend } from "@executor-js/mcp";
 import {
   AppId,
+  notDeployedOnlyIfRead,
   ToolNotFound,
   type Executor,
+  type StorageError,
   type Tool,
   type AppAddress,
 } from "@executor-js/sdk/core";
@@ -81,6 +83,11 @@ const dashboardCall =
   (...args: Args) =>
     withRequestLookupsUnlessScoped(call(...args));
 
+const dashboardAnswer =
+  <Args extends ReadonlyArray<unknown>, A, E>(call: (...args: Args) => Effect.Effect<A, E>) =>
+  (...args: Args) =>
+    notDeployedOnlyIfRead(dashboardCall(call)(...args));
+
 const summaryOf = ({ inputSchema: _input, outputSchema: _output, ...summary }: Tool) => summary;
 
 export const appsHostDashboard = (
@@ -92,8 +99,7 @@ export const appsHostDashboard = (
     throw new Error(
       "The dashboard view was given an Executor without the app host: wrap it with withAppsHost first.",
     );
-  const active = (app: string) =>
-    plane.active(app).pipe(Effect.orElseSucceed((): ActiveDeployment | undefined => undefined));
+  const active = plane.active;
   const activeAll = plane.activeAll.pipe(
     Effect.orElseSucceed((): ReadonlyArray<ActiveDeployment> => []),
   );
@@ -111,11 +117,11 @@ export const appsHostDashboard = (
     app: string,
     today: Effect.Effect<A, E>,
     newFormat: () => Effect.Effect<B, E2>,
-  ): Effect.Effect<A | B, E | E2> =>
+  ): Effect.Effect<A | B, E | E2 | StorageError> =>
     today.pipe(
-      Effect.catch((error: E): Effect.Effect<A | B, E | E2> =>
+      Effect.catch((error: E): Effect.Effect<A | B, E | E2 | StorageError> =>
         notToday(error)
-          ? Effect.flatMap(isNew(app), (yes): Effect.Effect<A | B, E | E2> =>
+          ? Effect.flatMap(isNew(app), (yes): Effect.Effect<A | B, E | E2 | StorageError> =>
               yes ? newFormat() : Effect.fail(error),
             )
           : Effect.fail(error),
@@ -145,14 +151,14 @@ export const appsHostDashboard = (
       restrict: (backend) => backend,
       caller: options.caller,
     });
-    const listTools = dashboardCall(gateway.listTools);
+    const listTools = dashboardAnswer(gateway.listTools);
     const resumeInvocation = dashboardCall(gateway.resumeInvocation);
     return {
       ...executor,
       tools: {
         ...executor.tools,
         list: listTools as Executor["tools"]["list"],
-        call: dashboardCall(gateway.callTool) as Executor["tools"]["call"],
+        call: dashboardAnswer(gateway.callTool) as Executor["tools"]["call"],
         approval: ((input: Parameters<Executor["tools"]["approval"]>[0]) =>
           Effect.flatMap(newFormatApproval(host, input.requestId), (found) =>
             found === undefined ? executor.tools.approval(input) : Effect.succeed(found),
@@ -178,6 +184,16 @@ export const appsHostDashboard = (
                   },
                   input.response,
                   resumeOptions,
+                ).pipe(
+                  Effect.map((result) =>
+                    result.status === "approval-required"
+                      ? {
+                          status: "failed" as const,
+                          requestId: input.requestId,
+                          reason: "context-changed" as const,
+                        }
+                      : result,
+                  ),
                 ),
           )) as Executor["tools"]["resume"],
         index: ((input: Parameters<Executor["tools"]["index"]>[0]) =>
@@ -207,9 +223,9 @@ export const appsHostDashboard = (
       },
       skills: {
         ...executor.skills,
-        list: dashboardCall(gateway.listSkills) as Executor["skills"]["list"],
-        bundle: dashboardCall(gateway.bundleSkills) as Executor["skills"]["bundle"],
-        read: dashboardCall(gateway.readSkill) as Executor["skills"]["read"],
+        list: dashboardAnswer(gateway.listSkills) as Executor["skills"]["list"],
+        bundle: dashboardAnswer(gateway.bundleSkills) as Executor["skills"]["bundle"],
+        read: dashboardAnswer(gateway.readSkill) as Executor["skills"]["read"],
       },
       schedules: {
         ...executor.schedules,
@@ -266,16 +282,16 @@ export const appsHostDashboard = (
       ),
     );
 
-  const facts = (app: AppId): Effect.Effect<AppFacts | undefined> =>
+  const facts = (app: AppId): Effect.Effect<AppFacts | undefined, StorageError> =>
     Effect.gen(function* () {
-      const deployment = yield* active(app);
-      if (deployment === undefined) return undefined;
-      const sdk = yield* host.apps.get({ app }).pipe(Effect.option);
-      if (
-        Option.isSome(sdk) &&
-        sdk.value.activeVersion !== null &&
-        sdk.value.activeVersion !== deployment.id
-      )
+      const todays = yield* host.apps.get({ app }).pipe(
+        Effect.map((found) => found.activeVersion),
+        Effect.orElseSucceed(() => null),
+      );
+      const deployment = yield* active(app).pipe(
+        Effect.catch((error) => (todays === null ? Effect.fail(error) : Effect.succeed(undefined))),
+      );
+      if (deployment === undefined || (todays !== null && todays !== deployment.id))
         return undefined;
       const databaseFull = yield* databaseFullOf(app);
       const address = yield* addressOf(app);

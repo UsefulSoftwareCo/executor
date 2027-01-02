@@ -1,18 +1,8 @@
 import { RuntimeProtocolFailed } from "../contracts/runtime.ts";
 import type { WorkerLoader } from "@cloudflare/workers-types";
-import { Clock, Config, type Context, Effect, Option, Schema } from "effect";
+import { Clock, type Context, Effect, Option } from "effect";
 import { replaceWorker, unloadWorker } from "@executor-js/app-data/cloudflare";
 
-export const defaultAppWorkerLimit = 64;
-export const appWorkerLimit = Config.schema(
-  Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
-  "EXECUTOR_APP_WORKERS",
-).pipe(Config.option);
-export const defaultAppWorkerIdleSeconds = 300;
-export const appWorkerIdleSeconds = Config.schema(
-  Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  "EXECUTOR_APP_WORKER_IDLE_SECONDS",
-).pipe(Config.option);
 const unloadLimit = "10 seconds";
 const waitLimit = 15_000;
 

@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/contracts/deploy-texts.ts
++++ b/packages/apps-host/src/contracts/deploy-texts.ts
+@@ -45,7 +45,7 @@
+ 
+ export const stoppedDeploy = (applied: AppliedMigrations) =>
+   applied.length > 0
+-    ? `A deploy of this version stopped after running migrations. The version may be live: check which version the app runs before you deploy it again. Keep every applied migration in the source. Applied migrations include ${named(applied)}.`
++    ? `A deploy of this version stopped after running migrations. The version may be live: check which version the app runs before you deploy it again. This source lacks these migrations, so code written for the older one will fail. Keep every applied migration in the source. Applied migrations include ${named(applied)}.`
+     : "A deploy of this version stopped before it finished. The version may be live and its migrations may have run: check both before you deploy it again.";
+ 
+ export const setupHelpUnread =

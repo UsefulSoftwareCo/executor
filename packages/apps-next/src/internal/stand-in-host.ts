@@ -201,6 +201,7 @@ export const standInCapabilities = (
           fields: found.fields ?? {},
           expiresAt: found.expiresAt ?? null,
           scopes: found.scopes ?? [],
+          accountId: parseEntry(key(account)).accountId,
         });
       },
       owners: async (name): Promise<Result<ReadonlyArray<AccountOwnerEntry>>> =>

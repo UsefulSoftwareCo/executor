@@ -40,16 +40,13 @@ import {
   credentialKey,
   type AppEgress,
 } from "./credential-handles.ts";
-import {
-  defaultAppWorkerLimit,
-  defaultAppWorkerIdleSeconds,
-  makeAppWorkerResidency,
-  type AppWorkerResidency,
-} from "./app-worker-residency.ts";
+import { defaultAppWorkerIdleSeconds, defaultAppWorkerLimit } from "../contracts/app-workers.ts";
+import { makeAppWorkerResidency, type AppWorkerResidency } from "./app-worker-residency.ts";
 import { isPrivateHostname } from "@executor-js/utils/url-policy";
 import { defaultNpmRegistry } from "@executor-js/utils/release-version";
 import { compileWorkerApp } from "../workerd-build.ts";
 import { assembleWorkerBundle } from "./worker-build-storage.ts";
+import { withUnpackedFiles } from "./worker-bridge.ts";
 import { declarationFailed } from "./worker-source-map.ts";
 import {
   CompileWorkerApp,
@@ -70,6 +67,7 @@ import {
 } from "../contracts/runtime.ts";
 import {
   decodeWorkflowFailure,
+  stepFailure,
   workflowFailureDetail,
   workflowFailureMessage,
 } from "../contracts/workflow-errors.ts";
@@ -387,7 +385,8 @@ class AppApi extends RpcTarget {
           },
           request.public ?? [],
         );
-        const { bundle, framework, ui, sourceMap } = compiled;
+        const { framework, ui, sourceMap } = compiled;
+        const bundle = withUnpackedFiles(compiled.bundle, request.files, request.unpacked);
         const requirements = yield* runner(this.#env, this.#context)
           .declare({ ...assembleWorkerBundle(bundle, framework), protocol: compiled.protocol }, {})
           .pipe(
@@ -578,6 +577,7 @@ export class AppWorkflows extends WorkflowEntrypoint<Environment, { run: string 
                   nativeStep.do(name, options, () =>
                     Effect.runPromise(
                       work().pipe(
+                        Effect.mapError((error) => stepFailure(options, error)),
                         Effect.catch((error) =>
                           Effect.die(
                             error.retryable

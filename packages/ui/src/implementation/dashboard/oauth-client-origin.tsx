@@ -1,6 +1,5 @@
 import type { OAuthClient } from "@executor-js/sdk";
 import { LocalTime } from "../components/local-time.tsx";
-import { canParseUrl } from "@executor-js/utils/url";
 
 type ClientIdentity = Pick<OAuthClient, "id" | "issuer" | "clientId">;
 
@@ -11,13 +10,6 @@ export const sharesClientId = (client: ClientIdentity, clients: ReadonlyArray<Cl
       other.issuer === client.issuer &&
       other.clientId === client.clientId,
   );
-
-export const issuerLabel = (issuer: string) => {
-  if (!canParseUrl(issuer)) return issuer;
-  const url = new URL(issuer);
-  const path = url.pathname.replace(/\/$/, "");
-  return `${url.host}${path}`;
-};
 
 const added: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" };
 

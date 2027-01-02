@@ -1,7 +1,7 @@
 $ executor apps framework
 stdout:
   {
-    "version": "0.0.1-beta.168"
+    "version": "0.0.1-beta.170"
   }
 exit 0
 
@@ -28,6 +28,10 @@ $ executor apps deploy --app <id:1> --files <journey>/work/greeter
 stdout:
   {
     "app": {
+      "format": {
+        "name": "v1",
+        "summary": "This app's format is v1 (apps 0.0.1)."
+      },
       "id": "<id:1>",
       "slug": "greeter",
       "code": "<id:2>",
@@ -82,7 +86,7 @@ stdout:
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.168\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.170\"\n  }\n}\n"
       },
       {
         "path": "skills/greeting/SKILL.md",
@@ -132,7 +136,7 @@ stdout:
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.168\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.170\"\n  }\n}\n"
       }
     ],
     "namespace": null,

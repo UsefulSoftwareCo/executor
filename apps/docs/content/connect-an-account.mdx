@@ -36,7 +36,10 @@ Choose **Continue anyway** to save after a failed check. For rejected credential
 OAuth setup is checked in the background and reused across forms. If Executor can
 use a saved client or register one automatically, the dialog can connect without
 asking for client details.
-If your own client is required, its fields appear immediately. A failed check offers
+If your own client is required, its fields appear immediately. A new
+connection is not offered a client saved for a service when the app signs in at another
+address that the service doesn't confirm. If the form then asks for client details, it says why, and you enter them once
+more. A failed check offers
 **Retry** without guessing which setup to show. Client IDs and secrets stay on the
 server during these checks.
 
@@ -48,8 +51,10 @@ URL into the OAuth app's settings. When the app explains how to create that OAut
 app at the service, its steps follow the redirect URL. Machine-to-machine
 connections complete in the dialog and need no browser redirect.
 
-If saved OAuth client details are wrong, open **Advanced** below the connect button,
-choose **Change** next to OAuth client, and enter the replacement. Completing a reconnect
+If saved OAuth client details are wrong, find **OAuth client**. It is either at the top of the
+form or under **Advanced** below the connect button. Choose another client there, or choose
+**Enter client details** (**New client credentials** for a machine-to-machine connection) and
+enter the replacement. Completing a reconnect
 replaces credentials on the existing account. On Cloud or Self-host, if you also choose
 to register or update an organization OAuth client, Executor can save that client
 before starting provider sign-in. If sign-in rejects the client, **Update client details** opens the form again.

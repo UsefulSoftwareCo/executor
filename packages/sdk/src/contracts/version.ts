@@ -4,7 +4,7 @@ import { ApiError } from "@executor-js/utils/api-error";
 import { RecordedMessage } from "@executor-js/utils/recorded-message";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { AppCodeId, AppId, BuildId, VersionId, OwnerId } from "./shared.ts";
-import { SourceCommit, SourceFiles } from "./source.ts";
+import { SourceCommit, StoredSourceFiles } from "./source.ts";
 
 export { SourceFiles, SourceFile, SourceFilePath } from "./source.ts";
 
@@ -29,7 +29,7 @@ export type VersionMetadata = typeof VersionMetadata.Type;
 /** Source inspection explicitly hydrates files; serving and execution use metadata. */
 export const Version = Schema.Struct({
   ...VersionMetadata.fields,
-  files: SourceFiles,
+  files: StoredSourceFiles,
 });
 
 export type Version = typeof Version.Type;
@@ -100,7 +100,37 @@ export const BuildStage = Schema.Literals([
   "migrate",
 ]);
 
-/** The build did not complete; nothing was retained, created or changed. */
+/** What a deploy that failed before it saved anything says first. */
+export const nothingDeployed = "This deploy created and changed nothing.";
+
+/**
+ * What a deploy of an app built with apps 2 or later says when its build, and the one retry after
+ * it, were stopped for using too much memory. The builder only builds: it stores and starts nothing.
+ */
+export const buildOutOfMemory =
+  "The build ran out of memory. Executor tried once more, and that build was stopped too. None of the app's code ran and no new version went live, so a version that was live before still is. Memory grows with all the code and data the app imports, .json files included. Import less of a large package, or load large data while the app runs instead of importing it.";
+
+/**
+ * The recovery of a deploy whose build failed before a version was made. `app` is the existing app
+ * the deploy was for, with whether it has a version yet where that is known; without one, the
+ * deploy was to create it.
+ */
+export const failedBeforeSaving = (app?: {
+  readonly id: AppId;
+  readonly hasVersion: boolean | undefined;
+}) => ({
+  action: `${nothingDeployed} Fix the error, then deploy again.`,
+  instructions:
+    app === undefined
+      ? "The build failed before a version was made, so this deploy made no app. Correct the source as the error says and run the deploy again."
+      : app.hasVersion === undefined
+        ? `The build failed before a version was made. Correct the source as the error says and deploy it to app ${app.id} again; do not create another app for it.`
+        : app.hasVersion
+          ? `The build failed before a version was made, so this deploy did not replace the version app ${app.id} runs. Correct the source as the error says and deploy it to ${app.id} again.`
+          : `The build failed before a version was made. App ${app.id} exists and has no version yet. Correct the source as the error says and deploy it to ${app.id}; do not create another app for it.`,
+});
+
+/** The deploy failed in its build or its migrations. What had already run or changed is not known. */
 export class VersionBuildFailed extends Schema.TaggedError<VersionBuildFailed>()(
   "VersionBuildFailed",
   {
@@ -113,11 +143,15 @@ export class VersionBuildFailed extends Schema.TaggedError<VersionBuildFailed>()
     location: Schema.optional(SourceLocation),
     /** The stage, location and underlying failure, such as the compiler's own errors. */
     message: Schema.String,
+    /** Set only when the deploy is certain to have created and changed nothing. */
+    recovery: Schema.optional(
+      Schema.Struct({ action: Schema.String, instructions: Schema.String }),
+    ),
   },
   {
     httpApiStatus: 422,
     description:
-      "The build failed: no version was retained, no new app was created, and an existing app's active version is unchanged. Identified by (owner, name) because a first deploy has no app id yet. `message` describes the failing stage, source location and underlying error, such as compiler output or the error the app raised while declaring its requirements. Builds bind no accounts, so it holds no credentials.",
+      "Executor could not complete this operation normally. Unless the answer says otherwise, it may have made the app, run its code or migrations, or made the new version live: check the app before you deploy again. Identified by (owner, name). `message` describes the underlying error, such as compiler output or the error the app raised while declaring its requirements, with the failing stage and source location when available. Builds bind no accounts, so it holds no credentials.",
   },
 ) {
   /** The name is the deployer's and the message quotes their source; telemetry records the stage. */

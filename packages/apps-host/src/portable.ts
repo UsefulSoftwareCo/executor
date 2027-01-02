@@ -25,6 +25,7 @@ export {
   appsHostAgentAccounts,
   appsHostMembers,
   appsHostOverdue,
+  appsHostRemovals,
   appsHostPages,
   appsHostPlane,
   refuseNewFormatAccounts,

@@ -18,6 +18,10 @@ import {
 } from "../contracts/app-erasure.ts";
 
 const waitAfterDeletion = Duration.toMillis("14 days");
+export const erasureStepTimeout = "10 minutes";
+const quietBeforeTakeover = Duration.toMillis("15 minutes");
+const nobody = "nobody";
+const keysPerDelete = 1_000;
 
 const References = Schema.Struct({
   present: Schema.Boolean,
@@ -306,17 +310,70 @@ const change = <R>(
   step: ErasureStep<R>,
 ) => (mode === "restore" ? restoreApp(inspected, step) : eraseApp(inspected, mode, step));
 
-const heldBy = (run: string) => Effect.flatMap(ErasureStores, ({ held }) => held.claim(run));
+const claim = (run: string) =>
+  Effect.gen(function* () {
+    const { held } = yield* ErasureStores;
+    const current = yield* held.running;
+    const now = yield* Clock.currentTimeMillis;
+    const free = current === null || current.run === nobody || current.run === run;
+    const taken = !free && now - current.at < quietBeforeTakeover;
+    return taken ? false : yield* held.markRunning(run, current);
+  });
+
+const onlyWhileRunning =
+  (run: string) =>
+  (stores: ErasureStores["Service"]): ErasureStores["Service"] => {
+    const whileRunning = <A>(change: Effect.Effect<A, ErasureStoreFailed>) =>
+      Effect.flatMap(stores.held.running, (current) =>
+        current?.run === run ? change : Effect.fail(new ErasureStoreFailed({ store: "records" })),
+      );
+    return {
+      ...stores,
+      database: (app) => {
+        const database = stores.database(app);
+        return {
+          stored: database.stored,
+          erase: whileRunning(database.erase),
+          restore: (restorePoint) => whileRunning(database.restore(restorePoint)),
+        };
+      },
+      repository: (code) => {
+        const repository = stores.repository(code);
+        return { stored: repository.stored, erase: whileRunning(repository.erase) };
+      },
+      held: {
+        ...stores.held,
+        take: (key, to) => whileRunning(stores.held.take(key, to)),
+        giveBack: (key, to) => whileRunning(stores.held.giveBack(key, to)),
+        remove: (keys) =>
+          Effect.forEach(
+            Array.chunksOf(keys, keysPerDelete),
+            (some) => whileRunning(stores.held.remove(some)),
+            { discard: true },
+          ),
+        write: (key, text) => whileRunning(stores.held.write(key, text)),
+      },
+    };
+  };
 
 const oneRunAtATime =
   <R>(run: string, step: ErasureStep<R>): ErasureStep<R> =>
   (name, work) =>
     step(
       name,
-      Effect.flatMap(heldBy(run), (held) =>
-        held ? work : Effect.fail(new ErasureStoreFailed({ store: "records" })),
+      Effect.flatMap(claim(run), (claimed) =>
+        claimed
+          ? Effect.updateService(work, ErasureStores, onlyWhileRunning(run))
+          : Effect.fail(new ErasureStoreFailed({ store: "records" })),
       ),
     );
+
+const release = (run: string) =>
+  Effect.gen(function* () {
+    const { held } = yield* ErasureStores;
+    const current = yield* held.running;
+    if (current?.run === run) yield* held.markRunning(nobody, current);
+  });
 
 const changeList = <R>(
   { mode, list }: Exclude<ErasureInput, { mode: "inspect" }>,
@@ -329,17 +386,11 @@ const changeList = <R>(
       "name run",
       Effect.sync(() => crypto.randomUUID()),
     );
-    if (!(yield* step("claim", heldBy(run)))) return yield* new ErasureAlreadyRunning();
+    if (!(yield* step("claim", claim(run)))) return yield* new ErasureAlreadyRunning();
     const results = yield* Effect.forEach(inspected, (each) =>
       change(each, mode, oneRunAtATime(run, step)),
-    ).pipe(
-      Effect.ensuring(
-        step(
-          "release",
-          Effect.flatMap(ErasureStores, ({ held }) => held.release(run)),
-        ).pipe(Effect.ignore),
-      ),
     );
+    yield* step("release", release(run)).pipe(Effect.ignore);
     return { list, results };
   });
 

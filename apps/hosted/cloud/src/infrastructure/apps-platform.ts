@@ -12,6 +12,7 @@ import {
   defaultFileLimits,
   defaultHostLimits,
 } from "@executor-js/apps-host/contracts/limits";
+import { HeldAppData } from "./held-app-data.ts";
 import { productionStage, stageName, testStage } from "./stage.ts";
 import { cloudObservability, sampledCloudObservability } from "./telemetry.ts";
 import { workerBuild } from "./worker-build.ts";
@@ -114,6 +115,7 @@ export const AppsCapabilities = atRuntime(
         env: {
           STORE: yield* AppsPlatformBucket,
           FILES: yield* AppsFilesBucket,
+          HELD: yield* HeldAppData,
         },
       };
     }),

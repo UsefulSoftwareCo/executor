@@ -53,6 +53,11 @@ export const localAppsBlocked: ReadonlyArray<Blocked> = [
     surface: "local-web",
     seam: otherPlatforms,
   },
+  {
+    behavior: "apps.delete-app/still-deleting",
+    surface: "local-web",
+    seam: "needs a way to hold the app host's clean-up back: an app with few files is gone before the page can show it as being deleted; the app-being-deleted-says-so and apps-host-app-removal invariants prove the page and the deletion instead",
+  },
   { behavior: "apps.source/clone-with-git", surface: "local-web", seam: gitHelper },
   { behavior: "apps.source/push-does-not-deploy", surface: "local-web", seam: gitHelper },
   {

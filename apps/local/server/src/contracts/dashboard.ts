@@ -33,6 +33,7 @@ import {
   AccountNotFound,
   AccountRequired,
   AccountSelectionInvalid,
+  AppAccounts,
   MarkdownUnavailable,
   AppHostUnavailable,
   DeployLimitReached,
@@ -43,6 +44,7 @@ import {
   ToolListingBusy,
   AppProviderFailed,
   AppId,
+  RemovedApp,
   AppName,
   AppNotFound,
   AppVersionChanged,
@@ -148,6 +150,11 @@ export const DashboardForbidden = UserFacingError.define({
   },
 });
 export type DashboardForbidden = typeof DashboardForbidden.Type;
+export class DashboardAccountsChanged extends Schema.TaggedError<DashboardAccountsChanged>()(
+  "DashboardAccountsChanged",
+  {},
+  { httpApiStatus: 409, description: "The linked accounts changed." },
+) {}
 export class ToolDiscoveryTimedOut extends Schema.TaggedError<ToolDiscoveryTimedOut>()(
   "ToolDiscoveryTimedOut",
   { app: AppId },
@@ -399,7 +406,16 @@ export const AppSetupNeeded = Schema.Struct({
 export type AppSetupNeeded = typeof AppSetupNeeded.Type;
 export const DashboardOverview = Schema.Struct({
   apps: Schema.Array(App),
-  links: Schema.Array(Schema.Struct({ app: AppId, account: AccountId })),
+  links: Schema.Array(
+    Schema.Struct({
+      app: AppId,
+      account: AccountId,
+      requirements: Schema.optionalKey(Schema.Array(Schema.String)),
+    }),
+  ),
+  userLinks: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ app: AppId, requirement: Schema.String, account: AccountId })),
+  ),
   appLinks: Schema.Array(
     Schema.Struct({
       app: AppId,
@@ -411,6 +427,9 @@ export const DashboardOverview = Schema.Struct({
   ),
   accounts: Schema.Array(DashboardAccount),
   setup: Schema.optionalKey(Schema.Array(AppSetupNeeded)),
+  deploymentsUnread: Schema.optionalKey(Schema.Literal(true)).annotate({
+    description: "Some apps' deployment state could not be read.",
+  }),
 });
 export type DashboardOverview = typeof DashboardOverview.Type;
 export const VersionSummary = Schema.Struct({
@@ -561,7 +580,7 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
     .add(
       HttpApiEndpoint.delete("deleteApp", "/dashboard/api/apps/:app", {
         params: { app: AppId },
-        success: Schema.Struct({ app: AppId }),
+        success: RemovedApp,
         error: [
           StorageError,
           AppWebhooksActive,
@@ -625,9 +644,11 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
           kind: Schema.optional(ToolKind),
           input: Json,
           version: Schema.optional(VersionId),
+          shownAccounts: Schema.optionalKey(AppAccounts),
         }),
         success: BrowserToolRun,
         error: [
+          DashboardAccountsChanged,
           StorageError,
           CredentialsError,
           AppNotFound,

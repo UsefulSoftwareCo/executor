@@ -1,13 +1,48 @@
 import { expect } from "@effect/vitest";
-import { property, tests } from "@executor-js/lab";
+import { checkoutCli, fixedAnswer, property, startFixedServer, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
-import { buildReport, reportedFor, reportedForUnreadable } from "../testing/format-mismatch.ts";
+import { TestClock } from "effect/testing";
+import {
+  answeredFor,
+  buildReport,
+  checkedFirst,
+  onTheWire,
+  removalFailures,
+  unansweredDeclaration,
+  reportedFor,
+  reportedForUnreadable,
+  unansweredDescribe,
+  uncertainFailures,
+} from "../testing/format-mismatch.ts";
 import declarations from "./format-mismatch.verifies.ts";
 
 const older = "0.0.1-beta.1";
 const newer = "2.0.0-next.1";
 const writtenForNewer = "written for apps 2";
 const writtenForOlder = "written for the releases before apps 2";
+const once = { runs: 1 };
+const mismatched = [
+  { index: `import { McpServer } from "apps";\n`, version: older },
+  { index: `import { defineApp } from "apps";\n`, version: newer },
+];
+const answersTo = (failures: typeof uncertainFailures) =>
+  mismatched.flatMap(({ index, version }) =>
+    failures.map((failed) => ({ failed, answered: answeredFor(failed, index, version) })),
+  );
+const uncertainAnswers = [
+  ...answersTo(uncertainFailures),
+  {
+    failed: unansweredDeclaration,
+    answered: answeredFor(unansweredDeclaration, `import { McpServer } from "apps";\n`, older),
+  },
+];
+const Printed = Schema.Struct({
+  error: Schema.Struct({
+    code: Schema.String,
+    message: Schema.String,
+    details: Schema.Struct({ reason: Schema.String }),
+  }),
+});
 
 const repeat = (text: string, length: number) => text.repeat(Math.floor(length / text.length));
 
@@ -38,6 +73,57 @@ const quoted = {
   "a template after an unfinished import": (text: string) =>
     `import a\nconst example = \`\n${text}\n\`;\n`,
 } as const;
+
+const keepsMessages = (answers: typeof uncertainAnswers) =>
+  Effect.sync(() => {
+    for (const { index, version } of mismatched)
+      expect(reportedFor(index, version)).toContain("then deploy again");
+    for (const { failed, answered } of answers) expect(answered.message).toBe(failed.message);
+  });
+
+const printsReasons = (answers: typeof uncertainAnswers) =>
+  Effect.forEach(
+    answers,
+    ({ failed, answered }) =>
+      Effect.gen(function* () {
+        const host = yield* startFixedServer(
+          {},
+          {
+            name: "host",
+            methods: ["GET", "POST"],
+            otherwise: fixedAnswer(422, yield* onTheWire(answered)),
+          },
+        );
+        const cli = yield* checkoutCli({ host: host.url });
+        const ended = yield* cli.run(
+          ["apps", "deploy", "--app", "app_notes", "--commit", "0".repeat(40)],
+          { environment: { EXECUTOR_API_KEY: "a-local-key" } },
+        );
+        expect(ended.exitCode).toBe(1);
+        const { error } = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Printed))(
+          ended.rawStdout,
+        );
+        expect(error.message).toBe(failed.message);
+        expect(error.details.reason).toBe(failed.reason);
+      }),
+    { concurrency: 4, discard: true },
+  ).pipe(TestClock.withLive);
+
+const hintsBeside = (sentence: string) =>
+  Effect.sync(() => {
+    const quotes = [
+      sentence,
+      `index.ts:3:14: ERROR: Expected ";" but found "${sentence}"`,
+      `index.ts:3:14: ERROR: Unexpected end of file\n3 | // ${sentence}`,
+      `${sentence}\nindex.ts:3:14: ERROR: Unexpected end of file`,
+    ].slice(sentence === unansweredDescribe ? 0 : 1);
+    for (const { index, version } of mismatched)
+      for (const quote of quotes) {
+        const answer = reportedFor(index, version, quote);
+        expect(answer).toContain("then deploy again");
+        expect(answer).toContain(`The build reported: ${quote}`);
+      }
+  });
 
 const Spelling = Schema.Struct({
   quote: Schema.Literals(['"', "'"]),
@@ -120,5 +206,22 @@ tests(declarations, {
         writtenForNewer,
       );
     }),
+  ),
+  "keeps-an-uncertain-answer": property({}, () => keepsMessages(uncertainAnswers), once),
+  "keeps-an-uncertain-reason-in-json": property({}, () => printsReasons(uncertainAnswers), once),
+  "hints-beside-a-quoted-check-first": property(
+    { sentence: Schema.Literals(checkedFirst) },
+    ({ sentence }) => hintsBeside(sentence),
+  ),
+  "hints-beside-a-quoted-time-limit": property({}, () => hintsBeside(unansweredDescribe), once),
+  "keeps-the-answer-of-an-app-being-deleted": property(
+    {},
+    () => keepsMessages(answersTo(removalFailures)),
+    once,
+  ),
+  "keeps-the-reason-of-an-app-being-deleted-in-json": property(
+    {},
+    () => printsReasons(answersTo(removalFailures)),
+    once,
   ),
 });

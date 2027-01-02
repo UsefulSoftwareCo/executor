@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/dashboard/oauth-fields.tsx b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+--- a/packages/ui/src/implementation/dashboard/oauth-fields.tsx
++++ b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+@@ -270,7 +270,7 @@ export function OAuthFields<A, E>({
+         else if (onAuthorized(exit.value) === "navigating") return;
+       } else {
+         if (requiresClient(exit.cause)) setPicked({ kind: "manual" });
+-        const needed = choice.kind !== "manual" && noClientFits(exit.cause);
++        const needed = requiresClient(exit.cause);
+         setOwnClientNeeded(needed);
+         if (!needed) setError(exit.cause);
+       }

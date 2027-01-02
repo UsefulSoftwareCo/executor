@@ -61,6 +61,7 @@ import {
 import { cloudAnalytics } from "../implementation/product-analytics.ts";
 import type { cloudServingProduct } from "./serving-product.ts";
 import { isolateDeclarations } from "./isolate-memory.ts";
+import { repliesInPieces } from "./large-replies-binding.ts";
 import { cloudDatabaseConnection } from "./database.ts";
 import { coloOf } from "./colo.ts";
 import { cloudObjectDatabase, ObjectDatabase, objectConnectionLimit } from "./object-database.ts";
@@ -164,7 +165,11 @@ export const makeMcpSession = Effect.fn(function* ({
     const handler = yield* makeHostedMcp(
       mcpAppsHost,
       undefined,
-      { ...defaultMcpLimits, results: sessionResults, keepsAlive: false },
+      {
+        ...defaultMcpLimits,
+        results: { ...sessionResults, ...repliesInPieces(environment) },
+        keepsAlive: false,
+      },
       stored.sessions,
       mcpInteractionStore(state.storage.kv, () => clock.currentTimeMillisUnsafe()),
     ).pipe(Effect.provide(HttpServer.layerServices));

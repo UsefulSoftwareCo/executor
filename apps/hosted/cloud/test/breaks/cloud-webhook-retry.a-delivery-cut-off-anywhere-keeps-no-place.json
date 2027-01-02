@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A delivery that takes its place a step before it promises to give it back can be cut off in between, and then the place is gone for 40 seconds."
+}

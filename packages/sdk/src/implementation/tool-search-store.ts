@@ -79,6 +79,7 @@ const Outlined = Schema.Struct({
   target: Schema.Int,
   version: VersionId,
   total: Schema.Int,
+  appDescription: Schema.NullOr(Schema.String),
   tools: Schema.Array(
     Schema.Struct({
       name: ToolName,
@@ -94,6 +95,7 @@ const batchRows = 500;
 const batchChars = 1_000_000;
 
 export const searchReadBytes = 4 * 1024 * 1024;
+const newestListingsPerApp = 8;
 
 export const supersededRetentionMillis = 60 * 60_000;
 
@@ -371,11 +373,25 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
       readonly targets: ReadonlyArray<RankedTarget>;
       readonly tools: number;
       readonly described: number;
+      readonly appDescription?: number | undefined;
     }) =>
       input.targets.length === 0
         ? Effect.succeed([])
         : Effect.gen(function* () {
             const { values, permitted } = targets(input.targets);
+            // external: Postgres fails to take apart json holding an escaped NUL or half a surrogate pair
+            const appDescription =
+              input.appDescription === undefined
+                ? sql`null::text`
+                : sql`case when max(ranked.total) > 0 then (
+                    select left(ltrim(whole.router->>'description', E' \\t\\r\\n'),
+                      ${input.appDescription}::int)
+                    from executor_tool_search_listings l
+                    cross join lateral json_array_elements(l.routers) with ordinality as r(router, at)
+                    cross join lateral (select case when replace(r.router::text, '\\\\', '') ~* '\\\\u(0000|d[89a-f])'
+                      then null else r.router end offset 0) as whole(router)
+                    where l.listing = present.listing and whole.router->>'path' = ''
+                    order by r.at limit 1) end`;
             return yield* sql`with t(ordinal, listing, app, target, labels, length) as (values ${values}),
               present as materialized (
                 select t.ordinal, l.listing, l.deployment from t
@@ -393,6 +409,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
                 from scope)
               select present.ordinal::int as target, present.deployment as version,
                 coalesce(max(ranked.total), 0)::int as total,
+                ${appDescription} as "appDescription",
                 coalesce(json_agg(json_build_object(
                   'name', ranked.name, 'readOnly', ranked.read_only,
                   'properties', described.properties, 'required', described.required,
@@ -420,11 +437,46 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
                   case when json_typeof(per_account.input) = 'object' then per_account.input end)
                   as own(properties json, required json) on true
                 where s.id = case when ranked.rank <= ${input.described} then ranked.id end) described on true
-              group by present.ordinal, present.deployment
+              group by present.ordinal, present.listing, present.deployment
               order by present.ordinal`.pipe(
               Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Outlined))),
             );
           }).pipe(failed),
+    takesAccount: (input: ReadonlyArray<Pick<RankedTarget, "app" | "scopes">>) =>
+      input.length === 0
+        ? Effect.succeed([])
+        : sql`with t(ordinal, app) as (values ${sql.csv(
+            input.map(({ app }, index) => sql`(${index}::int, ${app}::text)`),
+          )})
+          select t.ordinal::int as target from t
+          where (
+            select json_typeof(own.properties -> 'input') = 'object'
+              and coalesce(own.properties -> 'accountId' -> 'const',
+                own.properties -> 'accountId' -> 'enum') is not null
+            from (
+              select l.listing, l.superseded is not null as replaced, l.at
+              from executor_tool_search_listings l where l.app = t.app
+              order by replaced, l.at desc limit ${newestListingsPerApp}) newest
+            cross join lateral (
+              select s.tool from executor_tool_search s
+              where s.listing = newest.listing and (${sql.or(
+                input.map(({ scopes }, index) =>
+                  sql.and([sql`t.ordinal = ${index}`, ...scopes.map(inScope)]),
+                ),
+              )})
+              limit 1) named
+            cross join lateral (
+              select named.tool -> 'inputSchema' -> 'anyOf' -> 0 -> 'properties' offset 0
+            ) as own(properties)
+            order by newest.replaced, newest.at desc
+            limit 1)
+          order by t.ordinal`.pipe(
+            Effect.flatMap(
+              Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ target: Schema.Int }))),
+            ),
+            Effect.map((rows) => rows.map(({ target }) => target)),
+            failed,
+          ),
     page: (input: {
       readonly targets: ReadonlyArray<RankedTarget>;
       readonly terms: ReadonlyArray<string>;

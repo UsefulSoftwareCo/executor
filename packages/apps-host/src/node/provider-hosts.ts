@@ -47,6 +47,9 @@ const refusalOf = (written: string, name: string, port: string, { privateReach }
     : "not a host name.";
 };
 
+const hostName =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/u;
+
 const hostProblem = (pattern: string, policy: HostPolicy): string | undefined => {
   const { host, port } = splitPort(pattern.toLowerCase());
   const name = host.startsWith("*.") ? host.slice(2) : host;
@@ -55,6 +58,8 @@ const hostProblem = (pattern: string, policy: HostPolicy): string | undefined =>
     return `"${pattern}" covers too much: a wildcard needs at least two labels after "*.".`;
   if (isAddressLiteral(name) && !(policy.allowLoopbackHttp && isLoopback(name)))
     return `"${pattern}" is ${refusalOf(pattern.toLowerCase(), name, port, policy)}`;
+  if (port.length > 5 || !(isAddressLiteral(name) || hostName.test(name)))
+    return `"${pattern}" is not a host name.`;
   return undefined;
 };
 

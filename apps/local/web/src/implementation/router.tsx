@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { createRouter, stringifySearchWith } from "@tanstack/react-router";
 import { parseSearchParams, type NavigationSection } from "../contracts/navigation.ts";
 import { readAccountConnection } from "./account-connections.ts";
+import { PageError } from "./components/page-error.tsx";
 import { readPairingToken } from "./connection.ts";
 import { readOAuthCallback } from "./oauth.ts";
 import { routeTree } from "./routeTree.gen.ts";
@@ -26,6 +27,7 @@ export function getRouter() {
       routeTree,
       context: { entry },
       defaultPreload: "intent",
+      defaultErrorComponent: PageError,
       parseSearch: parseSearchParams,
       stringifySearch: stringifySearchWith(JSON.stringify),
       scrollRestoration: true,

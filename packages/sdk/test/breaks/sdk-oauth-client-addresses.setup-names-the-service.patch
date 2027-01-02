@@ -1,0 +1,16 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+index 6456da7f1c..80406f8562 100644
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1273,11 +1273,6 @@ export const makeOAuth = (
+         scopes: firstParty?.scopes ?? discovered.scopes,
+         grant: "authorization_code",
+         issuer: HttpUrl.make(resolved.issuer),
+-        ...(mode === "client-required" &&
+-        discovered.server.issuer_unconfirmed === true &&
+-        discovered.server.issuer !== resolved.issuer
+-          ? { namedIssuer: HttpUrl.make(discovered.server.issuer) }
+-          : {}),
+         ...operator,
+         ...(discovered.tokenEndpointAuthMethod === undefined
+           ? {}

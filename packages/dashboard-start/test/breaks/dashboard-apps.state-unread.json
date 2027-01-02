@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the page took an unread state for no deployment, every running app of that kind would be called not deployed."
+}

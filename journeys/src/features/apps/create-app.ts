@@ -85,5 +85,13 @@ export const feature: Feature = {
       proof: "The new app appears on the Apps page.",
       surfaces: ["local-api", "cloud-api", "self-host-api"],
     },
+    {
+      id: "damaged-file-refused",
+      outcome: "refuses",
+      observed:
+        "Source with a file marked base64 that is cut short, or holds characters base64 does not use, is refused with the file's name.",
+      proof: "No app is created.",
+      surfaces: ["local-api"],
+    },
   ],
 };

@@ -340,10 +340,10 @@ const clip = (text: string, limit = 240) =>
 export const resumeCommand = (
   asked: string,
   pull: number | undefined,
-  maxSeconds: number,
+  _maxSeconds: number,
   event: RunEvent = pull === undefined ? "push" : "pull_request",
 ) =>
-  `bun run ci verdict --sha ${asked}${pull === undefined ? "" : ` --pr ${pull}`}${event === "push" ? " --event push" : ""}${maxSeconds === verdictWaiting.maxSeconds ? "" : ` --max ${maxSeconds}`}`;
+  `bun run ci proof show --sha ${asked}${pull === undefined ? "" : ` --pr ${pull}`}${event === "push" ? " --event push" : ""}`;
 
 export const bundleOf = (targetUrl: string) => {
   const prefix = `${proofStoreOrigin}/b/`;
@@ -690,7 +690,7 @@ export const decide = (
   };
   const resume = resumeCommand(asked, pullNumber, maxSeconds, facts.wanted);
   const newer = (head: string) =>
-    `bun run ci verdict --sha ${head}${pullNumber === undefined ? "" : ` --pr ${pullNumber}`}`;
+    `bun run ci proof show --sha ${head}${pullNumber === undefined ? "" : ` --pr ${pullNumber}`}`;
 
   if (gate === undefined || gate.status !== "completed") {
     if (moved)
@@ -699,7 +699,7 @@ export const decide = (
         { ...base, timeline: undefined },
         {
           headline: `SUPERSEDED: ${short(asked)} is no longer the head of #${pullNumber} (now ${short(pull.head)}); its gate run is cancelled or will be, and no verdict for it is coming`,
-          next: `wait for the new head: ${newer(pull.head)}`,
+          next: `Check for a stored proof of the new head with ${newer(pull.head)}`,
         },
       );
     const nothing = gate === undefined && facts.runs.length === 0 && facts.proof === undefined;
@@ -720,7 +720,7 @@ export const decide = (
     if (pastDeadline)
       return make("gave-up", base, {
         headline: `GAVE UP after ${Math.round(clock.maxMs / 1000)} s waiting for ${waitingFor} on ${short(asked)}`,
-        next: `resume with: ${resume}`,
+        next: `GitHub no longer runs the gate. Check for a stored proof with ${resume}`,
       });
     return { step: "wait", waitingFor };
   }
@@ -743,7 +743,7 @@ export const decide = (
           ? `SUPERSEDED: the gate run for ${short(asked)} was cancelled by a newer push to #${pullNumber} (now ${short(pull.head)}); its gate ${gate.conclusion === "cancelled" ? "was cancelled" : "failed only because its jobs were cut short"}`
           : `SUPERSEDED: the gate run for ${short(asked)} was cancelled before its verdict stood, and no newer push is visible`,
         next: moved
-          ? `wait for the new head: ${newer(pull.head)}`
+          ? `Check for a stored proof of the new head with ${newer(pull.head)}`
           : "nothing was judged; ask the owner to re-run the run, since no newer push replaced it",
       },
     );

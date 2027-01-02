@@ -1,8 +1,8 @@
+import { emptyDatabase } from "@executor-js/lab";
 import type { ToolKind } from "@executor-js/sdk/core";
 import { ToolCallId } from "@executor-js/sdk/tool-call-log";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { pgliteLayer } from "../../../../packages/fumadb-effect/src/implementation/pglite.ts";
 import { toolCallSteps, toolCallWalk } from "../src/contracts/tool-call-log.ts";
 import {
   type CallFilters,
@@ -48,7 +48,7 @@ const idOf = (index: number) =>
     `call_${"0".repeat(12)}${alphabet[Math.floor(index / 32)] ?? "0"}${alphabet[index % 32] ?? "0"}`,
   );
 
-export const databaseLayer = pgliteLayer();
+export const databaseLayer = emptyDatabase();
 
 export const storedCalls = (calls: ReadonlyArray<StoredCall>) =>
   Effect.gen(function* () {

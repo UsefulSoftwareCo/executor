@@ -2,6 +2,16 @@ import { fileURLToPath } from "node:url";
 
 const path = (url) => url.split(/[?#]/u)[0];
 
+const workers = `data:text/javascript,${encodeURIComponent(
+  "export class DurableObject {} export class WorkerEntrypoint {} export class RpcTarget {}",
+)}`;
+
+export async function resolve(specifier, context, next) {
+  return specifier === "cloudflare:workers"
+    ? { url: workers, shortCircuit: true }
+    : next(specifier, context);
+}
+
 export async function load(url, context, next) {
   const file = path(url);
   if (file.endsWith("/esbuild-wasm/lib/browser.js"))

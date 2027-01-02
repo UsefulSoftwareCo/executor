@@ -1,6 +1,6 @@
 import { EventScope, RunTarget, ToolScope, type AppPermission } from "@executor-js/authorization";
 import { ApiError } from "@executor-js/utils/api-error";
-import { AppId } from "@executor-js/sdk/core";
+import { AppId, withoutNul } from "@executor-js/sdk/core";
 import { Schema } from "effect";
 import { ConnectionId, GrantPolicy, ToolMode } from "./grant.ts";
 export { ConnectionId, ToolMode, defaultToolMode } from "./grant.ts";
@@ -9,6 +9,7 @@ export const ConnectionName = Schema.String.check(
   Schema.isMinLength(1),
   Schema.isMaxLength(80),
   Schema.isPattern(/\S/u),
+  withoutNul,
 );
 export const ConnectionApp = Schema.Struct({
   app: AppId,

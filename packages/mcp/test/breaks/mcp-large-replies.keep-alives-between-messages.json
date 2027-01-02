@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a keep-alive that falls due while a large reply is being written goes out at once, it lands in the middle of the message and the client can't read the reply."
+}

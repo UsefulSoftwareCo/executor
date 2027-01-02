@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If Local closes as soon as it has refused, a client that is still sending gets a cut connection instead of the reason."
+}

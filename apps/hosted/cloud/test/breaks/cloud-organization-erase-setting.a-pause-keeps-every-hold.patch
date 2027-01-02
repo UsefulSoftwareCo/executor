@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts b/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
+--- a/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
++++ b/apps/hosted/cloud/src/infrastructure/organization-removal-workflow.ts
+@@ -302,7 +302,7 @@ export const dispatchOrganizationRemovals = Effect.gen(function* () {
+         )
+       : { braked: "off", usual: usualErasesPerHour };
+   yield* Effect.annotateCurrentSpan("executor.removal.brake", braked);
+-  const paused = mode === "paused" || braked !== "off";
++  const paused = braked !== "off";
+   for (const erase of paused ? [] : [eraseHoldsWithoutOwner(sql), eraseDueHolds(sql, usual)])
+     yield* erase.pipe(
+       Effect.catchCause((cause) =>

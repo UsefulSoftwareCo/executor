@@ -12,12 +12,17 @@ export default {
       title: "Open app keeps its room while a new-format app's page address is looked up",
       invariant: "app-page-actions-keep-room",
     },
+    "says-it-is-being-deleted": {
+      title:
+        "an app whose files are still being deleted says so in the list and on its page, and offers nothing else",
+      invariant: "app-being-deleted-says-so",
+    },
     "placeholders-match": {
       title: "a new-format app's placeholders name the parts that follow",
       invariant: "app-page-placeholders-match-what-follows",
     },
     "nothing-below-an-unread-part": {
-      title: "Delete app appears once every setting above it has been read",
+      title: "Make a copy and Delete app appear once every setting above them has been read",
       invariant: "app-page-draws-nothing-below-an-unread-part",
     },
     "names-wait-for-members": {

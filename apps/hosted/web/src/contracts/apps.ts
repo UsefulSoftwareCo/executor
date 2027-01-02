@@ -154,8 +154,14 @@ const renameApp = Atom.family((key: AppKey) =>
 const removeApp = Atom.family((key: AppKey) =>
   HostedClient.runtime.fn((_: void, get) =>
     Effect.flatMap(HostedClient, (client) => client.apps.remove({ params: key })).pipe(
-      Effect.tap(() =>
+      Effect.tap((removed) =>
         Effect.sync(() => {
+          if (removed.deleting === true) {
+            refreshResourceDirectory(get, key.organization);
+            get.refresh(inventoryAtom(key.organization));
+            invalidate(get, appAtom(key));
+            return;
+          }
           const current = AsyncResult.value(get(inventoryAtom(key.organization)));
           refreshResourceDirectory(get, key.organization);
           acknowledge(get, inventoryAtom(key.organization), (data) => ({

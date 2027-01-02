@@ -496,7 +496,15 @@ export const openCli = (options: {
           ),
           Effect.andThen(result),
         );
-        return { stdoutUntil, stderrUntil, result, stop } satisfies RunningCommand;
+        const stderrSoFar = err.text.pipe(Effect.map((text) => mask(text, startOptions)));
+        return {
+          stdoutUntil,
+          stderrUntil,
+          stderrSoFar,
+          stderrEnded: err.ended,
+          result,
+          stop,
+        } satisfies RunningCommand;
       });
 
     const mcp = (args: ReadonlyArray<string>, runOptions?: CliRunOptions) =>
@@ -598,17 +606,37 @@ for (const service of ["Executor Registry", "Executor Tools", "Executor Registry
     } satisfies CliDriver;
   });
 
-export const checkoutCli = (options: { readonly host: string }) =>
+export const checkoutCli = (options: {
+  readonly host: string;
+  readonly files?: Readonly<Record<string, string>>;
+}) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const directory = yield* fs.makeTempDirectoryScoped({ prefix: "executor-cli-" });
-    return yield* openCli({
+    const cli = yield* openCli({
       checkout: fileURLToPath(new URL("../../../", import.meta.url)),
       directory,
       host: options.host,
       apiKey: undefined,
       normaliser: makeNormaliser({ t0: undefined, paths: {} }),
     });
+    for (const [name, content] of Object.entries(options.files ?? {}))
+      yield* fs.writeFileString(`${cli.directory}/${name}`, content);
+    return cli;
+  }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
+
+export const writeCliFiles = (
+  cli: Pick<CliDriver, "directory">,
+  files: Readonly<Record<string, string>>,
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    for (const [name, content] of Object.entries(files)) {
+      const file = path.join(cli.directory, name);
+      yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+      yield* fs.writeFileString(file, content);
+    }
   }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
 
 export const lockedSignInStore = Effect.gen(function* () {
@@ -961,11 +989,34 @@ Server.prototype.emit = function (event, request, ...rest) {
         STARTED_BY: startedBy,
       }),
       pid: Effect.orDie(pid),
-      registered: pid.pipe(
-        Effect.retry({ schedule: Schedule.spaced("50 millis"), times: 1_200 }),
-        TestClock.withLive,
-        Effect.orDie,
-      ),
+      registeredBy: (start: RunningCommand) =>
+        Effect.raceFirst(
+          pid.pipe(
+            Effect.retry({ schedule: Schedule.spaced("50 millis"), times: 1_200 }),
+            Effect.mapError(() => "was still running after a minute"),
+            TestClock.withLive,
+          ),
+          start.result.pipe(
+            Effect.match({
+              onSuccess: ({ exitCode }) => `exited with code ${exitCode}`,
+              onFailure: ({ detail }) => `ended: ${detail}`,
+            }),
+            Effect.tap(() =>
+              start.stderrEnded.pipe(Effect.timeoutOption("5 seconds"), TestClock.withLive),
+            ),
+            Effect.flatMap((end) => pid.pipe(Effect.mapError(() => end))),
+          ),
+        ).pipe(
+          Effect.catch((end) =>
+            start.stderrSoFar.pipe(
+              Effect.flatMap((text) =>
+                Effect.fail(
+                  failed("service start", `no server registered; the start ${end}\n${text}`),
+                ),
+              ),
+            ),
+          ),
+        ),
       questions: lines(asked).pipe(
         Effect.map((found) =>
           found.map((line) => {

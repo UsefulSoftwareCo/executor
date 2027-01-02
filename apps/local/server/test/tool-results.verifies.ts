@@ -15,11 +15,33 @@ export default {
         "http local GET /api/framework/release",
       ],
     },
+    "nothing-returned-says-so": {
+      title:
+        "a query and a mutation that return nothing fail with an error that says the tool ran, what to return instead, and that a change may have happened",
+      verifies: [
+        "tools.find-and-call/call-no-usable-result",
+        "mcp call",
+        "http local POST /v1/tools/call",
+        "http local POST /v1/apps/deploy",
+        "http local GET /api/framework/release",
+      ],
+    },
     "failed-read-keeps-read-advice": {
       title:
         "a failed query called without a kind keeps read advice over HTTP and exact MCP, while a failed mutation warns about possible writes",
       verifies: [
         "tools.find-and-call/call-failed-read",
+        "mcp call",
+        "http local POST /v1/tools/call",
+        "http local POST /v1/apps/deploy",
+        "http local GET /api/framework/release",
+      ],
+    },
+    "refused-before-running": {
+      title:
+        "a change stopped by its approval policy or called as the wrong kind writes nothing and is not reported as uncertain, while a handler error that imitates such a refusal still is",
+      verifies: [
+        "tools.find-and-call/call-refused-before-running",
         "mcp call",
         "http local POST /v1/tools/call",
         "http local POST /v1/apps/deploy",

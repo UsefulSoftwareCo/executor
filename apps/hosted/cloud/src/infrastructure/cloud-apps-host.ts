@@ -26,6 +26,7 @@ import type { appAddresses } from "@executor-js/hosted-server/app-ui";
 import { makeExecutorStorage, type App, type Executor } from "@executor-js/sdk/core";
 import { Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
+import { stoppedForMemory } from "../implementation/lean-retry.ts";
 import type { CloudAddressOf } from "./app-domain-status-apps.ts";
 
 export interface CloudAppsHostBindings {
@@ -115,6 +116,8 @@ export const withCloudAppsHost = (
               secret: bindings.AUTH,
               send,
               socket: workerSocket(send),
+              stoppedForMemory: (cause, lean) =>
+                cause instanceof Error && stoppedForMemory(cause.message, lean),
             },
             stores,
           ),

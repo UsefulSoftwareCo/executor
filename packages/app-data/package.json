@@ -10,7 +10,8 @@
     "./worker-bundle": "./src/contracts/worker-bundle.ts",
     "./cloudflare": "./src/cloudflare.ts",
     "./evaluated": "./src/contracts/evaluated.ts",
-    "./host-api": "./src/contracts/host-api.ts"
+    "./host-api": "./src/contracts/host-api.ts",
+    "./redirect-error": "./src/contracts/redirect-error.ts"
   },
   "dependencies": {
     "@executor-js/app-cache": "workspace:*",

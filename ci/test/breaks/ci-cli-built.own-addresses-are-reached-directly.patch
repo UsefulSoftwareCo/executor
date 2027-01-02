@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/bin.ts b/apps/local/server/src/bin.ts
+index 93cdd380c5..23d354da7f 100755
+--- a/apps/local/server/src/bin.ts
++++ b/apps/local/server/src/bin.ts
+@@ -13,8 +13,6 @@ import { cli, entry, explained } from "./implementation/cli.ts";
+ import { reachThisComputerDirectly } from "./implementation/own-requests.ts";
+ import { processOutput } from "./implementation/process-output.ts";
+ 
+-reachThisComputerDirectly();
+-
+ NodeRuntime.runMain(
+   Command.run(cli, { version: process.env.EXECUTOR_BUILD_VERSION ?? "0.0.0-dev" }).pipe(
+     Effect.scoped,

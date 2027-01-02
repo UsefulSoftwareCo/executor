@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the startup call in bin.ts, the test fails."
+}

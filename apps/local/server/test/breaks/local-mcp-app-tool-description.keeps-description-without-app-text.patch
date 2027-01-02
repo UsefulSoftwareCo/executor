@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -825,7 +825,7 @@
+   const tools = detail?.tools ?? [];
+   const shown = tools.slice(0, surfaceLimits.describedOperations).map(operationHint);
+   const accounts = accountsText(detail?.accounts ?? []);
+-  const intro = `Live ${app.name}${accounts === "" ? "" : ` (${accounts})`}: `;
++  const intro = `App ${app.name}${accounts === "" ? "" : ` (${accounts})`}: `;
+   const choosesAccount = tools.some((tool) => accountInput(tool.inputSchema) !== undefined);
+   const usage = `. Pass { operation, ${choosesAccount ? "accountId, " : ""}input }, or {} to list tools. For the next page, pass the returned next as input.`;
+   const about = summary(detail?.description ?? "");

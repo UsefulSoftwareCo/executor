@@ -1,6 +1,6 @@
 - dialog "Delete your account?":
   - heading "Delete your account?" [level=2]
-  - paragraph: 1 organization where you are the only member is deleted with every app, account and credential in it. You are signed out everywhere.
+  - paragraph: 1 organization that would be left without an owner is deleted for good with every app, account and credential in it. You are signed out everywhere.
   - text: Type <person> to confirm.
   - textbox "Confirm your email"
   - button "Cancel"

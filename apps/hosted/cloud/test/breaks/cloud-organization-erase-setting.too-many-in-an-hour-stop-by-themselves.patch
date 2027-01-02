@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/erase-brake.ts b/apps/hosted/cloud/src/implementation/erase-brake.ts
+--- a/apps/hosted/cloud/src/implementation/erase-brake.ts
++++ b/apps/hosted/cloud/src/implementation/erase-brake.ts
+@@ -100,7 +100,7 @@ export const eraseBrake = <E>(store: {
+       const usual = Math.max(usualErasesPerHour, upTo);
+       const atOnce = Math.max(mostDueAtOnce, upTo);
+       const { begun, due } = yield* erasesNow(sql);
+-      if (begun <= usual && due <= atOnce) return { stopped: false, usual };
++      if (begun + due >= 0) return { stopped: false, usual };
+       yield* pull(
+         begun > usual
+           ? `${begun} fell into one hour, more than ${usual}`

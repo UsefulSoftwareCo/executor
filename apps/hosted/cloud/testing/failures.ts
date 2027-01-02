@@ -9,6 +9,7 @@ import {
   ToolName,
   VersionId,
 } from "@executor-js/sdk/core";
+import type { NativePageMissing } from "@executor-js/mcp";
 import { AppEgressFailed } from "../src/implementation/app-egress.ts";
 
 const app = { app: AppId.make("app_desk"), version: VersionId.make("dpl_desk") };
@@ -17,6 +18,20 @@ const call = { ...app, tool: ToolName.make("read"), reason: "It failed" };
 const appError = { source: "app", errorName: "Error", message: "It failed" } as const;
 const refused = { phase: "connect", reason: "request", status: 404 } as const;
 const unanswered = { phase: "connect", reason: "request" } as const;
+const unreadableSkill = {
+  ...app,
+  reason: "Skill evaluation failed",
+  loading: "skills",
+  skillFile: {
+    file: "skills/desk/SKILL.md",
+    reason: "frontmatter",
+    fault: "it has no header between --- lines",
+  },
+} as const;
+
+const protocolError = (data: unknown) =>
+  Object.assign(new Error("It failed"), { _tag: "ProtocolError", code: -32603, data });
+const appPage = (missing: NativePageMissing) => protocolError({ page: missing });
 
 export const expected = {
   "a service refuses": () =>
@@ -46,8 +61,12 @@ export const expected = {
   "an app's code throws in a tool": () => new ToolCallFailed({ ...call, failure: appError }),
   "an app's MCP server refuses": () =>
     new AppEvaluationFailed({ ...app, reason: "It failed", mcp: refused }),
+  "an app's skill file cannot be read": () => new AppEvaluationFailed(unreadableSkill),
   "an app's workflow step throws": () =>
     new WorkflowFailure({ reason: "execution", retryable: false, errorName: "Error" }),
+  "an app cannot give its page": () => appPage("app-error"),
+  "an app's page cannot be read": () => appPage("unreadable"),
+  "a page is not there": () => appPage("not-found"),
   "the caller left": () =>
     Object.assign(new Error("The client has disconnected"), { name: "AbortError" }),
 };
@@ -92,6 +111,15 @@ export const ours = {
       reason: "It failed",
       runtime: { kind: "worker", failure: "memory" },
     }),
+  "an app's skills do not load and no file is named": () =>
+    new AppEvaluationFailed({ ...app, reason: "Skill evaluation failed", loading: "skills" }),
+  "an app's Worker fails beside an unreadable skill file": () =>
+    new AppEvaluationFailed({
+      ...unreadableSkill,
+      runtime: { kind: "worker", failure: "memory" },
+    }),
+  "an app's data store fails beside an unreadable skill file": () =>
+    new AppEvaluationFailed({ ...unreadableSkill, failure: { ...appError, source: "storage" } }),
   "a call was not sent": () => new ToolCallFailed({ ...call, failure: appError, notSent: true }),
   "a call has no known cause": () => new ToolCallFailed(call),
   "a sign-in service was not reached": () =>
@@ -101,5 +129,8 @@ export const ours = {
   "a service was not reached": () => new AppProviderFailed({ ...app, reason: "unavailable" }),
   "the workflow engine fails": () => new WorkflowFailure({ reason: "engine", retryable: true }),
   "the app network fails": () => new AppEgressFailed({ stage: "send", failure: "internal" }),
+  "an app is not reached for its page": () => appPage("unreachable"),
+  "an app takes too long over its page": () => appPage("timed-out"),
+  "an MCP request fails": () => protocolError(undefined),
   "code throws": () => new TypeError("undefined is not a function"),
 };

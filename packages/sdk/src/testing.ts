@@ -12,6 +12,8 @@ import {
 type SourceFiles = readonly [SourceFile, ...SourceFile[]];
 import { RegistryError, type Registry } from "./contracts/registry.ts";
 
+export { resolvePublication } from "./implementation/registry.ts";
+
 export const memoryRepositories = (): RepositoryBackend => {
   const snapshots = new Map<string, SourceFiles>();
   const heads = new Map<string, string>();

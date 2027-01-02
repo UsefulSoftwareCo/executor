@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A journeys run would put its image under the name of the hosted tests, where no clean-up of the journeys finds it once the run is killed."
+}

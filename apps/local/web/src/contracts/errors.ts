@@ -1,21 +1,25 @@
 import { CatalogFeedUnavailable } from "@executor-js/catalog/contracts";
+import { failureWords } from "@executor-js/ui/contracts/failure-words";
 import { registryErrorMessage } from "@executor-js/ui/contracts/registry-error";
 import type { LocalAppManagementApi } from "@executor-js/local-server/app-management";
 import type { LocalWebhookSetupApi } from "@executor-js/local-server/webhook-setup";
 import type { DashboardApi } from "@executor-js/local-server/contracts";
+import type { LocalRecordsApi } from "@executor-js/local-server/records";
+import type { PagesRefusal } from "@executor-js/local-server/app-pages";
 import type { AccountConnectApi } from "@executor-js/local-server/account-connections";
-import { mayHaveWrittenFailure, type AccountId } from "@executor-js/sdk";
-import { Cause, Match, Option, type Schema } from "effect";
+import { mayHaveWrittenFailure, AccountId } from "@executor-js/sdk";
+import { Cause, Match, Option, Schema } from "effect";
 import type { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import type { HttpClientError } from "effect/http";
 import { pageOutdated } from "@executor-js/dashboard-start/build-change";
-import type { Sse } from "effect/encoding";
-import type { LiveConnectionLost } from "./api.ts";
+import { Sse } from "effect/encoding";
+import type { LiveConnectionLost } from "./page-shown.ts";
 
 type Groups =
   | (typeof LocalAppManagementApi.groups)[keyof typeof LocalAppManagementApi.groups]
   | (typeof LocalWebhookSetupApi.groups)[keyof typeof LocalWebhookSetupApi.groups]
   | (typeof DashboardApi.groups)[keyof typeof DashboardApi.groups]
+  | (typeof LocalRecordsApi.groups)[keyof typeof LocalRecordsApi.groups]
   | (typeof AccountConnectApi.groups)[keyof typeof AccountConnectApi.groups];
 export type DashboardError =
   | HttpApiEndpoint.Errors<HttpApiGroup.Endpoints<Groups>>
@@ -25,17 +29,21 @@ export type DashboardError =
   | Cause.NoSuchElementError
   | Sse.Retry
   | Sse.SseError;
-export interface FailureMessage {
-  readonly title: string;
-  readonly description: string;
-  readonly account?: AccountId;
-}
+export type PageError = DashboardError | typeof PagesRefusal.Type;
+const FailureMessage = Schema.Struct({
+  title: Schema.NonEmptyString,
+  description: Schema.NonEmptyString,
+  account: Schema.optionalKey(AccountId),
+});
+export type FailureMessage = typeof FailureMessage.Type;
 const message = (title: string, description: string): FailureMessage => ({ title, description });
 const outdated = () => message("Executor was updated", "Reload this page to use the new version.");
 const unavailable = () =>
   pageOutdated()
     ? outdated()
     : message("Could not reach Executor", "Check that the local server is running, then retry.");
+const unfinished = () => message("Something went wrong", "The request did not finish. Try again.");
+const runGone = () => message("Action unavailable", "This schedule or run is no longer available.");
 const errorMessage = Match.type<DashboardError>().pipe(
   Match.tagsExhaustive({
     SkillRevisionChanged: () => ({
@@ -114,6 +122,8 @@ const errorMessage = Match.type<DashboardError>().pipe(
         "Session ended",
         "Restart Executor desktop, or run the CLI’s pair command and open its link.",
       ),
+    DashboardAccountsChanged: () =>
+      message("The linked accounts changed.", "Check the accounts shown and run the tool again."),
     DashboardForbidden: () =>
       message("Open this server directly", "Use the dashboard at http://127.0.0.1:4312."),
     AppNotDeployed: () =>
@@ -357,6 +367,17 @@ const errorMessage = Match.type<DashboardError>().pipe(
         "Sign-in required",
         "Open Executor desktop, or run the CLI’s pair command to sign in.",
       ),
+    AppUnavailable: () => message("Data could not load", "Check the local server, then retry."),
+    RecordsAccessDenied: () =>
+      message("Action unavailable", "You do not have permission to change this app."),
+    RunNotFound: runGone,
+    RunCleanedUp: runGone,
+    TraceNotFound: unfinished,
+    TraceCleanedUp: unfinished,
+    QueryRejected: unfinished,
+    RunControlFailed: unfinished,
+    DatabaseFull: unfinished,
+    RecordsNotKept: unfinished,
   }),
 );
 const newConnectionLink = () => "Ask your agent for a new connection link.";
@@ -369,13 +390,17 @@ export const connectionLinkRecovery = Match.type<DashboardError>().pipe(
   }),
   Match.orElse(() => undefined),
 );
-export const failureMessage = (cause: Cause.Cause<DashboardError>): FailureMessage =>
+const isRefusal = (error: PageError): error is typeof PagesRefusal.Type =>
+  !(error instanceof Error) && !Sse.Retry.is(error);
+const messageOf = (error: DashboardError): FailureMessage => {
+  const written = mayHaveWrittenFailure(error);
+  return written === undefined
+    ? errorMessage(error)
+    : message(written.title, `${written.description} ${written.recovery.action}`);
+};
+export const failureMessage = (cause: Cause.Cause<PageError>): FailureMessage =>
   Option.match(Cause.findErrorOption(cause), {
-    onSome: (error) => {
-      const written = mayHaveWrittenFailure(error);
-      return written === undefined
-        ? errorMessage(error)
-        : message(written.title, `${written.description} ${written.recovery.action}`);
-    },
-    onNone: () => message("Something went wrong", "The request did not finish. Try again."),
+    onSome: (error) =>
+      isRefusal(error) ? unfinished() : failureWords(FailureMessage, error, messageOf, unfinished),
+    onNone: unfinished,
   });

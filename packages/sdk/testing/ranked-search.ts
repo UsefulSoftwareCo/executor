@@ -1,8 +1,8 @@
+import { emptyDatabase } from "@executor-js/lab";
 import { Effect, Layer } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient, Statement } from "effect/sql";
-import { pgliteLayer } from "fumadb-effect/pglite";
-import { AppId, OwnerId, ToolName, VersionId } from "../src/contracts/shared.ts";
+import { AccountId, AppId, OwnerId, ToolName, VersionId } from "../src/contracts/shared.ts";
 import {
   ToolSearchListing,
   type ToolSearchInput,
@@ -18,6 +18,7 @@ export interface IndexedTool {
   readonly words: ReadonlyArray<string>;
   readonly readOnly: boolean;
   readonly kindConfirmed?: boolean;
+  readonly takesAccount?: boolean;
 }
 
 export interface IndexedApp {
@@ -25,6 +26,7 @@ export interface IndexedApp {
   readonly app: string;
   readonly listing: string;
   readonly at?: number;
+  readonly account?: string;
   readonly tools: ReadonlyArray<IndexedTool>;
 }
 
@@ -55,11 +57,24 @@ const handled = (step: PlanStep) =>
     (step["Rows Removed by Join Filter"] ?? 0));
 
 const accounts = { app: {} };
+const chosenAccount = {
+  type: "object",
+  anyOf: [
+    {
+      type: "object",
+      properties: {
+        accountId: { type: "string", const: "acc_home" },
+        input: { type: "object" },
+      },
+      required: ["accountId", "input"],
+    },
+  ],
+};
 const version = VersionId.make("dpl_search");
 
 export const rankedSearch = Effect.gen(function* () {
   const services = yield* Layer.build(
-    Layer.mergeAll(pgliteLayer(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
+    Layer.mergeAll(emptyDatabase(), SecureRandom.layerWebCrypto, Digest.layerWebCrypto),
   );
   return yield* Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -83,7 +98,7 @@ export const rankedSearch = Effect.gen(function* () {
       });
     return {
       nextRun: Effect.sync(() => (runs += 1)),
-      index: ({ owner, app, listing, at = 1, tools }: IndexedApp) =>
+      index: ({ owner, app, listing, at = 1, account, tools }: IndexedApp) =>
         search
           .index(
             {
@@ -92,7 +107,10 @@ export const rankedSearch = Effect.gen(function* () {
               app: AppId.make(`app_${app}`),
               version,
               at,
-              accounts,
+              accounts:
+                account === undefined
+                  ? accounts
+                  : { app: { service: [AccountId.make(`acc_${account}`)] } },
             },
             {
               catalog: { version, accounts },
@@ -103,13 +121,32 @@ export const rankedSearch = Effect.gen(function* () {
                 description: tool.words.join(" "),
                 ...(tool.readOnly ? { readOnly: true } : {}),
                 ...(tool.kindConfirmed ? { kindConfirmed: true } : {}),
-                inputSchema: { type: "object" },
+                inputSchema: tool.takesAccount === true ? chosenAccount : { type: "object" },
               })),
               routers: [],
             },
           )
           .pipe(Effect.provideContext(services)),
       search: page,
+      takesAccount: (app: string, scopes: ReadonlyArray<ToolSearchScope>) =>
+        Effect.map(
+          search.page({
+            targets: [
+              {
+                listing: ToolSearchListing.make(""),
+                app: AppId.make(`app_${app}`),
+                accounts,
+                labels: [],
+                scopes,
+              },
+            ],
+            query: "",
+            offset: 0,
+            limit: 1,
+            takesAccount: true,
+          }),
+          ({ lists }) => lists?.includes(0) === true,
+        ),
       rowsPerStep: (...input: Parameters<typeof page>) =>
         Effect.gen(function* () {
           const sent: Array<Statement.Statement<unknown>> = [];

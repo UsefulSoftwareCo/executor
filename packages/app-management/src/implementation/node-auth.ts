@@ -176,6 +176,12 @@ const osStoreHolds = (service: string, account: string) =>
     });
     return typeof stored === "string";
   });
+// external: a server may close a kept connection just as the next request is written to it, and fetch
+// cannot tell whether that request arrived, so it is neither answered nor safe to repeat.
+export const signInRequestInit = {
+  redirect: "error",
+  headers: { connection: "close" },
+} as const satisfies RequestInit;
 const sent = (request: HttpClientRequest.HttpClientRequest) => ({
   method: request.method,
   path: parseUrl(request.url)?.pathname ?? request.url,
@@ -236,6 +242,7 @@ const fetchJson = <A>(
   request: HttpClientRequest.HttpClientRequest,
   schema: Schema.Decoder<A>,
   headers: HostHeaders,
+  init: RequestInit,
 ) =>
   HttpClient.execute(HttpClientRequest.setHeaders(request, headers(request.url))).pipe(
     Effect.mapError(() => new HostRequestFailed({ reason: "network", ...sent(request) })),
@@ -256,7 +263,7 @@ const fetchJson = <A>(
             new HostRequestFailed({ reason: "status", ...sent(request), status: response.status }),
           ),
     ),
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+    Effect.provideService(FetchHttpClient.RequestInit, init),
     Effect.provide(FetchHttpClient.layer),
   );
 const request = <A>(
@@ -270,10 +277,11 @@ const request = <A>(
         HttpClientRequest.post(url).pipe(HttpClientRequest.bodyUrlParams(body)),
         schema,
         headers,
+        signInRequestInit,
       )
     : HttpClientRequest.bodyJson(HttpClientRequest.post(url), body).pipe(
         Effect.mapError(authError),
-        Effect.flatMap((request) => fetchJson(request, schema, headers)),
+        Effect.flatMap((request) => fetchJson(request, schema, headers, signInRequestInit)),
       );
 const Endpoint = Schema.String.check(
   Schema.makeFilter((input) => Schema.is(RegistryOrigin)(parseUrl(input)?.origin ?? "")),
@@ -294,7 +302,7 @@ const isMcpResource = (resource: string) => {
  * be on another host than the API (hosted Executor's are). The issuer must match exactly. The
  * resource is the `/mcp` endpoint the host names.
  */
-const discover = (host: string, headers: HostHeaders) =>
+const discover = (host: string, headers: HostHeaders, init: RequestInit) =>
   Effect.gen(function* () {
     const protectedResource = yield* fetchJson(
       HttpClientRequest.get(`${host}/.well-known/oauth-protected-resource/mcp`),
@@ -303,6 +311,7 @@ const discover = (host: string, headers: HostHeaders) =>
         authorization_servers: Schema.NonEmptyArray(Endpoint),
       }),
       headers,
+      init,
     );
     if (!isMcpResource(protectedResource.resource))
       return yield* new HostRequestFailed({
@@ -324,6 +333,7 @@ const discover = (host: string, headers: HostHeaders) =>
         device_authorization_endpoint: Schema.optional(Endpoint),
       }),
       headers,
+      init,
     );
     if (metadata.issuer !== issuer)
       return yield* new HostRequestFailed({
@@ -341,7 +351,7 @@ const discover = (host: string, headers: HostHeaders) =>
 export const mcpResource = (host: string, headers: HostHeaders) =>
   Schema.decodeUnknownEffect(RegistryOrigin)(host).pipe(
     Effect.mapError(authError),
-    Effect.andThen(discover(host, headers)),
+    Effect.andThen(discover(host, headers, { redirect: "error" })),
     Effect.map(({ resource }) => resource),
   );
 const withSessionLock = <A, E, R>(host: string, work: Effect.Effect<A, E, R>) =>
@@ -399,7 +409,7 @@ const refreshDue = (host: string, saved: ToolsSession) =>
   Effect.gen(function* () {
     if (saved.expiresAt > Date.now() + sessionRefreshMarginMs) return Option.none<ToolsSession>();
     const headers = yield* hostHeaders(host);
-    const endpoints = yield* discover(host, headers);
+    const endpoints = yield* discover(host, headers, signInRequestInit);
     const refresh = HttpClientRequest.post(endpoints.token).pipe(
       HttpClientRequest.setHeaders(headers(endpoints.token)),
       HttpClientRequest.bodyUrlParams(
@@ -437,7 +447,7 @@ const refreshDue = (host: string, saved: ToolsSession) =>
       expiresAt: Date.now() + fresh.expires_in * 1000,
     });
   }).pipe(
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+    Effect.provideService(FetchHttpClient.RequestInit, signInRequestInit),
     Effect.provide(FetchHttpClient.layer),
   );
 
@@ -519,7 +529,7 @@ const readAppManagement = (host: string, accessToken: string, headers: HostHeade
       duration: "10 seconds",
       orElse: () => Effect.fail(new HostRequestFailed({ reason: "network", ...contextRequest })),
     }),
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+    Effect.provideService(FetchHttpClient.RequestInit, signInRequestInit),
     Effect.provide(FetchHttpClient.layer),
   );
 
@@ -688,7 +698,7 @@ const deviceLogin = (endpoints: Endpoints, platform: string, headers: HostHeader
         yield* Effect.sleep(Duration.seconds(delay));
         if ((yield* Clock.currentTimeMillis) >= deadline) return yield* fail("expired")();
         const response = yield* HttpClient.execute(poll).pipe(
-          Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+          Effect.provideService(FetchHttpClient.RequestInit, signInRequestInit),
           Effect.provide(FetchHttpClient.layer),
           Effect.mapError(fail("token")),
         );
@@ -858,7 +868,9 @@ export const toolsLogin = (host: string, platform: string, name: string) =>
       yield* Schema.decodeUnknownEffect(RegistryOrigin)(host).pipe(Effect.mapError(fail("host")));
       const passed = yield* passedHeaderEnv;
       const headers = yield* hostHeaders(host);
-      const endpoints = yield* discover(host, headers).pipe(Effect.mapError(fail("host")));
+      const endpoints = yield* discover(host, headers, signInRequestInit).pipe(
+        Effect.mapError(fail("host")),
+      );
       const { clientId, token } = yield* deviceLogin(endpoints, platform, headers);
       const appManagement = yield* readAppManagement(host, token.access_token, headers).pipe(
         Effect.option,

@@ -107,5 +107,5 @@ export const installExecutorApp = (
         requirement: "executor",
         account: account.id,
       }).pipe(Effect.catchTag("RequirementMismatch", () => new StorageError()));
-    return { app: app.id, account: account.id };
+    return { app: app.id, version: app.activeVersion, account: account.id };
   });

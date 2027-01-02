@@ -31,6 +31,12 @@ const Expected = Schema.Union([
     mcp: Schema.optional(refusal),
   }).check(Schema.makeFilter(({ failure, mcp }) => (failure ?? mcp) !== undefined)),
   Schema.Struct({
+    _tag: Schema.Literal("AppEvaluationFailed"),
+    runtime: absent,
+    failure: absent,
+    skillFile: Schema.Struct({ file: Schema.NonEmptyString }),
+  }),
+  Schema.Struct({
     _tag: Schema.Literal("ToolCallFailed"),
     stopped: absent,
     notSent: absent,
@@ -42,6 +48,12 @@ const Expected = Schema.Union([
     _tag: Schema.Literal("WorkflowFailure"),
     reason: Schema.Literal("execution"),
     errorName: except("CacheError", "DatabaseLimitExceeded", "NetworkRefused"),
+  }),
+  Schema.Struct({
+    _tag: Schema.Literal("ProtocolError"),
+    data: Schema.Struct({
+      page: Schema.Literals(["not-found", "app-error", "unreadable"]),
+    }),
   }),
   Schema.Struct({
     name: Schema.Literal("AbortError"),

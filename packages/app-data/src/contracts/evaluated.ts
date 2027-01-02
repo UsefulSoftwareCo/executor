@@ -27,6 +27,8 @@ export const EvaluatedSupervisor = Schema.Struct({
   woke: Schema.Boolean,
   instanceMs: Time,
   isolateMs: Time,
+  isolate: Schema.optionalKey(Schema.String),
+  setupMs: Schema.optionalKey(Time),
 });
 export type EvaluatedSupervisor = typeof EvaluatedSupervisor.Type;
 

@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/organization-removals.ts b/apps/hosted/server/src/implementation/organization-removals.ts
+--- a/apps/hosted/server/src/implementation/organization-removals.ts
++++ b/apps/hosted/server/src/implementation/organization-removals.ts
+@@ -120,7 +120,7 @@ export const erasesNow = (sql: SqlClient.SqlClient) =>
+ 
+ const dueHoldsPerDay = 100;
+ // external: after a pause or an outage many are due at once, and erasing them all would trip the stop.
+-const dueHoldsPerHour = 5;
++const dueHoldsPerHour = 100;
+ 
+ // external: erasing stops by itself once more than `within` erases of any kind have begun within an hour, so the due ones only take the room that is left.
+ export const eraseDueHolds = (sql: SqlClient.SqlClient, within: number) =>

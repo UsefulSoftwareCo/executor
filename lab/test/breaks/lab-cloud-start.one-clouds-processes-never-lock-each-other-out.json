@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "When nothing holds the R2 database open, Cloud's Workers that use a bucket create it at the same moment, one of them ends with a locked database, and Cloud never becomes ready."
+}

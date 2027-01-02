@@ -1,0 +1,12 @@
+diff --git a/packages/app-data/src/cloudflare.ts b/packages/app-data/src/cloudflare.ts
+index 1bd1078d72..4d4bd84c6f 100644
+--- a/packages/app-data/src/cloudflare.ts
++++ b/packages/app-data/src/cloudflare.ts
+@@ -449,7 +449,6 @@ export const makeFacetSupervisor = (
+         yield* fromStorage(() =>
+           state.storage.put(last ? { revision: next, pending: false } : { revision: next }),
+         );
+-        if (last) marked = false;
+         yield* notify(next);
+         if (last) yield* disarm;
+       }),

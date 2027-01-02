@@ -1,6 +1,7 @@
+import { Schema } from "effect";
 import { retireMethod } from "@executor-js/app-data/worker-bundle";
 import { skillReplyLimits } from "../contracts/workerd-host.ts";
-import type { SourceFile } from "../contracts/version.ts";
+import { SourceFile } from "../contracts/version.ts";
 import { asciiJson } from "./ascii-json.ts";
 import {
   outboundGroupHeader,
@@ -13,6 +14,35 @@ export const serverFiles = <File extends SourceFile>(files: readonly File[]) =>
 export const serverFilesModule = "__executor_files.js";
 export const serverFilesSource = (files: readonly SourceFile[]) =>
   `export default ${asciiJson(JSON.stringify(serverFiles(files)))};`;
+const PackedFiles = Schema.fromJsonString(Schema.Array(SourceFile));
+export const packedFiles = (modules: Readonly<Record<string, unknown>>) => {
+  const source = modules[serverFilesModule];
+  return Schema.decodeUnknownOption(PackedFiles)(
+    typeof source === "string" ? /^export default (\[.*\]);$/su.exec(source)?.[1] : undefined,
+  );
+};
+export const withUnpackedFiles = <
+  Bundle extends { readonly modules: Readonly<Record<string, unknown>> },
+>(
+  bundle: Bundle,
+  files: readonly SourceFile[],
+  unpacked: readonly string[] = [],
+): Bundle => {
+  const left = new Set(unpacked);
+  return left.size === 0
+    ? bundle
+    : {
+        ...bundle,
+        modules: {
+          ...bundle.modules,
+          [serverFilesModule]: serverFilesSource(
+            files.map((file) =>
+              left.has(file.path) ? { ...file, path: `unpacked/${file.path}` } : file,
+            ),
+          ),
+        },
+      };
+};
 export const appBridge = `
 import app from "./index.ts";
 import * as host from "apps/host";

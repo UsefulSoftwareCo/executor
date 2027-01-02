@@ -76,6 +76,15 @@ export const feature: Feature = {
       surfaces: ["mcp", "cli"],
     },
     {
+      id: "per-app-tool-description",
+      outcome: "works",
+      observed:
+        "With one tool per app, that tool's description includes the first line of the app's description before its operations. That is the author's, or the connected service's own when the author wrote none. An app with neither keeps the operations-only text.",
+      proof:
+        "An app whose root router describes the library lists that sentence on its MCP tool, an app that only connects an API lists the API document's own first line, and an app with no description lists only its name and operations.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "search-pages",
       outcome: "works",
       observed:
@@ -101,6 +110,32 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "account-input-types",
+      outcome: "works",
+      observed:
+        "When an app's accounts define a tool's input differently, search and describe show each account's own fields.",
+      proof:
+        "Each account's branch of the input type names the fields that account's service takes.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "app-tool-account-unclear",
+      outcome: "works",
+      observed:
+        "When several accounts are linked to an app, its own tool tells the agent to ask which one to use before changing anything if the request does not say, and to name the account it used.",
+      proof:
+        "The instruction appears once a second account is linked, and not while there is only one.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "app-tool-two-accounts",
+      outcome: "refuses",
+      observed:
+        "A call to an app's own tool that names one account beside the operation and a different one in its input is refused, and nothing runs. The same account in both places runs once.",
+      proof: "The answer says the call names two different accounts and how to name one.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "describe-unknown-path",
       outcome: "refuses",
       observed: "describe lists unknown paths as missing, with the closest paths.",
@@ -123,6 +158,15 @@ export const feature: Feature = {
       proof:
         "A rejected query and mutation both identify the missing field. A mutation with invalid output still warns against repeating the change.",
       surfaces: ["mcp"],
+    },
+    {
+      id: "call-refused-before-running",
+      outcome: "refuses",
+      observed:
+        "When a call is stopped before its tool starts, because the approval policy denied it or failed, or because the call named the wrong kind, the error says why and does not say the call may have changed data.",
+      proof:
+        "The tool wrote nothing. An error raised once the tool has started still warns against repeating the change, even when it imitates a refusal.",
+      surfaces: ["mcp", "local-api"],
     },
     {
       id: "call-failed-read",
@@ -151,6 +195,15 @@ export const feature: Feature = {
       surfaces: ["local-api"],
     },
     {
+      id: "call-no-usable-result",
+      outcome: "fails",
+      observed:
+        "When a tool's code returns nothing, or a value that is not JSON or does not match its declared output, the error says that the tool ran and what its code must return instead. It does not say whether a change was made.",
+      proof:
+        "A query and a mutation that return nothing both fail this way, and the mutation's write is there.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "call-needs-approval",
       outcome: "works",
       observed: "A call that needs approval returns approval-required instead of running.",
@@ -164,6 +217,22 @@ export const feature: Feature = {
         "search reports apps that cannot list tools right now, such as one whose account needs reconnecting.",
       proof:
         "The app's tools are absent, and a failed OpenAPI download identifies the source origin and HTTP status when available.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "app-page-shown",
+      outcome: "works",
+      observed: "A chat that shows a tool's page reads it from the app through Executor.",
+      proof: "The read returns the page the app gave, under the address Executor listed.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "app-page-missing",
+      outcome: "fails",
+      observed:
+        "When a chat can't get an app's page, the error says whether the page is not there or the app could not provide it.",
+      proof:
+        "A page the app doesn't have is not found, and a page the app fails to give names the app as the cause. A failure of Executor's own blames neither.",
       surfaces: ["mcp"],
     },
     {

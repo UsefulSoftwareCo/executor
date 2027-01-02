@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/youtube-units.ts b/apps/hosted/cloud/src/implementation/youtube-units.ts
+index 5d2d91ae2c..b759223272 100644
+--- a/apps/hosted/cloud/src/implementation/youtube-units.ts
++++ b/apps/hosted/cloud/src/implementation/youtube-units.ts
+@@ -8,7 +8,7 @@ const units = (cost: number): YouTubeCost => ({ kind: "units", cost });
+ 
+ // external: https://developers.google.com/youtube/v3/determine_quota_cost, read on January 1, 2027. Only what differs from 1 for reading and 50 for changing.
+ const listed: Readonly<Record<string, Readonly<Record<string, YouTubeCost>>>> = {
+-  search: { GET: { kind: "searches", cost: 1 } },
++  search: { GET: { kind: "units", cost: 1 } },
+   videos: { POST: { kind: "uploads", cost: 1 } },
+   captions: { GET: units(50), POST: units(400), PUT: units(450), DELETE: units(50) },
+   "captions/*": { GET: units(200) },

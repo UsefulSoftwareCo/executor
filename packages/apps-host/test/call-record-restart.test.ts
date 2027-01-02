@@ -17,7 +17,8 @@ const workerdForHistories = Effect.map(workerdOnce, (workerd) => ({ workerd, his
 const start = 1_700_000_000_000;
 const unansweredMs = 660_000;
 const expiredMs = 960_000;
-const approvalExpired = "Nobody answered this approval before it expired, so the call did not run.";
+const approvalExpired =
+  "Nobody answered this approval before it expired, so the call did not go on.";
 const outcomeUnknown =
   "The app host that ran this call was replaced before it recorded how the call ended, so whether it finished is not known. The caller's own answer says what it got.";
 const restarted = { tag: "Restarted", message: "The app host was restarted." };

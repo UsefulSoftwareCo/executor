@@ -1,0 +1,4 @@
+{
+  "fails": "failed",
+  "why": "Without its own error page, a dashboard page that cannot load shows an unstyled message with no way on."
+}

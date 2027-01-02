@@ -4,7 +4,7 @@ import {
   CallerSession,
   HostRequest,
   InvocationDeadline,
-  HostAccounts,
+  HostAccount,
   TrustedToolApproval,
   WorkflowReplay,
   WorkflowRunId,
@@ -23,6 +23,26 @@ import {
 import type { RpcTarget } from "capnweb";
 
 /**
+ * An account as the product sends it to the runner. `owner` comes with one signed in through the
+ * instance operator's own OAuth client, whose limits all owners share. The runner removes it.
+ */
+export const RunnerAccount = Schema.Struct({
+  ...HostAccount.fields,
+  owner: Schema.optionalKey(Schema.NonEmptyString),
+});
+export type RunnerAccount = typeof RunnerAccount.Type;
+const RunnerAccountSlots = Schema.Record(
+  Schema.NonEmptyString,
+  Schema.Union([RunnerAccount, Schema.Array(RunnerAccount)]),
+);
+/** An invocation's accounts by scope; see `HostAccounts`. */
+export const RunnerAccounts = Schema.Struct({
+  app: RunnerAccountSlots,
+  user: Schema.optionalKey(RunnerAccountSlots),
+});
+export type RunnerAccounts = typeof RunnerAccounts.Type;
+
+/**
  * The serving product authorizes and binds these values before invoking app code. Code is not
  * part of an invocation: the runner asks the invocation's callbacks for it on a cold start.
  */
@@ -33,7 +53,7 @@ export const WorkerInvocation = Schema.Struct({
   hostApi: Schema.optionalKey(HostApiCheck),
   database: Schema.Boolean,
   command: HostRequest,
-  accounts: HostAccounts,
+  accounts: RunnerAccounts,
   approval: Schema.optionalKey(TrustedToolApproval),
   replay: Schema.optionalKey(WorkflowReplay),
   deadline: Schema.optionalKey(InvocationDeadline),
@@ -65,6 +85,8 @@ export const CompileWorkerApp = Schema.Struct({
   files: CodeFiles,
   /** Public file paths relative to `ui/public/`, served beside the build and never compiled. */
   public: Schema.optional(Schema.Array(Schema.String)),
+  /** Paths of files the app must not find among its packaged files. Code can still import them. */
+  unpacked: Schema.optional(Schema.Array(Schema.String)),
 });
 /** Compiler output is validated before it is retained by the host, which stores the framework once. */
 export const CompiledWorkerApp = Schema.Struct({
@@ -143,6 +165,6 @@ export const PreparedWorkflow = Schema.Union([
   Schema.Struct({
     state: Schema.Literal("execute"),
     seed: WorkflowSeed,
-    accounts: HostAccounts,
+    accounts: RunnerAccounts,
   }),
 ]);

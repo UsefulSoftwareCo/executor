@@ -1,4 +1,4 @@
-import { Deferred, Effect, FileSystem, Path, Schema, Stream } from "effect";
+import { Context, Deferred, Effect, FileSystem, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const Listening = Schema.Struct({
@@ -20,14 +20,22 @@ export interface CollectorFiles {
   readonly viewer: string;
 }
 
+export const LocalHelperGuard = Context.Reference<string | undefined>("executor/LocalHelperGuard", {
+  defaultValue: () => undefined,
+});
+
+const shutdown = { killSignal: "SIGTERM", forceKillAfter: 3_000 } as const;
+
 const serveCollector = (files: CollectorFiles, data: string, port: number) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const guard = yield* LocalHelperGuard;
     const child = yield* processes.spawn(
       ChildProcess.make(
-        files.executable,
+        guard ? "/bin/sh" : files.executable,
         [
+          ...(guard ? ["-c", `exec 4<&0\n${guard}`, "TERM", files.executable] : []),
           "serve",
           `--data=${data}`,
           `--listen=127.0.0.1:${port}`,
@@ -36,15 +44,25 @@ const serveCollector = (files: CollectorFiles, data: string, port: number) =>
         ],
         {
           cwd: path.dirname(files.executable),
-          stdin: "ignore",
+          stdin: guard ? "pipe" : "ignore",
           stdout: "pipe",
           stderr: "pipe",
-          detached: false,
-          killSignal: "SIGTERM",
-          forceKillAfter: 3_000,
+          detached: Boolean(guard),
+          ...shutdown,
         },
       ),
     );
+    // external: Effect waits for a detached group to disappear. An unreaped shell
+    // reader keeps it present after the collector exits. Keep escalation until that
+    // exit, then release the handle so scope close does not wait on the group again.
+    if (guard)
+      yield* Effect.addFinalizer(() =>
+        child.exitStatus.pipe(
+          Effect.raceFirst(child.kill(shutdown)),
+          Effect.andThen(child.unref),
+          Effect.ignore,
+        ),
+      );
     const listening = yield* Deferred.make<number>();
     yield* child.stdout.pipe(
       Stream.decodeText,

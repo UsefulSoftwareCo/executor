@@ -46,4 +46,5 @@
           - time: <time>
           - text: · Connected
           - time: <time>
+        - button "Rename Journey agent"
         - button "Revoke Journey agent"

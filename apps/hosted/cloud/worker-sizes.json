@@ -1,13 +1,13 @@
 {
   "api": {
-    "bytes": 5506774,
-    "staticBytes": 4015371,
-    "why": "About 45.2 KB from changes merged since the last record, then 10.5 KB for the steps that erase what is left of a deleted app"
+    "bytes": 5556371,
+    "staticBytes": 4065070,
+    "why": "About 25 KB from changes merged since the last record, then 23 KB for keeping a deleted organization for 14 days, restoring it and telling its owners by email"
   },
   "api-apps": {
-    "bytes": 4673057,
-    "staticBytes": 4396083,
-    "why": "Api handles sign-in, so api-apps leaves out the SAML, public suffix and passkey libraries and saves about 1.2 MB"
+    "bytes": 4725922,
+    "staticBytes": 4449028,
+    "why": "Api handles sign-in, so api-apps leaves out the SAML, public suffix and passkey libraries and saves about 1.2 MB. Since then about 25 KB from changes merged since the last record, then 23 KB for keeping a deleted organization for 14 days, restoring it and telling its owners by email"
   },
   "app-cards": {
     "bytes": 713080,
@@ -60,13 +60,13 @@
     "why": "Effect 4.1.4 to 4.2.1: the Effect modules the marketing Worker bundles grew with the release, as they did in every Worker; it is 50,087 bytes past its record, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "mcp-server": {
-    "bytes": 2626232,
-    "staticBytes": 2508224,
-    "why": "About 46.6 KB from changes merged since the last record, then 5.1 KB for pausing renewals a service keeps refusing and the texts that say who can fix it"
+    "bytes": 2672188,
+    "staticBytes": 2554035,
+    "why": "About 46 KB from changes merged since the last record: about 20 KB in the SDK, 9 KB in the MCP package, 6 KB in the Cloud app and 3 KB in the hosted server"
   },
   "mcp-server-apps": {
-    "bytes": 2939177,
-    "staticBytes": 2802424,
-    "why": "About 43.5 KB from changes merged since the last record, then 9.7 KB for opening an app's skill page by its file name and naming the next call in every refusal"
+    "bytes": 3006605,
+    "staticBytes": 2870022,
+    "why": "About 13 KB from changes merged since the last record, mostly in the MCP package, then about 2 KB for writing large replies in pieces while the client takes them, so that a result of about 29 MB no longer ends its session's server"
   }
 }

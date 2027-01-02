@@ -1,0 +1,22 @@
+diff --git a/apps/hosted/server/src/contracts/app-accounts.ts b/apps/hosted/server/src/contracts/app-accounts.ts
+index b5613a0078..d470975694 100644
+--- a/apps/hosted/server/src/contracts/app-accounts.ts
++++ b/apps/hosted/server/src/contracts/app-accounts.ts
+@@ -12,7 +12,7 @@ import {
+   AccountSelectionInvalid,
+   AppId,
+   AppNotFound,
+-  OAuthRefusedRenewal,
++  AccountReconnectReason,
+   ProviderNotFound,
+   StorageError,
+   withoutNul,
+@@ -73,7 +73,7 @@ export const LinkedAccountSignIn = Schema.Union([
+   Schema.Struct({ state: Schema.Literal("saved"), reconnectAt: Schema.NullOr(Schema.Date) }),
+   Schema.Struct({
+     state: Schema.Literal("reconnect"),
+-    reason: Schema.optionalKey(OAuthRefusedRenewal),
++    reason: Schema.optionalKey(AccountReconnectReason),
+   }),
+   Schema.Struct({ state: Schema.Literal("unavailable") }),
+ ]);

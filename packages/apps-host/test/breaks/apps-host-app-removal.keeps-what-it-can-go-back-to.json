@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host forgot that the app is to be kept, it would delete the files that an operator needs to give the app back."
+}

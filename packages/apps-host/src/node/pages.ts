@@ -7,8 +7,12 @@ import {
   OAuthReconnectRequired,
   type OwnerId,
 } from "@executor-js/sdk/core";
-import type { AccountRef, AppDescription } from "../../../apps-next/src/contract.ts";
-import { activeDescription, type Broker } from "./accounts.ts";
+import type {
+  AccountDeclaration,
+  AccountRef,
+  AppDescription,
+} from "../../../apps-next/src/contract.ts";
+import { activeDescription, declarationOf, unreadableProvider, type Broker } from "./accounts.ts";
 import type { AccountEvents } from "./account-events.ts";
 import type { Settings } from "./settings.ts";
 import type { AppsHost } from "./host-process.ts";
@@ -111,6 +115,25 @@ const usedOnePassword = (account: AccountId) => {
   };
 };
 
+const shownProvider = (provider: AccountDeclaration["provider"]) => ({
+  name: provider.name,
+  hosts: provider.hosts ?? [],
+  methods: Object.entries(provider.auth).map(([name, method]) => ({
+    name,
+    type: method.type,
+    label: method.type === "secrets" ? method.label : null,
+  })),
+  checked: provider.checked === true,
+});
+
+const unusable = (message: string) => ({
+  status: "failed",
+  kind: "unverified",
+  message,
+  info: null,
+  checkedAt: null,
+});
+
 const json = (value: unknown, status = 200) =>
   HttpServerResponse.jsonUnsafe(value, { status, headers: { "cache-control": "no-store" } });
 
@@ -195,7 +218,11 @@ export const pagesRoutes = (options: {
     Effect.gen(function* () {
       const checked = new Set(
         description.accounts
-          .filter((declaration) => declaration.provider.checked === true)
+          .filter(
+            (declaration) =>
+              unreadableProvider(declaration) === undefined &&
+              declaration.provider.checked === true,
+          )
           .map((declaration) => declaration.name),
       );
       const now = Date.now();
@@ -336,7 +363,11 @@ export const pagesRoutes = (options: {
       );
       const declared = yield* Effect.forEach(description.accounts, (declaration) =>
         Effect.gen(function* () {
-          const requirement = yield* options.links.requirement(app, declaration.name);
+          const unreadable = unreadableProvider(declaration);
+          const requirement =
+            unreadable === undefined
+              ? yield* options.links.requirement(app, declaration.name)
+              : undefined;
           const provider = requirement?.provider ?? null;
           const mine = links.filter(
             (row) =>
@@ -359,14 +390,14 @@ export const pagesRoutes = (options: {
             linkedForYou: mine.some((row) => row["state"] === "linked" && held.has(row)),
             provider: {
               id: provider,
-              name: declaration.provider.name,
-              hosts: declaration.provider.hosts ?? [],
-              methods: Object.entries(declaration.provider.auth).map(([name, method]) => ({
-                name,
-                type: method.type,
-                label: method.type === "secrets" ? method.label : null,
-              })),
-              checked: declaration.provider.checked === true,
+              ...(unreadable === undefined
+                ? shownProvider(declaration.provider)
+                : {
+                    name: String(declaration.provider?.name ?? declaration.name),
+                    hosts: [],
+                    methods: [],
+                    checked: false,
+                  }),
             },
             links: visible
               .filter((row) => row["name"] === declaration.name)
@@ -384,19 +415,23 @@ export const pagesRoutes = (options: {
                   (row["state"] === "linked" && !held.has(row)),
                 checking: checking.has(String(row["account"])),
                 check:
-                  row["used_one_password"] === true
-                    ? usedOnePassword(row["account"] as AccountId)
-                    : row["health"] === null || row["health"] === undefined
-                      ? null
-                      : {
-                          status: String(row["health"]),
-                          kind: row["health_kind"] === null ? null : String(row["health_kind"]),
-                          message:
-                            row["health_message"] === null ? null : String(row["health_message"]),
-                          info:
-                            typeof row["info"] === "string" ? JSON.parse(row["info"]) : row["info"],
-                          checkedAt: row["health_checked_at"],
-                        },
+                  unreadable !== undefined
+                    ? unusable(unreadable)
+                    : row["used_one_password"] === true
+                      ? usedOnePassword(row["account"] as AccountId)
+                      : row["health"] === null || row["health"] === undefined
+                        ? null
+                        : {
+                            status: String(row["health"]),
+                            kind: row["health_kind"] === null ? null : String(row["health_kind"]),
+                            message:
+                              row["health_message"] === null ? null : String(row["health_message"]),
+                            info:
+                              typeof row["info"] === "string"
+                                ? JSON.parse(row["info"])
+                                : row["info"],
+                            checkedAt: row["health_checked_at"],
+                          },
               })),
             choices: choices
               .filter((choice) => !mine.some((row) => row["account"] === choice["id"]))
@@ -559,7 +594,13 @@ export const pagesRoutes = (options: {
         return refused(
           `You may not check that account for ${name === undefined ? "this app" : `"${name}"`}: only its owner, or someone who manages the app, can.`,
         );
-      return json(yield* runCheck(app.id, ref, body.account));
+      const declaration = declarationOf(description, ref.name);
+      const unreadable = declaration && unreadableProvider(declaration);
+      return json(
+        unreadable === undefined
+          ? yield* runCheck(app.id, ref, body.account)
+          : unusable(unreadable),
+      );
     }),
   );
 

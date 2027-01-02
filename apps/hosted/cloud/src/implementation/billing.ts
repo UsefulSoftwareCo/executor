@@ -21,6 +21,8 @@ import {
   seatReconcileCandidates,
   syncSeats as syncOrganizationSeats,
 } from "./billing-seats.ts";
+import { reportCancelledOnReturn } from "./billing-cancelled-again.ts";
+import { endPlans } from "./ending-plans.ts";
 import { reportCloudFailure } from "./error-reporting.ts";
 import { HttpApiBuilder } from "effect/http-api";
 import {
@@ -222,7 +224,7 @@ export const billingLive = Effect.gen(function* () {
         attributes: { mode, "executor.organization.id": organization },
       }),
     );
-  const cancel: typeof Billing.Service.cancel = (organization) =>
+  const cancel: typeof Billing.Service.cancel = (organization, options) =>
     Effect.gen(function* () {
       const { autumn, catalog } = yield* client;
       const customerId = catalog
@@ -231,25 +233,24 @@ export const billingLive = Effect.gen(function* () {
       if ((yield* hold(organization)) === "returned")
         return { customerId, cancelled: [] as string[] };
       return yield* Effect.gen(function* () {
-        const { value } = yield* customer(organization);
-        const live = value.subscriptions.filter(
-          (subscription) =>
-            subscription.status !== "expired" &&
-            (catalog === null || subscription.planId !== catalog.free),
-        );
-        yield* Effect.forEach(
-          live,
-          (subscription) =>
+        const cancelled = yield* endPlans({
+          list: Effect.map(customer(organization), ({ value }) => value.subscriptions),
+          free: catalog?.free,
+          onlyIf: options?.onlyIf,
+          tried:
+            options === undefined
+              ? undefined
+              : reportCancelledOnReturn({ organization, customerId }, options.onlyIf),
+          end: (plan) =>
             use(
               autumn.updateSubscription({
                 customerId,
-                planId: subscription.planId,
+                ...plan,
                 cancelAction: "cancel_immediately",
               }),
             ),
-          { discard: true },
-        );
-        return { customerId, cancelled: live.map((subscription) => subscription.planId) };
+        });
+        return { customerId, cancelled };
       }).pipe(
         Effect.tapError(() =>
           Effect.logError("Organization removed with a billing subscription left live").pipe(

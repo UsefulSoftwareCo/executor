@@ -498,6 +498,16 @@ check the service's `iss` responses. Without `issuer` those checks are skipped.
 Do not copy endpoints from an OpenAPI `oauth2` scheme without checking the
 service's docs; those schemes carry no issuer or client authentication.
 
+Executor checks that the `issuer` publishes the same `tokenUrl`. An
+`authorizationServerMetadataUrl` outside the issuer's own well-known addresses is
+checked too, including its registration endpoint. If the issuer publishes something
+else or no metadata, OAuth clients belong to the `tokenUrl`. When that is not the
+issuer's own address, a new connection is not offered a client saved for the issuer.
+If the connect form then asks for client details, the person enters them once more.
+Connected accounts keep their client while the addresses stay the same. If the
+issuer cannot be reached, sign-in asks to try again later, so name only an issuer
+that exists.
+
 A declared `authorizationUrl` may include a query string, such as
 `https://auth.example.com/authorize?tenant=acme`; Executor keeps it and adds the
 protocol parameters. Prefer `authorizationParams` for service settings. Declare

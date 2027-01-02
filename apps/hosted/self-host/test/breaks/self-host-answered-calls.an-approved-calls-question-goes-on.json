@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a call whose approval is accepted automatically runs without the details of the call it belongs to, its question is not saved, and an answer after a restart finds nothing to go on with."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The message says to deploy again, although the app is being deleted and can't be deployed any more."
+}

@@ -1,7 +1,11 @@
 import { AppId, AppNotDeployed, OwnerId, VersionId, type Executor } from "@executor-js/sdk/core";
-import { Effect, Option } from "effect";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { Effect, FileSystem, Option } from "effect";
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { promisify } from "node:util";
 import { withKeptSource } from "../src/node/kept-source.ts";
-import type { KeptVersion } from "../src/node/version-store.ts";
+import { localVersionStore, VersionStore, type KeptVersion } from "../src/node/version-store.ts";
 
 const app = AppId.make("app_notes");
 
@@ -58,3 +62,60 @@ export const sourceReads = (
       ),
   };
 };
+
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+export const keptFile = (bytes: number) =>
+  Effect.gen(function* () {
+    const content = Buffer.alloc(
+      bytes,
+      Uint8Array.from({ length: 251 }, (_, index) => 255 - index),
+    ).toString("base64");
+    const directory = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+    return yield* Effect.gen(function* () {
+      const store = yield* VersionStore;
+      const recorded = store.record(app, {
+        id: "dpl_clips",
+        owner: "local",
+        build: "bld_clips",
+        sourceCommit: null,
+        createdAt: 0,
+        files: [
+          { path: "index.ts", content: "export default {};\n" },
+          {
+            path: "package.json",
+            content: JSON.stringify({ dependencies: { apps: "2.0.0" } }),
+          },
+          { path: "ui/public/clip.bin", content, encoding: "base64" },
+        ],
+      });
+      const read = recorded.pipe(
+        Effect.andThen(store.read(app, "dpl_clips")),
+        Effect.map((version) => {
+          const file = Option.getOrThrow(version).files.find(
+            ({ path }) => path === "ui/public/clip.bin",
+          );
+          return file === undefined || "object" in file
+            ? "missing"
+            : `${"encoding" in file ? file.encoding : "text"}:${sha256(file.content)}`;
+        }),
+        Effect.catchCause(() => Effect.succeed("unreadable")),
+      );
+      return { wanted: `base64:${sha256(content)}`, read: yield* read };
+    }).pipe(Effect.provide(localVersionStore(directory)));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.orDie);
+
+export const onBun = (sizes: ReadonlyArray<number>) =>
+  Effect.promise(() => promisify(execFile)("bun", [import.meta.filename, sizes.join(",")])).pipe(
+    Effect.map(({ stdout }) =>
+      stdout
+        .trim()
+        .split("\n")
+        .map((line): unknown => JSON.parse(line)),
+    ),
+  );
+
+const sizes = process.argv[2];
+if (sizes !== undefined && process.argv[1] === import.meta.filename)
+  for (const bytes of sizes.split(","))
+    process.stdout.write(`${JSON.stringify(await Effect.runPromise(keptFile(Number(bytes))))}\n`);

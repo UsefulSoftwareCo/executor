@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Measuring a finished erase up to now reports one that ended in time."
+}

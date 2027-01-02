@@ -82,7 +82,7 @@ GET /api/organizations/:organization/apps/:app/accounts/app  200 application/jso
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|1.reconnectAt: string | null
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|1.state: "saved"
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|1: closed object
-GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|2.reason?: "client_rejected" | "address_gone" | "one_password"
+GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|2.reason?: "client_rejected" | "address_gone"
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|2.state: "reconnect"
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|2: closed object
 GET /api/organizations/:organization/apps/:app/accounts/app  200 application/json[].signIn|3.state: "unavailable"
@@ -177,7 +177,7 @@ GET /api/organizations/:organization/apps/:app/accounts/user  200 application/js
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|1.reconnectAt: string | null
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|1.state: "saved"
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|1: closed object
-GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|2.reason?: "client_rejected" | "address_gone" | "one_password"
+GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|2.reason?: "client_rejected" | "address_gone"
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|2.state: "reconnect"
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|2: closed object
 GET /api/organizations/:organization/apps/:app/accounts/user  200 application/json[].signIn|3.state: "unavailable"
@@ -451,7 +451,7 @@ POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connec
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition.auth.*|5: closed object
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition.hosts?: Array<string | string>
+POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition.hosts?: Array<string>
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition.name: string (minLength 1)
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.definition: closed object
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  200 application/json.provider.id: string (pattern "^prv_[\\s\\S]+$")
@@ -734,7 +734,7 @@ POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/conne
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition.auth.*|5: closed object
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
-POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition.hosts?: Array<string | string>
+POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition.hosts?: Array<string>
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition.name: string (minLength 1)
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.definition: closed object
 POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  200 application/json.provider.id: string (pattern "^prv_[\\s\\S]+$")
@@ -837,7 +837,7 @@ PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:accoun
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|1.reconnectAt: string | null
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|1.state: "saved"
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|1: closed object
-PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|2.reason?: "client_rejected" | "address_gone" | "one_password"
+PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|2.reason?: "client_rejected" | "address_gone"
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|2.state: "reconnect"
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|2: closed object
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  200 application/json.signIn|3.state: "unavailable"
@@ -899,7 +899,7 @@ PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:accou
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|1.reconnectAt: string | null
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|1.state: "saved"
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|1: closed object
-PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|2.reason?: "client_rejected" | "address_gone" | "one_password"
+PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|2.reason?: "client_rejected" | "address_gone"
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|2.state: "reconnect"
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|2: closed object
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  200 application/json.signIn|3.state: "unavailable"
