@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every tool marked read-only were called confirmed, a client would run a service's own claim as a safe read without asking."
+}

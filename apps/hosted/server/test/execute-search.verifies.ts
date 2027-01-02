@@ -29,5 +29,10 @@ export default {
         "after a service refused an account's sign-in, the next search after signing in again asks the service and finds the app",
       invariant: "a-new-sign-in-ends-a-remembered-refusal",
     },
+    "answers-say-which-tools-only-read": {
+      title:
+        "the search tool, a program's search and describe say whether a tool only reads and whether that is confirmed, exactly as its app lists it",
+      invariant: "search-and-describe-carry-the-tools-kind",
+    },
   },
 } as const satisfies TestFile;

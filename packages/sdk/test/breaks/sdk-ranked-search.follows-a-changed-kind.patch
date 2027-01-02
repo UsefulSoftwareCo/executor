@@ -1,0 +1,10 @@
+--- a/packages/sdk/src/implementation/tool-search.ts
++++ b/packages/sdk/src/implementation/tool-search.ts
+@@ -115,7 +115,6 @@
+             row.name,
+             row.signature,
+             String(row.readOnly),
+-            String(row.tool.kindConfirmed === true),
+             row.tool.title ?? "",
+             row.terms.join(" "),
+           ]),

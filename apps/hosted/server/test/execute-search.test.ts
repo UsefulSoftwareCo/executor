@@ -184,4 +184,34 @@ tests(declarations, {
       }).pipe(Effect.provide(executeSearchDatabase)),
     { runs: 1 },
   ),
+  "answers-say-which-tools-only-read": property(
+    {
+      kind: Schema.Literals(["confirmed read", "claimed read", "confirmed write", "not said"]),
+    },
+    ({ kind }) =>
+      Effect.gen(function* () {
+        const listed = {
+          "confirmed read": { readOnly: true, kindConfirmed: true },
+          "claimed read": { readOnly: true },
+          "confirmed write": { kindConfirmed: true },
+          "not said": {},
+        }[kind];
+        const host = yield* executeSearchHost(1, [], listed);
+        const path = findPath(0);
+        const bySearch = yield* host.call("search", search);
+        const byProgram = yield* host.call("execute", { code: program });
+        const described = yield* host.call("describe", { paths: [path] });
+
+        for (const [answer, items] of [
+          ["search", bySearch.result.structuredContent.items],
+          ["program", byProgram.result.structuredContent.execution.value.items],
+          ["describe", described.result.structuredContent.items],
+        ] as const) {
+          expect(items, answer).toHaveLength(1);
+          const { path: found, readOnly, kindConfirmed } = items[0];
+          expect({ found, readOnly, kindConfirmed }, answer).toEqual({ found: path, ...listed });
+        }
+      }).pipe(Effect.provide(executeSearchDatabase)),
+    { runs: 4 },
+  ),
 });

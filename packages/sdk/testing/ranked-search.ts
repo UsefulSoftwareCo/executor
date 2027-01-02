@@ -17,6 +17,7 @@ export interface IndexedTool {
   readonly name: string;
   readonly words: ReadonlyArray<string>;
   readonly readOnly: boolean;
+  readonly kindConfirmed?: boolean;
   readonly takesAccount?: boolean;
 }
 
@@ -119,6 +120,7 @@ export const rankedSearch = Effect.gen(function* () {
                 name: ToolName.make(tool.name),
                 description: tool.words.join(" "),
                 ...(tool.readOnly ? { readOnly: true } : {}),
+                ...(tool.kindConfirmed ? { kindConfirmed: true } : {}),
                 inputSchema: tool.takesAccount === true ? chosenAccount : { type: "object" },
               })),
               routers: [],

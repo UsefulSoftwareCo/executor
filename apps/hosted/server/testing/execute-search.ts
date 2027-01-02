@@ -55,8 +55,12 @@ const findTool = {
   name: "find",
   description: "Find notes",
   inputSchema: { type: "object" },
-  readOnly: true,
 };
+
+export interface ToolKind {
+  readonly readOnly?: boolean;
+  readonly kindConfirmed?: boolean;
+}
 
 const needsLinkedAccount = (index: number) => index % 2 === 1;
 
@@ -98,7 +102,11 @@ export interface UnlinkedApp {
   readonly listsTools: boolean;
 }
 
-export const executeSearchHost = (apps: number, unlinked: ReadonlyArray<UnlinkedApp> = []) =>
+export const executeSearchHost = (
+  apps: number,
+  unlinked: ReadonlyArray<UnlinkedApp> = [],
+  kind: ToolKind = { readOnly: true },
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const storage = yield* makeExecutorStorage({ provider: "postgresql" });
@@ -220,7 +228,7 @@ export const executeSearchHost = (apps: number, unlinked: ReadonlyArray<Unlinked
                     upstream: { code: 503, message: "Down for maintenance" },
                   })
                 : {
-                    tools: withoutTools.has(app) ? [] : [findTool],
+                    tools: withoutTools.has(app) ? [] : [{ ...findTool, ...kind }],
                     routers: [],
                   };
             }),

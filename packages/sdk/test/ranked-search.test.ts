@@ -23,6 +23,7 @@ const Target = Schema.Struct({
   scopes: Schema.Literals(["all", "read-only", "first two", "read-only or first", "none"]),
 });
 const Listings = Schema.Array(Tool).check(Schema.isMaxLength(6));
+const Kind = Schema.Struct({ readOnly: Schema.Boolean, kindConfirmed: Schema.Boolean });
 type Scopes = SearchedApp["scopes"];
 
 const scopesOf = (kind: (typeof Target.Type)["scopes"], app: IndexedApp): Scopes => {
@@ -289,5 +290,46 @@ tests(declarations, {
         if (expected.length > 1) reached("several matches");
       }),
     { runs: 60, setup: rankedSearch, mustReach: ["several matches"] },
+  ),
+  "follows-a-changed-kind": property(
+    { before: Kind, after: Kind },
+    ({ before, after }, { setup, reached }) =>
+      Effect.gen(function* () {
+        const run = yield* setup.nextRun;
+        const listed = (at: number, kind: typeof Kind.Type): IndexedApp => ({
+          owner: "own",
+          app: `kind_${run}`,
+          listing: `listing_kind_${run}`,
+          at,
+          tools: [{ name: "op", words: ["mail"], ...kind }],
+        });
+        const app = listed(2, after);
+        yield* setup.index(listed(1, before));
+        yield* setup.index(app);
+        const page = yield* setup.search([{ app, labels: [], scopes: [] }], {
+          query: "mail",
+          offset: 0,
+          limit: 1,
+        });
+        expect(
+          page.items.map(({ tool }) => ({
+            readOnly: tool.readOnly === true,
+            kindConfirmed: tool.kindConfirmed === true,
+          })),
+        ).toEqual([after]);
+        if (before.readOnly === after.readOnly && before.kindConfirmed && !after.kindConfirmed)
+          reached("no longer confirmed");
+      }),
+    {
+      runs: 20,
+      setup: rankedSearch,
+      mustReach: ["no longer confirmed"],
+      regressions: {
+        "a read that is no longer confirmed": {
+          before: { readOnly: true, kindConfirmed: true },
+          after: { readOnly: true, kindConfirmed: false },
+        },
+      },
+    },
   ),
 });

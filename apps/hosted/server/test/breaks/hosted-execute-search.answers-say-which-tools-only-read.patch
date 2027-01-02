@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -308,7 +308,7 @@
+ 
+ const kindOf = (tool: AppTool) => ({
+   ...(tool.readOnly === undefined ? {} : { readOnly: tool.readOnly }),
+-  ...(tool.kindConfirmed === undefined ? {} : { kindConfirmed: tool.kindConfirmed }),
++  ...(tool.readOnly === undefined ? {} : { kindConfirmed: tool.readOnly }),
+ });
+ 
+ const withoutDefinition = (tool: AppTool & PerTool): AppTool & PerTool => ({
