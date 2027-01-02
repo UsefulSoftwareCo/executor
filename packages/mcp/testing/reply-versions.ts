@@ -1,5 +1,5 @@
 import type { AppId, AppSlug, VersionId } from "@executor-js/sdk/core";
-import { Effect, Fiber } from "effect";
+import { Effect, Fiber, Latch } from "effect";
 import type { Json } from "effect/Schema";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { TestClock } from "effect/testing";
@@ -43,9 +43,33 @@ const show = {
   ui: { resourceUri: "ui://notes" },
 };
 
+const enoughTurnsToDeliver = Effect.promise(async () => {
+  for (let turn = 0; turn < 10; turn++) await new Promise<void>((resolve) => setImmediate(resolve));
+});
+
+const textOf = (response: Response, secondsPerPiece: number, onKeepAlive: () => void) =>
+  Effect.gen(function* () {
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    for (;;) {
+      const { done, value } = yield* Effect.promise(() => reader.read());
+      if (done) return text + decoder.decode();
+      const piece = decoder.decode(value, { stream: true });
+      if (piece === ": keep-alive\n\n") onKeepAlive();
+      text += piece;
+      if (secondsPerPiece > 0) yield* TestClock.adjust(`${secondsPerPiece} seconds`);
+    }
+  });
+
 export const replying = (inPiecesFrom: number | undefined) =>
   Effect.gen(function* () {
-    const answer: { value: Json; seconds: number } = { value: null, seconds: 0 };
+    const answer: {
+      value: Json;
+      release: Latch.Latch;
+      called: boolean;
+      keptAlive: boolean;
+    } = { value: null, release: Latch.makeUnsafe(true), called: false, keptAlive: false };
     const unused = Effect.die("not used by this test");
     const backend = {
       nativeApps: {
@@ -65,9 +89,11 @@ export const replying = (inPiecesFrom: number | undefined) =>
       listTools: () =>
         Effect.succeed({ version: notes.activeVersion, accounts: {}, items: [], routers: [] }),
       callTool: () =>
-        Effect.sync(() => ({ status: "completed", value: answer.value })).pipe(
-          Effect.delay(`${answer.seconds} seconds`),
-        ),
+        Effect.gen(function* () {
+          answer.called = true;
+          yield* answer.release.await;
+          return { status: "completed", value: answer.value };
+        }),
       resumeInvocation: () => unused,
       authorizeElicitation: () => Effect.void,
       findEventSubscription: () => Effect.succeed(null),
@@ -88,7 +114,12 @@ export const replying = (inPiecesFrom: number | undefined) =>
       },
       annotateSkillRead: () => Effect.void,
     });
-    const send = (method: string, params: object, headers: Record<string, string>) =>
+    const send = (
+      method: string,
+      params: object,
+      headers: Record<string, string>,
+      secondsPerPiece = 0,
+    ) =>
       Effect.gen(function* () {
         const answered = { session: "", status: 0, text: "" };
         yield* HttpEffect.toHandled(Effect.interruptible(host.http), (_request, response) =>
@@ -98,7 +129,9 @@ export const replying = (inPiecesFrom: number | undefined) =>
             });
             answered.session = web.headers.get("mcp-session-id") ?? "";
             answered.status = web.status;
-            answered.text = (yield* Effect.promise(() => web.text())).replace(measured, "$<name>0");
+            answered.text = (yield* textOf(web, secondsPerPiece, () => {
+              answer.keptAlive = true;
+            })).replace(measured, "$<name>0");
           }),
         ).pipe(
           Effect.provideService(
@@ -139,18 +172,22 @@ export const replying = (inPiecesFrom: number | undefined) =>
       readonly value: Json;
       readonly route: keyof typeof routes;
       readonly caller: keyof typeof callers;
-      readonly seconds?: number;
+      readonly quiet: boolean;
+      readonly secondsPerPiece?: number;
     }) =>
       Effect.gen(function* () {
-        answer.value = input.value;
-        answer.seconds = input.seconds ?? 0;
         const call = callers[input.caller];
         const { protocol, session } = routes[input.route];
         const asked = session
-          ? send("tools/call", call, {
-              "mcp-session-id": yield* sessionOf(protocol),
-              "mcp-protocol-version": protocol,
-            })
+          ? send(
+              "tools/call",
+              call,
+              {
+                "mcp-session-id": yield* sessionOf(protocol),
+                "mcp-protocol-version": protocol,
+              },
+              input.secondsPerPiece,
+            )
           : send(
               "tools/call",
               {
@@ -166,13 +203,20 @@ export const replying = (inPiecesFrom: number | undefined) =>
                 "mcp-method": "tools/call",
                 "mcp-name": call.name,
               },
+              input.secondsPerPiece,
             );
-        if (answer.seconds === 0) return yield* asked;
+        answer.value = input.value;
+        answer.release = Latch.makeUnsafe(!input.quiet);
+        answer.called = false;
+        answer.keptAlive = false;
+        if (!input.quiet) return yield* asked;
         const answering = yield* Effect.forkChild(asked, { startImmediately: true });
-        while (answering.pollUnsafe() === undefined) {
-          yield* TestClock.adjust("1 second");
-          yield* Effect.promise(() => new Promise<void>((resolve) => setImmediate(resolve)));
+        while (!answer.keptAlive && answering.pollUnsafe() === undefined) {
+          const { called } = answer;
+          yield* enoughTurnsToDeliver;
+          if (called && !answer.keptAlive) yield* TestClock.adjust("1 second");
         }
+        answer.release.openUnsafe();
         return yield* Fiber.join(answering);
       });
   });

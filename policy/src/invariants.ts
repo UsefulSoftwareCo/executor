@@ -2017,6 +2017,13 @@ export const invariants = {
       "A client sees only the finished message, not how it was written. The test asks two hosts for the same result, one with the limit and one without, for many shapes of results.",
     imports: ["../testing/reply-versions.ts"],
   },
+  "mcp-large-replies-keep-alives-apart": {
+    file: "packages/mcp/test/large-replies.test.ts",
+    rule: "While a large reply is written in pieces after a quiet wait, a keep-alive falls due after every piece the client takes, and each one that is sent stands between two messages, never inside one. Without the keep-alives the messages are, character for character, those of the same host writing the reply as a whole.",
+    whyNoSurface:
+      "When a keep-alive falls due while a reply is written depends on how fast a client reads. The test moves a test clock five seconds after every piece.",
+    imports: ["../testing/reply-versions.ts"],
+  },
   "mcp-large-replies-are-held-once": {
     file: "packages/mcp/test/large-replies.test.ts",
     rule: "While a session sends a result of 29 MB, which a reply holds twice, its memory stays less than 50 MB above where it began, read after a collection at several points of the reply. This goes for one long text, one long field name and a list of many small items. Nothing of the result is left once the client has the reply.",

@@ -20,45 +20,62 @@ const mediaOf = (text: string, data: string, name = text): ReadonlyArray<Schema.
 const nest = (value: Schema.Json, levels: number): Schema.Json =>
   levels === 0 ? value : nest([levels, { level: value }], levels - 1);
 
+const reply = {
+  word: Schema.String.check(Schema.isBetweenLength(1, 12)),
+  json: Schema.Json,
+  shape: Schema.Literals(shapes),
+  characters: Schema.Literals([1_000, 300_000, 1_400_000]),
+  route: Schema.Literals(everyRoute),
+  caller: Schema.Literals(everyCaller),
+};
+const valueOf = ({
+  word,
+  json,
+  shape,
+  characters,
+}: {
+  readonly word: string;
+  readonly json: Schema.Json;
+  readonly shape: (typeof shapes)[number];
+  readonly characters: number;
+}) => {
+  const long = `${word}"\\\n😀漢`.repeat(Math.ceil(characters / (word.length + 6)));
+  const lines = long.match(/[^]{1,700}/gu) ?? [];
+  const data = "QUJD\n".repeat(Math.ceil(characters / 5));
+  const values: Record<(typeof shapes)[number], () => Schema.Json> = {
+    file: () => long,
+    lines: () => ({
+      lines,
+      json,
+      image: { type: "image", mimeType: "image/png", data: "YWJj" },
+    }),
+    fields: () => Object.fromEntries(lines.map((line, at) => [`${word}${at}`, line])),
+    names: () => ({ [`1${long}`]: json, [long]: [long, { [long]: "" }] }),
+    nested: () => nest([json, long, 1, null, [], {}, lines], 200),
+    media: () => ({
+      value: json,
+      content: mediaOf(long, data),
+      _meta: { [`${long}-`]: lines, 7: long, long, short: json },
+    }),
+    "broken media": () => ({ value: json, content: mediaOf(long, `${data}!`) }),
+  };
+  return values[shape]();
+};
+const withoutThoseBetweenMessages = (text: string) =>
+  text.replaceAll(/(?<=^|\n\n): keep-alive\n\n/gu, "");
+
 tests(declarations, {
   "same-message-in-pieces": property(
-    {
-      word: Schema.String.check(Schema.isBetweenLength(1, 12)),
-      json: Schema.Json,
-      shape: Schema.Literals(shapes),
-      characters: Schema.Literals([1_000, 300_000, 1_400_000]),
-      route: Schema.Literals(everyRoute),
-      caller: Schema.Literals(everyCaller),
-      seconds: Schema.Literals([0, 6]),
-    },
+    { ...reply, quiet: Schema.Boolean },
     ({ word, json, shape, characters, ...asked }) =>
       Effect.gen(function* () {
-        const long = `${word}"\\\n😀漢`.repeat(Math.ceil(characters / (word.length + 6)));
-        const lines = long.match(/[^]{1,700}/gu) ?? [];
-        const data = "QUJD\n".repeat(Math.ceil(characters / 5));
-        const values: Record<(typeof shapes)[number], () => Schema.Json> = {
-          file: () => long,
-          lines: () => ({
-            lines,
-            json,
-            image: { type: "image", mimeType: "image/png", data: "YWJj" },
-          }),
-          fields: () => Object.fromEntries(lines.map((line, at) => [`${word}${at}`, line])),
-          names: () => ({ [`1${long}`]: json, [long]: [long, { [long]: "" }] }),
-          nested: () => nest([json, long, 1, null, [], {}, lines], 200),
-          media: () => ({
-            value: json,
-            content: mediaOf(long, data),
-            _meta: { [`${long}-`]: lines, 7: long, long, short: json },
-          }),
-          "broken media": () => ({ value: json, content: mediaOf(long, `${data}!`) }),
-        };
-        const value = values[shape]();
+        const value = valueOf({ word, json, shape, characters });
         const whole = yield* (yield* replying(undefined))({ value, ...asked });
         const sent = yield* (yield* replying(0))({ value, ...asked });
         expect(sent.status).toBe(200);
         expect(whole.status).toBe(200);
         expect(/"id":1,"result":/u.test(whole.text)).toBe(true);
+        expect(whole.text.split(": keep-alive\n\n").length - 1).toBe(asked.quiet ? 1 : 0);
         expect(sent.text === whole.text).toBe(true);
         expect(whole.text.includes("cannot be shown")).toBe(
           asked.caller === "by name" && shape === "broken media",
@@ -78,13 +95,28 @@ tests(declarations, {
                 characters: 300_000 as const,
                 route,
                 caller,
-                seconds: (at + by + as) % 2 === 0 ? (0 as const) : (6 as const),
+                quiet: (at + by + as) % 2 === 1,
               },
             ]),
           ),
         ),
       ),
     },
+  ),
+  "keep-alives-between-messages": property(
+    reply,
+    ({ word, json, shape, characters, ...asked }) =>
+      Effect.gen(function* () {
+        const value = valueOf({ word, json, shape, characters });
+        const input = { value, ...asked, quiet: true };
+        const whole = yield* (yield* replying(undefined))(input);
+        const sent = yield* (yield* replying(0))({ ...input, secondsPerPiece: 5 });
+        expect(/"id":1,"result":/u.test(whole.text)).toBe(true);
+        expect(
+          withoutThoseBetweenMessages(sent.text) === withoutThoseBetweenMessages(whole.text),
+        ).toBe(true);
+      }),
+    { runs: 40 },
   ),
   "never-in-memory-twice": property(
     { shape: Schema.Literals(["file", "name", "lines"]) },

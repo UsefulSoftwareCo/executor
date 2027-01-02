@@ -9,6 +9,11 @@ export default {
         "a large reply written in pieces is character for character the message it would be as a whole",
       invariant: "mcp-large-replies-are-the-same-message",
     },
+    "keep-alives-between-messages": {
+      title:
+        "while a large reply is written in pieces, keep-alives fall due after every piece and none lands inside a message",
+      invariant: "mcp-large-replies-keep-alives-apart",
+    },
     "never-in-memory-twice": {
       title:
         "while a reply of 58 MB is sent its session holds the result once, whatever its shape, and nothing of it once the client has it",
