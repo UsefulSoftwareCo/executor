@@ -92,4 +92,24 @@ tests(declarations, {
       ),
     { runs: 6 },
   ),
+  "a-half-removed-copy-can-still-be-cleared": property(
+    {
+      removed: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })),
+      left: Schema.Int.check(Schema.isBetween({ minimum: 2, maximum: 20 })),
+    },
+    ({ removed, left }) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const directory = yield* temporaryFolder;
+          const { run, copy } = yield* startRun(directory);
+          run.stdin.write(`${removed + left} ${left}\n`);
+          yield* Effect.promise(() => ended(run));
+          expect(run.signalCode).toBe("SIGKILL");
+          expect(stateOf(copy)).toBe("in its place");
+          yield* clear(directory);
+          expect(copiesIn(directory)).toEqual([]);
+        }),
+      ),
+    { runs: 10 },
+  ),
 });

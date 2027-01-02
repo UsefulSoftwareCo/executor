@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/run-copies.ts b/lab/src/implementation/run-copies.ts
+--- a/lab/src/implementation/run-copies.ts
++++ b/lab/src/implementation/run-copies.ts
+@@ -139,8 +139,6 @@
+ 
+ export const removeRunCopy = async (directory: string) => {
+   const names = stat(directory)?.isDirectory() === true ? await readdir(directory) : [];
+-  for (const name of names)
+-    if (name !== recordFile) await rm(join(directory, name), { recursive: true, force: true });
+   await rm(directory, { recursive: true, force: true });
+ };
+ 

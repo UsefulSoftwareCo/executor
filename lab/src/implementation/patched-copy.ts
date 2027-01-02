@@ -1,6 +1,6 @@
 import { Effect, Exit, FileSystem, Option, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { leaveToClearing, makeRunCopy } from "./run-copies.ts";
+import { leaveToClearing, makeRunCopy, removeRunCopy } from "./run-copies.ts";
 
 export class PatchedCopyFailed extends Schema.TaggedError<PatchedCopyFailed>()(
   "PatchedCopyFailed",
@@ -186,8 +186,7 @@ export const runCopy = (label: string) =>
     (directory, exit) =>
       (Exit.hasInterrupts(exit)
         ? Effect.sync(() => leaveToClearing(directory))
-        : FileSystem.FileSystem.pipe(
-            Effect.flatMap((fs) => fs.remove(directory, { recursive: true, force: true })),
+        : Effect.tryPromise(() => removeRunCopy(directory)).pipe(
             Effect.catch(() => Effect.sync(() => leaveToClearing(directory))),
           )
       ).pipe(Effect.ensuring(Effect.sync(() => process.off("SIGHUP", stopOnHangUp)))),

@@ -5822,6 +5822,13 @@ export const invariants = {
       "The copies belong to the test tooling, not the product. The test sends each signal to a real run.",
     imports: ["./run-copies-made.ts"],
   },
+  "a-half-removed-run-copy-keeps-its-record": {
+    file: "lab/test/run-copies.test.ts",
+    rule: "A run that removes its own copy of the code or its own test data takes the record of who made it last. So if the run is killed halfway, the next clearing still knows whose copy it is and removes the rest.",
+    whyNoSurface:
+      "The copies belong to the test tooling, not the product. The test kills a real run while it removes its copy.",
+    imports: ["./run-copies-made.ts"],
+  },
   "hosted-run-image-is-its-own": {
     file: "lab/test/run-image.test.ts",
     rule: "Each run of the hosted tests names its self-host image with its start and a random part, so no other run's build can take the name away, whatever it builds and whenever it starts.",

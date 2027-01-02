@@ -1,12 +1,12 @@
 diff --git a/lab/src/implementation/patched-copy.ts b/lab/src/implementation/patched-copy.ts
 --- a/lab/src/implementation/patched-copy.ts
 +++ b/lab/src/implementation/patched-copy.ts
-@@ -163,7 +163,7 @@
+@@ -185,7 +185,7 @@
      }),
      (directory, exit) =>
        (Exit.hasInterrupts(exit)
 -        ? Effect.sync(() => leaveToClearing(directory))
 +        ? Effect.void
-         : FileSystem.FileSystem.pipe(
-             Effect.flatMap((fs) => fs.remove(directory, { recursive: true, force: true })),
+         : Effect.tryPromise(() => removeRunCopy(directory)).pipe(
              Effect.catch(() => Effect.sync(() => leaveToClearing(directory))),
+           )
