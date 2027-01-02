@@ -73,12 +73,14 @@ import {
   Option,
   Random,
   Redacted,
+  Result,
   Schema,
   Stream,
 } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
+  AppNotSharedRefused,
   AppSignInRefused,
   AppUiUnavailable,
   appPageStreamLife,
@@ -109,6 +111,8 @@ import { callerAccounts, stillLinked } from "./app-accounts.ts";
 import { hasSwitchedAccounts } from "./device-account-cookie.ts";
 import { isIsolated, type HostAddress, type appAddresses } from "./app-addresses.ts";
 import { exactCookie } from "./exact-cookie.ts";
+
+class NoAppAccess extends Schema.TaggedError<NoAppAccess>()("NoAppAccess", {}) {}
 
 class CurrentAppUi extends Context.Service<
   CurrentAppUi,
@@ -363,20 +367,26 @@ export const hostedAppUi = <R = never>(
       const [organization, app, access] = yield* Effect.all(
         [
           sessions.organization({ id: attempt.organization }),
-          loadApp(attempt),
+          Effect.result(loadApp(attempt)),
           sessions.access(parent, user, attempt),
         ],
         { concurrency: "unbounded" },
       );
       if (!addresses.enabled || organization.slug !== attempt.slug) return yield* new UiForbidden();
+      if (Result.isFailure(app))
+        return yield* Schema.is(UiForbidden)(app.failure) ? new NoAppAccess() : app.failure;
       yield* requireAppAccess(attempt.app, "use").pipe(
         Effect.provideService(CurrentOrganization, access),
         Effect.provideService(CurrentUserId, user),
-        Effect.mapError(() => new UiForbidden()),
+        Effect.mapError((error) =>
+          Schema.is(OrganizationForbidden)(error) || Schema.is(AppNotFound)(error)
+            ? new NoAppAccess()
+            : new UiForbidden(),
+        ),
       );
-      if (!isDeployed(app)) return yield* unavailable();
+      if (!isDeployed(app.success)) return yield* unavailable();
       const redirect = yield* addresses.signInRedirect(
-        app,
+        app.success,
         pending,
         typeof parent === "string" ? { isolatedUser: isolated ? user : undefined } : undefined,
       );
@@ -387,7 +397,9 @@ export const hostedAppUi = <R = never>(
   const signInFailure = (error: { readonly _tag: string }): AppSignInFailure =>
     error._tag === "UiUnauthorized"
       ? "ended"
-      : error._tag === "UiForbidden" || error._tag === "OrganizationForbidden"
+      : error._tag === "UiForbidden" ||
+          error._tag === "OrganizationForbidden" ||
+          error._tag === "NoAppAccess"
         ? "forbidden"
         : "unavailable";
   const launch = (open: string, id: string | null, user: Principal["userId"] | undefined) =>
@@ -534,7 +546,13 @@ export const hostedAppUi = <R = never>(
             payload.request,
             { grant: caller.grant.id },
             user,
-          ).pipe(Effect.mapError((error) => refused(signInFailure(error))));
+          ).pipe(
+            Effect.mapError((error) =>
+              error._tag === "NoAppAccess"
+                ? new AppNotSharedRefused({ reason: "forbidden" })
+                : refused(signInFailure(error)),
+            ),
+          );
           return { location };
         }),
       ),

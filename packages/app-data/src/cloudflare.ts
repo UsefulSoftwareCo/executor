@@ -177,6 +177,9 @@ const loadedFacets = new Map<string, { readonly name: string; readonly loaded: s
 
 // oxlint-disable-next-line executor/no-module-level-mutable-state -- one timestamp per isolate; it carries no request data
 let isolateStartedAt: number | undefined;
+// oxlint-disable-next-line executor/no-module-level-mutable-state -- one random name per isolate; it carries no request data
+let isolateId: string | undefined;
+const isolateName = () => (isolateId ??= crypto.randomUUID());
 
 export const makeFacetSupervisor = (
   state: DurableObjectState,
@@ -184,10 +187,13 @@ export const makeFacetSupervisor = (
   globalOutbound: (app: string, hostApi: HostApiCheck | undefined) => Fetcher,
   serves: (app: string) => boolean,
   unloadReplacedFacets = false,
+  setupStartedAt?: number,
 ) =>
   Effect.gen(function* () {
     const metadata = yield* Semaphore.make(1);
     const startedAt = yield* Clock.currentTimeMillis;
+    const setup: { readonly setupMs?: number } =
+      setupStartedAt === undefined ? {} : { setupMs: Math.max(0, startedAt - setupStartedAt) };
     const firstInIsolate = isolateStartedAt === undefined;
     const isolateStarted = (isolateStartedAt ??= startedAt);
     let received = 0;
@@ -210,6 +216,8 @@ export const makeFacetSupervisor = (
             woke,
             instanceMs: now - startedAt,
             isolateMs: now - isolateStarted,
+            isolate: isolateName(),
+            ...setup,
           };
           const wokeEarlier = !woke && trace !== undefined && trace === wokenBy;
           const wokeByWake =
@@ -708,6 +716,10 @@ export const makeFacetSupervisor = (
                   Effect.annotateCurrentSpan({
                     "executor.supervisor.cold": cold,
                     "executor.supervisor.isolate_cold": cold && firstInIsolate,
+                    "executor.supervisor.isolate": isolateName(),
+                    ...(setup.setupMs === undefined
+                      ? {}
+                      : { "executor.supervisor.setup_ms": setup.setupMs }),
                     "executor.facet.cold": starts.facet,
                     "executor.facet.worker_cold": starts.worker,
                     "executor.facet.recycled": starts.recycled,

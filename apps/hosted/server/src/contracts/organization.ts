@@ -148,6 +148,11 @@ export type OrganizationRouting = (
   HttpServerRequest.HttpServerRequest
 >;
 
+export class LimitedAccessRefusal extends Context.Service<
+  LimitedAccessRefusal,
+  () => OrganizationForbidden
+>()("hosted/LimitedAccessRefusal") {}
+
 export const OrganizationRoute = Context.Reference<OrganizationRouting | undefined>(
   "hosted/OrganizationRoute",
   { defaultValue: () => undefined },

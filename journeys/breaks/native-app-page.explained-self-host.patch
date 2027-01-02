@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/server/src/contracts/app-ui.ts b/apps/hosted/server/src/contracts/app-ui.ts
+--- a/apps/hosted/server/src/contracts/app-ui.ts
++++ b/apps/hosted/server/src/contracts/app-ui.ts
+@@ -288,7 +288,6 @@
+         "Approve a pending private app sign-in for a native client. A web view that opens an app page is sent to /app-auth?request=…; the client passes that request here with its OAuth access token and loads the returned location in the same web view, which then holds the app session. Needs an OAuth grant with full access to the app's organization, for a user who has access to the app; limited connections, cookies and API keys are refused.",
+       )
+       .annotate(OpenApi.Override, { security: [{ oauth: ["executor"] }] })
+-      .annotate(LimitedAccessRefusal, () => new LimitedConnectionForbidden())
+       .middleware(RequireOrganization),
+   );
+ export const HostedAppUiApi = HttpApi.make("executor-hosted")

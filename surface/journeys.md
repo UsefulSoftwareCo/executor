@@ -697,6 +697,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/api-get` (works): none
 - `apps.app-ui/api-app-data` (works): journey `api-runtime.data-cloud`
 - `apps.app-ui/native-open` (works): journey `native-app-page.open-cloud`
+- `apps.app-ui/native-refusal-explained` (refuses): journey `native-app-page.explained-cloud`, `native-app-page.other-team-cloud`
 - `apps.app-ui/native-refused` (refuses): journey `native-app-page.refused-cloud`
 - `apps.app-ui/native-sign-out` (works): journey `native-app-page.sign-out-cloud`
 - `apps.automatic-updates/toggle` (works): blocked: needs hosted support for the catalog stand-in: the lab's catalog feed serves Local's catalog journeys (add-from-catalog.*), but the harness hands its address (EXECUTOR_CATALOG_URL) only to a Local instance and the journeys check accepts a catalog only on Local, so neither Cloud's runtime nor self-host's container is pointed at the feed
@@ -757,6 +758,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `apps.app-page/api-get` (works): none
 - `apps.app-ui/api-app-data` (works): journey `api-runtime.data-self-host`
 - `apps.app-ui/native-open` (works): journey `native-app-page.open-self-host`
+- `apps.app-ui/native-refusal-explained` (refuses): journey `native-app-page.explained-self-host`
 - `apps.app-ui/native-refused` (refuses): journey `native-app-page.refused-self-host`
 - `apps.app-ui/native-sign-out` (works): journey `native-app-page.sign-out-self-host`
 - `apps.browse-apps/api-list` (works): journey `api-apps.list-self-host`

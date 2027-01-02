@@ -63,6 +63,7 @@ import {
 import {
   CurrentOrganization,
   CurrentOrganizationNamespace,
+  LimitedAccessRefusal,
   OrganizationIcons,
   OrganizationId,
   OrganizationMemberId,
@@ -183,6 +184,7 @@ export const withOrganizationRequest = <E, R>(
   ) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
   action?: import("@executor-js/authorization").Action,
   also: AlsoAccepted = {},
+  limited: () => OrganizationForbidden = () => new OrganizationForbidden(),
 ) =>
   Effect.gen(function* () {
     const auth = yield* SessionAuthentication;
@@ -204,7 +206,7 @@ export const withOrganizationRequest = <E, R>(
       if (routed !== undefined) return routed;
       yield* recordCaller(grant.access.organization, grant.userId);
       if (grant.desktop !== true && !permitsAction(grant.policy, action))
-        return yield* refuse("insufficient_scope", new OrganizationForbidden());
+        return yield* refuse("insufficient_scope", limited());
       if (params.app !== undefined) {
         const app = yield* Schema.decodeUnknownEffect(Schema.Struct({ app: AppId }))(params).pipe(
           Effect.map((target) => target.app),
@@ -297,6 +299,7 @@ export const requireOrganizationLive = Layer.effect(
         },
         Context.getOrUndefined(endpoint.annotations, RequiredAction),
         { desktop: Context.get(endpoint.annotations, DesktopReadable) },
+        Context.getOrUndefined(endpoint.annotations, LimitedAccessRefusal),
       ).pipe(
         Effect.provideService(SessionAuthentication, auth),
         Effect.provideService(BearerAuthentication, api),

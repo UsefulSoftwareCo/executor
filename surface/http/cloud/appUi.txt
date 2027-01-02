@@ -59,7 +59,7 @@ POST /api/organizations/:organization/app-sign-ins  api middleware executor/Requ
 POST /api/organizations/:organization/app-sign-ins  api middleware hosted/RequireOrganization
 POST /api/organizations/:organization/app-sign-ins  body application/json.request: string (pattern "^[a-f0-9]{64}$")
 POST /api/organizations/:organization/app-sign-ins  body application/json: closed object
-POST /api/organizations/:organization/app-sign-ins  description: Approve a pending private app sign-in for a native client. A web view that opens an app page is sent to /app-auth?request=…; the client passes that request here with its OAuth access token and loads the returned location in the same web view, which then holds the app session. Needs an OAuth grant with full access; cookies and API keys are refused.
+POST /api/organizations/:organization/app-sign-ins  description: Approve a pending private app sign-in for a native client. A web view that opens an app page is sent to /app-auth?request=…; the client passes that request here with its OAuth access token and loads the returned location in the same web view, which then holds the app session. Needs an OAuth grant with full access to the app's organization, for a user who has access to the app; limited connections, cookies and API keys are refused.
 POST /api/organizations/:organization/app-sign-ins  endpoint appUi.signIn
 POST /api/organizations/:organization/app-sign-ins  error 400: RequestInvalid
 POST /api/organizations/:organization/app-sign-ins  error 401: Unauthorized

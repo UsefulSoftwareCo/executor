@@ -188,6 +188,15 @@ export const feature: Feature = {
       surfaces: ["cloud-api", "self-host-api"],
     },
     {
+      id: "native-refusal-explained",
+      outcome: "refuses",
+      observed:
+        "A refused native app sign-in says why: the user has no access to the app and it can be shared with them, a limited connection cannot open app pages, or the token cannot sign in.",
+      proof:
+        "An unshared app and a removed app answer alike, and another organization's token is answered the same whether the app exists or not.",
+      surfaces: ["cloud-api", "self-host-api"],
+    },
+    {
       id: "native-sign-out",
       outcome: "works",
       observed: "A native client signs out by revoking its own OAuth grant.",

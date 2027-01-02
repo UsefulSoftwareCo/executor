@@ -1,0 +1,195 @@
+→ GET /api/organizations/<organization>/apps/<id:1>/ui
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "status": "ready",
+    "url": "http://notes.<team-slug>.<loopback>",
+    "name": "Notes",
+    "icon": false,
+    "menuBar": false
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:2>/ui
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "status": "ready",
+    "url": "http://drafts.<team-slug>.<loopback>",
+    "name": "Drafts",
+    "icon": false,
+    "menuBar": false
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  (no authorization header)
+  {
+    "request": "<id:3>"
+  }
+← 403
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "Forbidden",
+    "message": "This request did not meet Executor’s access checks.",
+    "recovery": {
+      "action": "Open Executor directly in your browser and try again. If it still fails, copy the fix prompt into your agent to investigate.",
+      "instructions": "Check the request’s browser origin and the access requirements for the failed operation. Correct a wrong origin or context through the supported configuration. Preserve server authorization and origin validation."
+    }
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  (no authorization header)
+  origin: http://<loopback>
+  {
+    "request": "<id:3>"
+  }
+← 401
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "Unauthorized",
+    "message": "Executor needs a valid sign-in session to complete this action.",
+    "recovery": {
+      "action": "Sign in to Executor, then try the action again.",
+      "instructions": "Restore the user’s Executor session through the normal sign-in flow and retry the failed operation. If the session expires repeatedly, investigate session handling. Do not change the integration’s OAuth configuration to work around an Executor login failure."
+    }
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  authorization: Bearer <this organization's token>
+  {
+    "request": "<id:3>"
+  }
+← 403
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "AppSignInRefused",
+    "reason": "forbidden",
+    "message": "This token cannot sign in to this app page. Use an OAuth grant with full access to the app's organization."
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  authorization: Bearer <the client's OAuth access token>
+  {
+    "request": "<id:3>"
+  }
+← 403
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "AppSignInRefused",
+    "reason": "forbidden",
+    "message": "You do not have access to this app. Ask someone who manages it to share it with you."
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  authorization: Bearer <the client's OAuth access token>
+  {
+    "request": "<id:3>"
+  }
+← 200
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "location": "<redacted>"
+  }
+
+→ DELETE /api/organizations/<organization>/apps/<id:2>
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "app": "<id:2>"
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  authorization: Bearer <the client's OAuth access token>
+  {
+    "request": "<id:4>"
+  }
+← 403
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "AppSignInRefused",
+    "reason": "forbidden",
+    "message": "You do not have access to this app. Ask someone who manages it to share it with you."
+  }
+
+→ POST /api/auth/mcp/grants/narrow
+  (no authorization header)
+  cookie: <the person's dashboard session>
+  origin: http://<loopback>
+  {
+    "id": "<id:5>",
+    "policy": {
+      "kind": "tools",
+      "apps": [
+        {
+          "app": "<id:1>",
+          "tools": {
+            "kind": "all"
+          }
+        }
+      ],
+      "approval": "client"
+    }
+  }
+← 200
+(id is shown as an <id:N>: the grant's id is random)
+  {
+    "updated": true
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  authorization: Bearer <the client's OAuth access token>
+  {
+    "request": "<id:6>"
+  }
+← 403
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "OrganizationForbidden",
+    "message": "A limited connection cannot open app pages. Use a sign-in with full access to the app's organization.",
+    "recovery": {
+      "action": "Sign in again with full access, then open the app.",
+      "instructions": "The token's access is limited, so it cannot open app pages. Ask the user to sign in with full access. Do not widen the limited connection yourself."
+    }
+  }
+
+→ POST /api/auth/mcp/grants/narrow
+  (no authorization header)
+  cookie: <the person's dashboard session>
+  origin: http://<loopback>
+  {
+    "id": "<id:5>",
+    "policy": {
+      "kind": "tools",
+      "apps": [],
+      "approval": "client"
+    }
+  }
+← 200
+(id is shown as an <id:N>: the grant's id is random)
+  {
+    "updated": true
+  }
+
+→ POST /api/organizations/<organization>/app-sign-ins
+  authorization: Bearer <the client's OAuth access token>
+  {
+    "request": "<id:6>"
+  }
+← 403
+(location is shown as <redacted>: the approved answer carries a one-time code for the web view's sign-in)
+(request is shown as an <id:N>: each sign-in attempt has a new random id)
+  {
+    "_tag": "OrganizationForbidden",
+    "message": "A limited connection cannot open app pages. Use a sign-in with full access to the app's organization.",
+    "recovery": {
+      "action": "Sign in again with full access, then open the app.",
+      "instructions": "The token's access is limited, so it cannot open app pages. Ask the user to sign in with full access. Do not widen the limited connection yourself."
+    }
+  }
+

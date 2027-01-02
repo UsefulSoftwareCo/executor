@@ -1,6 +1,6 @@
 import * as Cloudflare from "alchemy/Cloudflare";
 import type { DurableObjectNamespace, WorkerLoader } from "@cloudflare/workers-types";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Clock, Effect, Layer, Option, Schema } from "effect";
 import { EvaluatedSupervisor } from "@executor-js/app-data/evaluated";
 import { coloBindings, coloOf } from "./infrastructure/colo.ts";
 import {
@@ -78,6 +78,10 @@ const annotateRefusal = (answer: unknown) =>
     onNone: () => Effect.void,
     onSome: ({ reply }) => Effect.annotateCurrentSpan("cache.refused", refusalOf(reply.error)),
   });
+const startedIn = (prefix: string, { isolate, setupMs }: EvaluatedSupervisor) => ({
+  ...(isolate === undefined ? {} : { [`${prefix}.isolate`]: isolate }),
+  ...(setupMs === undefined ? {} : { [`${prefix}.setup_ms`]: setupMs }),
+});
 const annotateCacheSupervisor = (reply: unknown) => {
   const answered = Schema.decodeUnknownOption(CacheAnswered)(reply);
   if (Option.isNone(answered))
@@ -104,6 +108,7 @@ const annotateCacheSupervisor = (reply: unknown) => {
             : {}),
       "cache.supervisor.instance_ms": instanceMs,
       "cache.supervisor.isolate_ms": isolateMs,
+      ...startedIn("cache.supervisor", answered.value.supervisor),
       "cache.supervisor.colo": colo,
       ...(handleMs === undefined ? {} : { "cache.supervisor.handle_ms": handleMs }),
     });
@@ -120,6 +125,8 @@ const annotateWake = (reply: unknown) =>
       Effect.annotateCurrentSpan({
         "executor.supervisor.cold": supervisor.woke,
         "executor.supervisor.isolate_cold": isolateWoke,
+        "executor.supervisor.instance_ms": supervisor.instanceMs,
+        ...startedIn("executor.supervisor", supervisor),
       }),
   });
 const currentTrace = Effect.currentSpan.pipe(
@@ -182,6 +189,7 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
     const runnerFor = yield* runnerBindings;
     const identity = yield* workerIdentity;
     return Effect.gen(function* () {
+      const setupStartedAt = yield* Clock.currentTimeMillis;
       const loader = yield* Schema.decodeUnknownEffect(NativeLoader)(
         environment.AppDataLoader,
       ).pipe(Effect.orDie);
@@ -194,6 +202,8 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
         loader,
         yield* credentials.outbound,
         serves,
+        false,
+        setupStartedAt,
       );
       const local: AppDataHost = {
         invoke: (input, load, elicit, controls) =>

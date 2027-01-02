@@ -803,6 +803,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `native-refused` refuses: An app sign-in approved with a browser session, an API key, a grant narrowed below full access, or a request already used is refused.
 - behavior `native-refused` proof: The approval answers 403 and the web view stays signed out of the app page.
 - behavior `native-refused` only on: `cloud-api`, `self-host-api`
+- behavior `native-refusal-explained` refuses: A refused native app sign-in says why: the user has no access to the app and it can be shared with them, a limited connection cannot open app pages, or the token cannot sign in.
+- behavior `native-refusal-explained` proof: An unshared app and a removed app answer alike, and another organization's token is answered the same whether the app exists or not.
+- behavior `native-refusal-explained` only on: `cloud-api`, `self-host-api`
 - behavior `native-sign-out` works: A native client signs out by revoking its own OAuth grant.
 - behavior `native-sign-out` proof: The revoked token can no longer approve an app sign-in.
 - behavior `native-sign-out` only on: `cloud-api`, `self-host-api`
