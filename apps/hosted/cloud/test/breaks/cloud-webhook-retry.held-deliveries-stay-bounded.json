@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A hold without a limit keeps the bodies of a whole burst in the memory of one copy of the API."
+}

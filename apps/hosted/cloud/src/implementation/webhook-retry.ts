@@ -1,8 +1,10 @@
 import { RuntimeProtocolFailed } from "@executor-js/sdk/core";
-import { Clock, Context, Effect, Predicate, Random, Schema } from "effect";
+import { Clock, Context, Deferred, Effect, Predicate, Random, Schema } from "effect";
 import { Headers, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { UnreceivedDeliveryAnswer } from "@executor-js/sdk/core";
+import { defaultWebhookTransportLimits } from "apps/contracts";
 import { defaultWebhookRetryLimits, type WebhookRetryLimits } from "../contracts/webhook-retry.ts";
+import { declaredLength } from "./request-body.ts";
 
 // external: Cloudflare also marks "storage operation exceeded timeout which caused object to be reset" as overloaded, and that ends calls that already ran. Only its queue refusals start with this sentence, and `remote` marks an error thrown inside the object.
 export const turnedAway = (error: unknown) => {
@@ -114,6 +116,43 @@ export interface RepeatedRequest {
   readonly headers: Record<string, string>;
   readonly body: ArrayBuffer;
 }
+export const deliveriesHeld = new WaitingRoom();
+// external: Cloudflare ends a request when its sender leaves, and with it what the app still asks of Executor, unless `waitUntil` holds it, for 30 seconds more at most.
+export const heldUntilAnswered =
+  <RS>(
+    hold: (work: Effect.Effect<void>) => Effect.Effect<void, never, RS>,
+    limits: WebhookRetryLimits = defaultWebhookRetryLimits,
+    room: WaitingRoom = deliveriesHeld,
+  ) =>
+  <A, E, R>(handler: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const { headers } = yield* HttpServerRequest.HttpServerRequest;
+      const now = yield* Clock.currentTimeMillis;
+      const place = {
+        until: now + limits.heldEndsMs,
+        chars:
+          declaredLength(headers["content-length"]) ?? defaultWebhookTransportLimits.maxBodyBytes,
+      };
+      const most = { places: limits.maxHeld, chars: limits.maxHeldChars };
+      const answered = yield* Deferred.make<void>();
+      const placeEnds = Effect.sleep(limits.heldEndsMs);
+      return yield* Effect.acquireUseRelease(
+        Effect.sync(() => room.enter(now, place, most)),
+        (held) =>
+          Effect.annotateCurrentSpan("executor.webhook.held", held).pipe(
+            Effect.andThen(
+              held ? hold(Effect.raceFirst(Deferred.await(answered), placeEnds)) : Effect.void,
+            ),
+            Effect.andThen(handler),
+          ),
+        () =>
+          Effect.suspend(() => {
+            room.leave(place);
+            return Deferred.succeed(answered, undefined);
+          }),
+      );
+    });
+
 export const lateDeliveries =
   <RS>(
     background: {

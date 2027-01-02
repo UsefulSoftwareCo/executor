@@ -37,6 +37,11 @@ export default {
         "webhook deliveries past the limit on what waits are refused before they start, also behind a call that runs alone, one call of any size is taken, and ordinary calls are never refused",
       invariant: "app-data-waiting-calls-stay-bounded",
     },
+    "a-delivery-waits-while-somebody-waits-for-it": {
+      title:
+        "a webhook delivery whose turn comes after the longest wait is turned away unstarted, and an ordinary call runs however long it waited",
+      invariant: "app-data-deliveries-start-in-time",
+    },
     "waiting-writes-share-a-notice": {
       title:
         "writes that wait for each other set one alarm, each counts as a change, and a later write sets its own, also when the last ones were cancelled or the data was erased",

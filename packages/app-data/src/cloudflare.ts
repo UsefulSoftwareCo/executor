@@ -10,7 +10,7 @@ import { Clock, Deferred, Effect, Exit, Predicate, Result, Schema, Semaphore } f
 import { fingerprint } from "./implementation/fingerprint.ts";
 import { type DataFailure, SupervisorFailed } from "./contracts/data-failure.ts";
 import { platformFailure } from "./implementation/platform-failure.ts";
-import { answersLeaveMs, maxCallsInOneLife } from "./contracts/call-turns.ts";
+import { answersLeaveMs, longestWaitMs, maxCallsInOneLife } from "./contracts/call-turns.ts";
 import { callTurns } from "./implementation/call-turns.ts";
 import { HostApiCheck } from "./contracts/host-api.ts";
 import { CacheCommand, CacheError, CacheReply } from "@executor-js/app-cache/contracts";
@@ -82,7 +82,7 @@ const facetFailed = (cause: unknown) =>
           (facetStops.some((stop) => describe(cause).includes(stop)) ? "stopped" : "unrecognized")),
   );
 
-const refused = (why: "full" | "storage") =>
+const refused = (why: "full" | "storage" | "late") =>
   Effect.andThen(
     Effect.annotateCurrentSpan("executor.supervisor.refused", why),
     Effect.fail(failed("turned-away")),
@@ -483,6 +483,7 @@ export const makeFacetSupervisor = (
               Effect.sync(() => void (writers += 1)),
               () => Effect.sync(() => void (writers -= 1)),
             );
+          const arrivedAt = yield* Clock.currentTimeMillis;
           const place = yield* turns
             .whileWaiting(
               invocation.body.length,
@@ -496,6 +497,10 @@ export const makeFacetSupervisor = (
             refusable ? Effect.catch(step, () => refused("storage")) : step;
           const tooLate = beforeStart(Effect.fail(failed("storage")));
           if (reset) return yield* tooLate;
+          if (refusable && (yield* Clock.currentTimeMillis) - arrivedAt > longestWaitMs) {
+            place.passUnused();
+            return yield* refused("late");
+          }
           yield* Effect.acquireRelease(
             Effect.sync(() => {
               inFacet += 1;

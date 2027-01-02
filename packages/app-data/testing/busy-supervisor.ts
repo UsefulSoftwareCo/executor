@@ -2,6 +2,7 @@ import { Effect, Fiber, Scheduler } from "effect";
 import { makeFacetSupervisor } from "../src/cloudflare.ts";
 
 export {
+  longestWaitMs,
   maxCallsInOneLife,
   maxWaitingChars,
   startsPerConfirmation,

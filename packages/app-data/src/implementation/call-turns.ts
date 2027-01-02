@@ -30,14 +30,12 @@ export const callTurns = (confirmed: () => Promise<void>) => {
       else line.add(turn);
       if (!taken) give();
       let mine = true;
-      return {
-        turn: Deferred.await(turn),
-        pass: () => {
-          if (!mine) return;
-          mine = false;
-          if (!line.delete(turn)) afterLoopPass(next);
-        },
+      const leave = (then: () => void) => () => {
+        if (!mine) return;
+        mine = false;
+        if (!line.delete(turn)) afterLoopPass(then);
       };
+      return { turn: Deferred.await(turn), pass: leave(next), passUnused: leave(give) };
     },
     open: () => {
       opened = true;

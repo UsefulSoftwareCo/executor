@@ -1037,6 +1037,34 @@ export const invariants = {
       "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
     imports: ["../testing/turned-away-deliveries.ts"],
   },
+  "cloud-deliveries-outlive-their-sender": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "Cloudflare ends a request when its sender hangs up, and with it everything the app still asks of Executor. So a delivery holds its request open until it is answered, and lets go however it ends. Cloudflare allows 30 seconds more at most.",
+    whyNoSurface:
+      "A sender that hung up sees nothing more, and only a deployed Worker ends its requests like that. The test watches the work the request is held for.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
+  "cloud-held-deliveries-stay-bounded": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "A held request keeps its body in memory, so a limit on their number and size applies per running copy of the API. A delivery past it isn't held: it runs as before and ends when its sender leaves. One that doesn't say its size clearly counts as the largest allowed.",
+    whyNoSurface:
+      "A sender can't see whether its request would outlive it, or which copy of the API took it.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
+  "cloud-held-deliveries-give-their-place-back": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "A request can be cut off at any step. Taking a place and promising to give it back are one step, so a delivery that ends early never keeps a place that the next one needs.",
+    whyNoSurface:
+      "A sender can't see whether its request would outlive it, or which copy of the API took it.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
+  "cloud-held-deliveries-leave-with-their-place": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "A place counts for a limited time, because a request that Cloudflare stops can't give it back. A delivery that runs longer is let go at that moment, so nothing is held that the limit no longer counts. Its sender, if still there, is answered all the same.",
+    whyNoSurface:
+      "A sender can't see whether its request would outlive it, or which copy of the API took it.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
   "cloud-late-deliveries-stay-bounded": {
     file: "apps/hosted/cloud/test/webhook-retry.test.ts",
     rule: "Late deliveries hold request bodies in memory, so a limit on their number and size applies per running copy of the API. It is half of the shared limit, so they never take the place of a delivery's first retry.",
@@ -6375,6 +6403,12 @@ export const invariants = {
     rule: "Webhook deliveries are taken in only while everything that waits, to be let in or for its turn, holds at most `maxWaitingChars`. One past that is turned away before it starts, and one that finds nothing waiting is taken whatever its size. An ordinary call is never refused for it.",
     whyNoSurface:
       "A refused call looks like any call to a busy app, so no reply shows what the supervisor counted.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-deliveries-start-in-time": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "A webhook delivery whose turn comes more than `longestWaitMs` after it arrived is turned away before it starts, so a slow app is never busy for minutes with calls that nobody waits for. Turning many away in a row holds nobody up. An ordinary call is never refused for it.",
+    whyNoSurface: "By then the sender has hung up, so no reply shows whether the delivery ran.",
     imports: ["../testing/busy-supervisor.ts"],
   },
   "app-data-changes-are-never-forgotten": {

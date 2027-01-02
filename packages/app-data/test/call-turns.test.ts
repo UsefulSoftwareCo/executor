@@ -1,11 +1,12 @@
 import { expect } from "@effect/vitest";
-import { property, tests } from "@executor-js/lab";
-import { Deferred, Effect, Fiber, Schema } from "effect";
+import { makeControlledClock, property, tests } from "@executor-js/lab";
+import { Clock, Deferred, Duration, Effect, Fiber, Schema } from "effect";
 import {
   arrived,
   busySupervisor,
   type BusySupervisor,
   cutOff,
+  longestWaitMs,
   loopPasses,
   maxCallsInOneLife,
   maxWaitingChars,
@@ -179,6 +180,42 @@ tests(declarations, {
         expect(started(app.events)).toEqual(upTo(taken));
       }),
     { runs: 24 },
+  ),
+  "a-delivery-waits-while-somebody-waits-for-it": property(
+    { calls: between(1, 20), seconds: between(0, 120), refusable: Schema.Boolean },
+    ({ calls, seconds, refusable }) =>
+      Effect.gen(function* () {
+        const clock = yield* makeControlledClock(yield* Clock.currentTimeMillis);
+        const reading = yield* Deferred.make<void>();
+        const app = yield* busySupervisor({
+          handle: (call) => (call === 0 ? Deferred.await(reading) : Effect.void),
+        });
+        const first = yield* arrived(app.deliver(0, { concurrent: false }));
+        const wait = (from: number) =>
+          arrived(
+            Effect.forEach(
+              upTo(calls),
+              (call) => app.deliver(from + call, { refusable }),
+              together,
+            ),
+          );
+        const early = yield* wait(1);
+        yield* clock.advance(Duration.seconds(seconds));
+        const late = yield* wait(1 + calls);
+        yield* Deferred.succeed(reading, undefined);
+        yield* Fiber.join(first);
+        const inTime = !refusable || seconds * 1_000 <= longestWaitMs;
+        expect(yield* Fiber.join(early)).toEqual(
+          upTo(calls).map(() => (inTime ? "answered" : "turned-away")),
+        );
+        expect(yield* Fiber.join(late)).toEqual(upTo(calls).map(() => "answered"));
+        const starts = 1 + calls + (inTime ? calls : 0);
+        expect(started(app.events)).toHaveLength(starts);
+        expect(app.events.filter((event) => event === "confirmed").length).toBeLessThanOrEqual(
+          Math.floor(starts / startsPerConfirmation),
+        );
+      }),
+    { runs: 40 },
   ),
   "waiting-writes-share-a-notice": property(
     { calls: between(2, 40), cancelled: Schema.Array(between(1, 39)), erased: Schema.Boolean },

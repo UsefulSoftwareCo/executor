@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/webhook-retry.ts b/apps/hosted/cloud/src/implementation/webhook-retry.ts
+index fc5e8c27de..2feae1b7c1 100644
+--- a/apps/hosted/cloud/src/implementation/webhook-retry.ts
++++ b/apps/hosted/cloud/src/implementation/webhook-retry.ts
+@@ -141,7 +141,7 @@ export const heldUntilAnswered =
+         (held) =>
+           Effect.annotateCurrentSpan("executor.webhook.held", held).pipe(
+             Effect.andThen(
+-              held ? hold(Effect.raceFirst(Deferred.await(answered), placeEnds)) : Effect.void,
++              hold(Effect.raceFirst(Deferred.await(answered), placeEnds)),
+             ),
+             Effect.andThen(handler),
+           ),

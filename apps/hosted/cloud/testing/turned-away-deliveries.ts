@@ -2,7 +2,7 @@ import { RpcCallError } from "alchemy/Rpc";
 import { makeControlledClock, requestHeader } from "@executor-js/lab";
 import { SupervisorFailed } from "@executor-js/app-data/data-failure";
 import { defaultWebhookTransportLimits } from "apps/contracts";
-import { Clock, Context, Effect, Fiber, Schema, Tracer } from "effect";
+import { Clock, Context, Deferred, Effect, Exit, Fiber, Scheduler, Schema, Tracer } from "effect";
 import { HttpRouter, HttpServerRequest } from "effect/http";
 import { RuntimeProtocolFailed, WebhookFailed, webhookCallback } from "@executor-js/sdk/core";
 import { makeAppRunner } from "../../../../packages/sdk/src/implementation/app-runner.ts";
@@ -21,6 +21,7 @@ import {
   LastDeliveryTry,
   WaitingRoom,
   type RepeatedRequest,
+  heldUntilAnswered,
   lastTry,
   lateDeliveries,
   notStarted,
@@ -241,6 +242,56 @@ export const callbackAnswer = (received: boolean) => {
     "{}",
   );
 };
+
+export const heldDeliveries = (custom: WebhookRetryLimits = limits) =>
+  Effect.gen(function* () {
+    const scope = yield* Effect.scope;
+    const held: Array<"held" | "let go"> = [];
+    const { advance, clock } = yield* makeControlledClock(yield* Clock.currentTimeMillis);
+    const settle = Effect.repeat(Effect.yieldNow, { times: 20 });
+    const hold = heldUntilAnswered(
+      (work) =>
+        Effect.sync(() => held.push("held")).pipe(
+          Effect.andThen(work.pipe(Effect.andThen(Effect.sync(() => held.push("let go"))))),
+          Effect.forkIn(scope, { startImmediately: true }),
+          Effect.asVoid,
+        ),
+      custom,
+      new WaitingRoom(),
+    );
+    const start = (handler: Effect.Effect<string, string>, announced?: string) =>
+      hold(handler).pipe(
+        Effect.provideService(
+          HttpServerRequest.HttpServerRequest,
+          HttpServerRequest.fromWeb(
+            new Request(deliveryUrl, {
+              headers: announced === undefined ? {} : { "content-length": announced },
+            }),
+          ),
+        ),
+        Effect.provideService(Clock.Clock, clock),
+        Effect.forkIn(scope, { startImmediately: true }),
+      );
+    const cutOffAfter = (steps: number) =>
+      start(Effect.never, "1000").pipe(
+        Effect.provideService(Scheduler.MaxOpsBeforeYield, steps),
+        Effect.flatMap(Fiber.interrupt),
+        Effect.andThen(settle),
+      );
+    const deliver = (end: Exit.Exit<string, string>, announced?: string) =>
+      Effect.gen(function* () {
+        const ends = yield* Deferred.make<void>();
+        const handler = yield* start(Effect.andThen(Deferred.await(ends), end), announced);
+        yield* settle;
+        return Effect.gen(function* () {
+          yield* Deferred.succeed(ends, undefined);
+          const answer = yield* Fiber.await(handler);
+          yield* settle;
+          return answer;
+        });
+      });
+    return { held, deliver, cutOffAfter, advance };
+  });
 
 export const mostBytes = defaultWebhookTransportLimits.maxBodyBytes;
 export const deliveredApp = `app_${webhookId}`;

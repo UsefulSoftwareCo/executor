@@ -40,6 +40,23 @@ export default {
         "a delivery that may have reached the app, or that is not from GitHub, is never tried late",
       invariant: "cloud-late-deliveries-need-a-clear-refusal",
     },
+    "a-delivery-outlives-its-sender": {
+      title: "a delivery holds its request open until it is answered, however it ends",
+      invariant: "cloud-deliveries-outlive-their-sender",
+    },
+    "held-deliveries-stay-bounded": {
+      title:
+        "a burst holds no more requests open than the limit, and a delivery past it is answered all the same",
+      invariant: "cloud-held-deliveries-stay-bounded",
+    },
+    "a-delivery-cut-off-anywhere-keeps-no-place": {
+      title: "a delivery that is cut off while it takes its place gives the place back",
+      invariant: "cloud-held-deliveries-give-their-place-back",
+    },
+    "a-held-delivery-leaves-with-its-place": {
+      title: "a delivery that is still running when its place ends is no longer held",
+      invariant: "cloud-held-deliveries-leave-with-their-place",
+    },
     "late-deliveries-stay-bounded": {
       title: "a burst holds no more late deliveries than the limit",
       invariant: "cloud-late-deliveries-stay-bounded",
