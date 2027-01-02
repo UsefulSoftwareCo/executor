@@ -19,5 +19,10 @@ export default {
         "a list or object in a form field that declares application/json and no style is sent as its JSON text, a list of one number included",
       invariant: "openapi-json-form-field-sent-as-json",
     },
+    "file-lists-sent-as-files": {
+      title:
+        "each item of a list of files in a multipart form is sent as its own file, with the bytes its base64 stands for",
+      invariant: "openapi-form-file-list-sent-as-files",
+    },
   },
 } as const satisfies TestFile;

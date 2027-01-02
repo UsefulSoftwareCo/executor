@@ -32,6 +32,7 @@ import {
 import {
   decodeDefinition,
   documentObject,
+  isObject,
   openApiDocument,
   pointerToken,
   type OpenApiDocument,
@@ -818,22 +819,29 @@ export const compileOpenApiDocument = (
               if (kind === "multipart") {
                 const fields = { ...record(schema.properties ?? {}) };
                 const files: Record<string, JsonObject> = {};
+                const fileLists: string[] = [];
                 for (const [key, field] of Object.entries(fields)) {
                   const shape = document.resolve(record(field));
+                  const items = isObject(shape.items) ? document.resolve(shape.items) : undefined;
                   if (isOpenapiFileSchema(shape)) {
                     delete fields[key];
                     files[key] = binaryInput;
                     retainedFiles[key] = shape;
+                  } else if (items !== undefined && isOpenapiFileSchema(items)) {
+                    const { $ref: _ref, ...own } = record(field);
+                    fields[key] = { ...shape, ...own, items: {} };
+                    fileLists.push(key);
+                    retainedFiles[key] = { type: "array", items };
                   }
                 }
                 const form = schema;
                 const formAt = typeof declared.$ref === "string" ? declared.$ref : schemaAt;
                 inputSchema = (api) => {
                   const converted = api({ ...form, properties: fields }, formAt);
-                  return {
-                    ...converted,
-                    properties: { ...record(converted.properties ?? {}), ...files },
-                  };
+                  const properties = { ...record(converted.properties ?? {}), ...files };
+                  for (const key of fileLists)
+                    properties[key] = { ...record(properties[key]), items: binaryInput };
+                  return { ...converted, properties };
                 };
               }
               retainedContent[contentType] = {

@@ -23,7 +23,7 @@ function fail(code: TemplateError["code"], reason: string): never {
   throw new TemplateError({ code, reason });
 }
 
-const isObject = (value: unknown): value is JsonObject =>
+export const isObject = (value: unknown): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** One JSON Pointer reference token. */

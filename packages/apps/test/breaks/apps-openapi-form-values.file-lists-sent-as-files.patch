@@ -1,0 +1,11 @@
+diff --git a/packages/apps/src/implementation/openapi-request.ts b/packages/apps/src/implementation/openapi-request.ts
+--- a/packages/apps/src/implementation/openapi-request.ts
++++ b/packages/apps/src/implementation/openapi-request.ts
+@@ -326,7 +326,6 @@
+                     Array.isArray(value)
+                   ) {
+                     if (value.length === 0) delete fields[name];
+-                    else fields[name] = value.map(file);
+                   }
+                 }
+                 body = fields;

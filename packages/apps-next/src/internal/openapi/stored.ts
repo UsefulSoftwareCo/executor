@@ -498,7 +498,7 @@ const parsed = (text: string) =>
  * whatever is stored.
  */
 const CATALOG_LAYOUT =
-  "names resolved across every operation, relative servers against the document, operation revisions, schema-free summaries, callable operations, bodies left out of GET, 7";
+  "names resolved across every operation, relative servers against the document, operation revisions, schema-free summaries, callable operations, bodies left out of GET, 8";
 
 /** One load several requests wait on, run apart from all of them. */
 interface SharedLoad {

@@ -25,10 +25,14 @@ const text = Arbitrary.all({
   mixed: pieces(["a", "1.0", " ", '"', "{", "}", "[", "]", ":", ",", "null", "true", "&", "é"], 6),
 }).pipe(Arbitrary.map(({ numeric, digits, mixed }) => (numeric ? digits : mixed)));
 
+const files = Arbitrary.array(Arbitrary.array(between(0, 255), { maxLength: 8 }), { maxLength: 3 });
+const fileLists = ["binary", "media", "shared"] as const;
+
 const document = () => ({
   openapi: "3.1.0",
   info: { title: "Form values", version: "1" },
   servers: [{ url: origin }],
+  components: { schemas: { Upload: { type: "string", format: "binary" } } },
   paths: Object.fromEntries(
     media.map((type, index) => [
       `/forms/${index}`,
@@ -47,6 +51,9 @@ const document = () => ({
                     value: {},
                     json: {},
                     file: { type: "string", format: "binary" },
+                    binary: { type: "array", items: { type: "string", format: "binary" } },
+                    media: { type: "array", items: { contentMediaType: "image/png" } },
+                    shared: { type: "array", items: { $ref: "#/components/schemas/Upload" } },
                   },
                 },
                 encoding: { json: { contentType: "application/json" } },
@@ -171,6 +178,34 @@ tests(declarations, {
       runs: 50,
       setup: upstream,
       regressions: { "a list of one number": { form: 0, json: [1] } },
+    },
+  ),
+  "file-lists-sent-as-files": property(
+    { files, field: choose(fileLists) },
+    ({ files, field }, { setup }) =>
+      Effect.gen(function* () {
+        const received = yield* setup.send(media.indexOf("multipart/form-data"), {
+          [field]: files.map((bytes) => Buffer.from(bytes).toString("base64")),
+        });
+        const sent = yield* Effect.forEach(received ?? [], ([name, value]) =>
+          value instanceof Blob
+            ? Effect.map(
+                Effect.promise(() => value.bytes()),
+                (content) => [name, [...content]],
+              )
+            : Effect.succeed([name, value]),
+        );
+        expect(sent).toEqual(files.map((bytes) => [field, bytes]));
+      }),
+    {
+      seed,
+      runs: 100,
+      setup: upstream,
+      regressions: {
+        "no files": { files: [], field: "binary" },
+        "one file": { files: [[0, 255, 10]], field: "binary" },
+        "two files": { files: [[137, 80, 78, 71], [49]], field: "shared" },
+      },
     },
   ),
 });
