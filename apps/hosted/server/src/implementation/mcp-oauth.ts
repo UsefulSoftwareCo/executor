@@ -36,7 +36,11 @@ import {
   ConnectionNotFound,
   type ConnectionPolicy,
 } from "@executor-js/mcp-auth/connections";
-import { ConnectedAgent, ConnectedAgentNotFound } from "@executor-js/mcp-auth/agents";
+import {
+  AgentDisplayName,
+  ConnectedAgent,
+  ConnectedAgentNotFound,
+} from "@executor-js/mcp-auth/agents";
 import {
   OrganizationId,
   OrganizationMemberId,
@@ -197,7 +201,47 @@ export const mcpOAuthPlugins = (options: HostedOAuthOptions) => {
     });
   const hosted = {
     id: "executor-hosted-grants",
+    schema: {
+      mcpGrant: {
+        fields: { displayName: { type: "string", required: false } },
+      },
+    },
     endpoints: {
+      renameMcpAgent: createAuthEndpoint(
+        "/mcp/agents/rename",
+        {
+          method: "POST",
+          metadata: { SERVER_ONLY: true },
+          body: Schema.toStandardSchemaV1(
+            Schema.Struct({
+              userId: Schema.NonEmptyString,
+              resource: Schema.NonEmptyString,
+              id: GrantId,
+              displayName: AgentDisplayName,
+            }),
+          ),
+        },
+        (ctx) =>
+          runAuth(
+            Effect.gen(function* () {
+              const { userId, resource, id, displayName } = ctx.body;
+              const updated = yield* authCall(() =>
+                ctx.context.adapter.updateMany({
+                  model: "mcpGrant",
+                  where: [
+                    { field: "id", value: id },
+                    { field: "userId", value: userId },
+                    { field: "resource", value: resource },
+                    { field: "revoked", value: false },
+                  ],
+                  update: { displayName },
+                }),
+              );
+              if (updated !== 1) return yield* Effect.fail(new APIError("NOT_FOUND"));
+              return { id };
+            }),
+          ),
+      ),
       getMcpBrowserAccess: createAuthEndpoint(
         "/mcp/browser-access",
         {
@@ -262,6 +306,9 @@ export interface McpConnectionApi {
   readonly listMcpAgents: (input: {
     body: { userId: string; resource: string };
   }) => Promise<unknown>;
+  readonly renameMcpAgent: (input: {
+    body: { userId: string; resource: string; id: string; displayName: string | null };
+  }) => Promise<unknown>;
   readonly revokeMcpAgent: (input: {
     body: { userId: string; resource: string; id: string };
   }) => Promise<unknown>;
@@ -321,6 +368,18 @@ export const mcpConnectionStore = (
     agents: (owner) =>
       request((api) => api.listMcpAgents({ body: owner }), Schema.Array(ConnectedAgent)).pipe(
         Effect.mapError(unavailable),
+      ),
+    renameAgent: (owner, id, displayName) =>
+      request(
+        (api) => api.renameMcpAgent({ body: { ...owner, id, displayName } }),
+        Schema.Struct({ id: GrantId }),
+      ).pipe(
+        Effect.map((renamed) => renamed.id),
+        Effect.mapError((status) =>
+          status === 404
+            ? new ConnectedAgentNotFound({ agent: id })
+            : new AuthenticationUnavailable(),
+        ),
       ),
     revokeAgent: (owner, id) =>
       request(

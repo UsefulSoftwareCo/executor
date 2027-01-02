@@ -1,3 +1,4 @@
+import { withoutNul } from "@executor-js/sdk/contracts";
 import { ApiError } from "@executor-js/utils/api-error";
 import { Schema } from "effect";
 import { ConnectionName } from "./connection.ts";
@@ -16,7 +17,12 @@ export const ConnectedAgentAccess = Schema.Union([
 ]);
 export type ConnectedAgentAccess = typeof ConnectedAgentAccess.Type;
 
+export const AgentDisplayName = Schema.NullOr(
+  Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(120), withoutNul),
+);
+
 export const ConnectedAgent = Schema.Struct({
+  displayName: Schema.optionalKey(AgentDisplayName),
   id: GrantId,
   name: Schema.NullOr(Schema.String),
   icon: Schema.NullOr(Schema.String),

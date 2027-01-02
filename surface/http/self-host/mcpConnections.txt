@@ -1,4 +1,4 @@
-# The 6 typed endpoints of the mcpConnections API group served by the self-hosted server on its product host.
+# The 7 typed endpoints of the mcpConnections API group served by the self-hosted server on its product host.
 # Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
 # endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
 GET /api/organizations/:organization/mcp-agents  200 Success
@@ -18,6 +18,7 @@ GET /api/organizations/:organization/mcp-agents  200 application/json[].access|4
 GET /api/organizations/:organization/mcp-agents  200 application/json[].access|5.kind: "desktop"
 GET /api/organizations/:organization/mcp-agents  200 application/json[].access|5: closed object
 GET /api/organizations/:organization/mcp-agents  200 application/json[].connectedAt: string
+GET /api/organizations/:organization/mcp-agents  200 application/json[].displayName?: string (pattern "^\\S[\\s\\S]*\\S$|^\\S$|^$", minLength 1, maxLength 120) | null
 GET /api/organizations/:organization/mcp-agents  200 application/json[].icon: string | null
 GET /api/organizations/:organization/mcp-agents  200 application/json[].id: string (minLength 1)
 GET /api/organizations/:organization/mcp-agents  200 application/json[].lastActiveAt: string | null
@@ -195,6 +196,20 @@ POST /api/organizations/:organization/mcp-connections/:connection/revoke  error 
 POST /api/organizations/:organization/mcp-connections/:connection/revoke  error 503: AuthenticationUnavailable
 POST /api/organizations/:organization/mcp-connections/:connection/revoke  path connection: string (pattern "^[A-Za-z0-9_-]{1,64}$")
 POST /api/organizations/:organization/mcp-connections/:connection/revoke  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+PUT /api/organizations/:organization/mcp-agents/:agent/name  200 <No Content>
+PUT /api/organizations/:organization/mcp-agents/:agent/name  api middleware executor/RequestRejection
+PUT /api/organizations/:organization/mcp-agents/:agent/name  api middleware hosted/RequireBrowserSession
+PUT /api/organizations/:organization/mcp-agents/:agent/name  api middleware hosted/RequireOrganization
+PUT /api/organizations/:organization/mcp-agents/:agent/name  body application/json.displayName: string (pattern "^\\S[\\s\\S]*\\S$|^\\S$|^$", minLength 1, maxLength 120) | null
+PUT /api/organizations/:organization/mcp-agents/:agent/name  body application/json: closed object
+PUT /api/organizations/:organization/mcp-agents/:agent/name  endpoint mcpConnections.renameAgent
+PUT /api/organizations/:organization/mcp-agents/:agent/name  error 400: RequestInvalid
+PUT /api/organizations/:organization/mcp-agents/:agent/name  error 401: Unauthorized
+PUT /api/organizations/:organization/mcp-agents/:agent/name  error 403: Forbidden | OrganizationForbidden
+PUT /api/organizations/:organization/mcp-agents/:agent/name  error 404: ConnectedAgentNotFound
+PUT /api/organizations/:organization/mcp-agents/:agent/name  error 503: AuthenticationUnavailable
+PUT /api/organizations/:organization/mcp-agents/:agent/name  path agent: string (minLength 1)
+PUT /api/organizations/:organization/mcp-agents/:agent/name  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 PUT /api/organizations/:organization/mcp-connections/:connection  200 Success
 PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.createdAt: string
 PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.id: string (pattern "^[A-Za-z0-9_-]{1,64}$")

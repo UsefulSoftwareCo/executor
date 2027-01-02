@@ -880,6 +880,7 @@ hosted public.mcpConnection  index mcpConnection_pkey: CREATE UNIQUE INDEX "mcpC
 hosted public.mcpConnection  table
 hosted public.mcpGrant  column clientId: text not null
 hosted public.mcpGrant  column connection: text
+hosted public.mcpGrant  column displayName: text
 hosted public.mcpGrant  column id: text not null
 hosted public.mcpGrant  column mode: text
 hosted public.mcpGrant  column policy: text not null

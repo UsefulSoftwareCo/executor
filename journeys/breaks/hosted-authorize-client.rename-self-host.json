@@ -1,0 +1,4 @@
+{
+  "fails": "revoke",
+  "why": "If the revoke dialog only shows the program name, it no longer identifies the agent the person just renamed."
+}

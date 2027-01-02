@@ -14,7 +14,11 @@ import {
   ConnectionNotFound,
   ConnectionView,
 } from "@executor-js/mcp-auth/connections";
-import { ConnectedAgent, ConnectedAgentNotFound } from "@executor-js/mcp-auth/agents";
+import {
+  AgentDisplayName,
+  ConnectedAgent,
+  ConnectedAgentNotFound,
+} from "@executor-js/mcp-auth/agents";
 import { GrantId } from "@executor-js/mcp-auth";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
@@ -86,6 +90,16 @@ export const HostedMcpConnections = HttpApiGroup.make("mcpConnections")
       params: organization,
       success: Schema.Array(ConnectedAgent),
       error: errors,
+    })
+      .annotate(RequiredAction, "manage")
+      .middleware(RequireBrowserSession),
+  )
+  .add(
+    HttpApiEndpoint.put("renameAgent", `${agentsPath}/:agent/name`, {
+      params: { ...organization, agent: GrantId },
+      payload: Schema.Struct({ displayName: AgentDisplayName }),
+      success: Schema.Void,
+      error: [...errors, ConnectedAgentNotFound],
     })
       .annotate(RequiredAction, "manage")
       .middleware(RequireBrowserSession),

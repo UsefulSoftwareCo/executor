@@ -17,6 +17,7 @@ export const SecurityAuditAction = Schema.Literals([
   "oauth.consent",
   "provider_oauth_client.create",
   "provider_oauth_client.delete",
+  "mcp_agent.rename",
   "mcp_agent.revoke",
   "mcp_connection.revoke",
   "organization.delete",

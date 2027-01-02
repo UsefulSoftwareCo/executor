@@ -204,6 +204,7 @@ export const behaviorIds = [
   "connections.manage-connections/approval-permissions",
   "connections.manage-connections/choose-tools",
   "connections.manage-connections/create-connection",
+  "connections.manage-connections/rename-agent",
   "connections.manage-connections/revoke-agent",
   "connections.manage-connections/revoke-connection",
   "connections.manage-connections/run-on-shared-account",

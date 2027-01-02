@@ -158,6 +158,11 @@ export interface McpConnectionStore {
   readonly agents: (
     owner: ConnectionOwner,
   ) => Effect.Effect<readonly ConnectedAgent[], AuthenticationUnavailable>;
+  readonly renameAgent: (
+    owner: ConnectionOwner,
+    id: GrantId,
+    displayName: string | null,
+  ) => Effect.Effect<GrantId, ConnectedAgentNotFound | AuthenticationUnavailable>;
   readonly revokeAgent: (
     owner: ConnectionOwner,
     id: GrantId,

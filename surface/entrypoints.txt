@@ -327,6 +327,7 @@ http cloud POST /git/:owner/:repo/git-upload-pack  apps.source
 http cloud PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
 http cloud PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
 http cloud PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  automation.webhooks
+http cloud PUT /api/organizations/:organization/mcp-agents/:agent/name  connections.manage-connections
 http cloud PUT /api/organizations/:organization/mcp-connections/:connection  connections.manage-connections
 http local * /api/auth/*  connections.authorize-client
 http local * /api/webhooks/:appId/:subscriptionId  automation.webhooks
@@ -794,6 +795,7 @@ http self-host POST /git/:owner/:repo/git-upload-pack  apps.source
 http self-host PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
 http self-host PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
 http self-host PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  automation.webhooks
+http self-host PUT /api/organizations/:organization/mcp-agents/:agent/name  connections.manage-connections
 http self-host PUT /api/organizations/:organization/mcp-connections/:connection  connections.manage-connections
 ipc executor-app:call  desktop.installed-apps
 ipc executor-app:hello  desktop.installed-apps

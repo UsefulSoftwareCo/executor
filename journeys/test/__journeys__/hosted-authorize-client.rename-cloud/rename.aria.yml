@@ -1,0 +1,13 @@
+- dialog "Rename agent":
+  - heading "Rename agent" [level=2]
+  - paragraph:
+    - text: Journey agent · Every app · Last used
+    - time: <time>
+    - text: · Connected
+    - time: <time>
+  - text: Agent name
+  - button "Use original name"
+  - textbox "Agent name": Work laptop
+  - button "Cancel"
+  - button "Save name"
+  - button "Close"

@@ -221,6 +221,14 @@ export const hostedMcpConnectionHandlers = HttpApiBuilder.group(
           ),
         )
         .handle("agents", () => Effect.flatMap(owner, (current) => connections.agents(current)))
+        .handle("renameAgent", ({ params, payload }) =>
+          Effect.flatMap(owner, (current) =>
+            connections.renameAgent(current, params.agent, payload.displayName),
+          ).pipe(
+            audited("mcp_agent.rename", { kind: "mcp_agent", id: (renamed) => renamed }),
+            Effect.asVoid,
+          ),
+        )
         .handle("revokeAgent", ({ params }) =>
           Effect.flatMap(owner, (current) => connections.revokeAgent(current, params.agent)).pipe(
             audited("mcp_agent.revoke", { kind: "mcp_agent", id: (revoked) => revoked }),

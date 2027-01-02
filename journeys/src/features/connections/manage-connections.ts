@@ -5,7 +5,7 @@ export const feature: Feature = {
   id: "connections.manage-connections",
   title: "Connections",
   summary:
-    "Name the access an agent gets: which apps, which tools and events, and who can approve; see connected agents and revoke them.",
+    "Name the access an agent gets: which apps, which tools and events, and who can approve; see connected agents, rename them and revoke them.",
   reaches: [
     reach(
       "local-web",
@@ -29,6 +29,10 @@ export const feature: Feature = {
         orgApi("PUT", "/mcp-connections/:connection"),
         orgApi("POST", "/mcp-connections/:connection/revoke"),
       ],
+    ),
+    ...hosted(
+      ["Sidebar", "Connections", "Connected agents", "Rename"],
+      [orgApi("PUT", "/mcp-agents/:agent/name")],
     ),
     ...hosted(
       ["Sidebar", "Connections", "Connected agents", "Revoke agent"],
@@ -61,6 +65,14 @@ export const feature: Feature = {
       outcome: "works",
       observed: "Revoking a connection ends the access of every client using it.",
       proof: "The client's next request is refused and it must sign in again.",
+    },
+    {
+      id: "rename-agent",
+      outcome: "works",
+      observed: "Rename gives a connected agent a display name and keeps its program name visible.",
+      proof:
+        "After a reload, Revoke shows both names and the client still has access. Use original name clears the display name.",
+      surfaces: ["cloud-web", "self-host-web"],
     },
     {
       id: "revoke-agent",

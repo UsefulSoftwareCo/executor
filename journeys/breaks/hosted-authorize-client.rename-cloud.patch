@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/dashboard/connected-agents.tsx b/packages/ui/src/implementation/dashboard/connected-agents.tsx
+--- a/packages/ui/src/implementation/dashboard/connected-agents.tsx
++++ b/packages/ui/src/implementation/dashboard/connected-agents.tsx
+@@ -121,7 +121,7 @@
+         >
+           <DialogHeader className="text-left">
+             <DialogTitle className="pr-6 leading-snug wrap-anywhere">
+-              Revoke {revoking === undefined ? "" : displayName(revoking)}?
++              Revoke {revoking === undefined ? "" : agentName(revoking)}?
+             </DialogTitle>
+             {revoking && (
+               <AgentDetails

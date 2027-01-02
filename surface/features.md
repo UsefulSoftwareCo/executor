@@ -1617,7 +1617,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 ## connections.manage-connections
 
 - title: Connections
-- summary: Name the access an agent gets: which apps, which tools and events, and who can approve; see connected agents and revoke them.
+- summary: Name the access an agent gets: which apps, which tools and events, and who can approve; see connected agents, rename them and revoke them.
 - surfaces: `local-web`, `cloud-web`, `self-host-web`
 - reach `local-web` 1: Sidebar › Connections › New connection, or a connection
 - reach `local-web` 1 web-route: `/connections`
@@ -1633,9 +1633,11 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `cloud-web` 1 http: `POST /api/organizations/:organization/mcp-connections`
 - reach `cloud-web` 1 http: `POST /api/organizations/:organization/mcp-connections/:connection/revoke`
 - reach `cloud-web` 1 http: `PUT /api/organizations/:organization/mcp-connections/:connection`
-- reach `cloud-web` 2: Sidebar › Connections › Connected agents › Revoke agent
-- reach `cloud-web` 2 http: `GET /api/organizations/:organization/mcp-agents`
-- reach `cloud-web` 2 http: `POST /api/organizations/:organization/mcp-agents/:agent/revoke`
+- reach `cloud-web` 2: Sidebar › Connections › Connected agents › Rename
+- reach `cloud-web` 2 http: `PUT /api/organizations/:organization/mcp-agents/:agent/name`
+- reach `cloud-web` 3: Sidebar › Connections › Connected agents › Revoke agent
+- reach `cloud-web` 3 http: `GET /api/organizations/:organization/mcp-agents`
+- reach `cloud-web` 3 http: `POST /api/organizations/:organization/mcp-agents/:agent/revoke`
 - reach `self-host-web` 1: Sidebar › Connections › New connection, or a connection
 - reach `self-host-web` 1 web-route: `/org/$organizationSlug/connect`
 - reach `self-host-web` 1 web-route: `/org/$organizationSlug/connect/$connectionId`
@@ -1643,9 +1645,11 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-web` 1 http: `POST /api/organizations/:organization/mcp-connections`
 - reach `self-host-web` 1 http: `POST /api/organizations/:organization/mcp-connections/:connection/revoke`
 - reach `self-host-web` 1 http: `PUT /api/organizations/:organization/mcp-connections/:connection`
-- reach `self-host-web` 2: Sidebar › Connections › Connected agents › Revoke agent
-- reach `self-host-web` 2 http: `GET /api/organizations/:organization/mcp-agents`
-- reach `self-host-web` 2 http: `POST /api/organizations/:organization/mcp-agents/:agent/revoke`
+- reach `self-host-web` 2: Sidebar › Connections › Connected agents › Rename
+- reach `self-host-web` 2 http: `PUT /api/organizations/:organization/mcp-agents/:agent/name`
+- reach `self-host-web` 3: Sidebar › Connections › Connected agents › Revoke agent
+- reach `self-host-web` 3 http: `GET /api/organizations/:organization/mcp-agents`
+- reach `self-host-web` 3 http: `POST /api/organizations/:organization/mcp-agents/:agent/revoke`
 - behavior `create-connection` works: New connection with a name and Use selected apps creates a connection limited to those apps.
 - behavior `create-connection` proof: A client authorized with it finds tools only from the selected apps.
 - behavior `choose-tools` works: For each app, the connection can allow All tools, Read-only tools or Specific tools, and its events.
@@ -1654,6 +1658,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `approval-permissions` proof: A call needing approval is answered where the connection says.
 - behavior `revoke-connection` works: Revoking a connection ends the access of every client using it.
 - behavior `revoke-connection` proof: The client's next request is refused and it must sign in again.
+- behavior `rename-agent` works: Rename gives a connected agent a display name and keeps its program name visible.
+- behavior `rename-agent` proof: After a reload, Revoke shows both names and the client still has access. Use original name clears the display name.
+- behavior `rename-agent` only on: `cloud-web`, `self-host-web`
 - behavior `revoke-agent` works: Revoke agent under Connected agents signs that agent out.
 - behavior `revoke-agent` proof: The agent is no longer listed and its next request is refused.
 - behavior `revoke-agent` only on: `cloud-web`, `self-host-web`
