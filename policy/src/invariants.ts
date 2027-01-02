@@ -2881,6 +2881,13 @@ export const invariants = {
       "../testing/organization-app-data.ts",
     ],
   },
+  "finished-removal-outlives-an-update": {
+    file: "apps/hosted/cloud/test/woken-organization-removal.test.ts",
+    rule: "The run of an organization's removal sleeps for 25 hours after its last step and then cancels the billing once more. If Cloud was updated meanwhile, a removal that is already done goes straight on to that, whatever the setting says. A removal that isn't done, is gone or can't be read still has to list its apps first.",
+    whyNoSurface:
+      "The run wakes 25 hours after the removal, on a newer version, for an organization nobody can open any more. The test wakes the real run with the steps an earlier version had stored.",
+    imports: ["../testing/woken-organization-removal.ts"],
+  },
   "app-data-is-erased-only-where-chosen": {
     file: "apps/hosted/cloud/test/organization-app-data.test.ts",
     rule: "The setting decides whose app data is erased: nobody's, that of organizations that were kept for their owners first, or everybody's. While it says paused, a run stops before it ends or erases anything but the plan. App data is never erased for an organization whose removal hasn't started.",
