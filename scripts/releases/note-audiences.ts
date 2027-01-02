@@ -8,7 +8,9 @@ export const noteAudiences: ReadonlyArray<{
   readonly hash: string;
   readonly audience: readonly [NoteProduct, ...ReadonlyArray<NoteProduct>];
 }> = [
+  { hash: "caf3cd6715162dd6", audience: ["cloud", "self-host"] },
   { hash: "543a7d77f57f2d88", audience: ["local"] },
+  { hash: "7ced3b5f172b1250", audience: ["local"] },
   { hash: "5b06cb1791f8db06", audience: ["cloud", "self-host"] },
   { hash: "13a2567753a0e62e", audience: ["local"] },
   { hash: "3fbfbec806533436", audience: ["local"] },
@@ -36,6 +38,7 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "1071815c84f3a0db", audience: ["cloud", "self-host"] },
   { hash: "8cd64056d38f192d", audience: ["cloud", "local", "self-host"] },
   { hash: "c3f687aa706af026", audience: ["cloud", "local", "self-host"] },
+  { hash: "79e383ebd4f8ef5e", audience: ["local"] },
   { hash: "b1351d33fd9236de", audience: ["local"] },
   { hash: "e393b4780407fa27", audience: ["local"] },
   { hash: "075671771080f073", audience: ["local"] },
@@ -56,6 +59,7 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "a7111a34e60a4d61", audience: ["cloud"] },
   { hash: "db729314eefb75fc", audience: ["local"] },
   { hash: "ec1853008bb9d5b8", audience: ["cloud"] },
+  { hash: "7771930c882fddad", audience: ["local"] },
   { hash: "b6ff742ea584fd0d", audience: ["local"] },
   { hash: "89a35f2a70527dac", audience: ["cloud"] },
   { hash: "6a9e7c2904aaa556", audience: ["cloud"] },
@@ -119,11 +123,17 @@ export const noteAudiences: ReadonlyArray<{
   { hash: "91da12cb29b12896", audience: ["cloud"] },
   { hash: "a653f965270d63f9", audience: ["local"] },
   { hash: "d81a84127de8258c", audience: ["cloud", "self-host"] },
+  { hash: "5b493da89bbdce00", audience: ["cloud"] },
   { hash: "7cfd8d9c14adc1e0", audience: ["local"] },
   { hash: "ae2c570c39b39f07", audience: ["cloud"] },
   { hash: "35cdf55521411f04", audience: ["local"] },
   { hash: "c9a80cb9f53c8186", audience: ["self-host"] },
   { hash: "fe87c96607ca9d72", audience: ["cloud"] },
+  { hash: "af2ad96586b2c343", audience: ["cloud"] },
+  { hash: "c9cc3a90b9bfd133", audience: ["cloud"] },
+  { hash: "805c4d2f6a766714", audience: ["cloud"] },
+  { hash: "80d4596c304c6991", audience: ["cloud"] },
+  { hash: "f9b923584dadeb0c", audience: ["local", "self-host"] },
 ];
 
 export const noteAudience = (text: string): ReadonlyArray<NoteProduct> | undefined => {

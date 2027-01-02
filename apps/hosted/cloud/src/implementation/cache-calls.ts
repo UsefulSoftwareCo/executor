@@ -40,6 +40,7 @@ export const cacheCalls = <Stub>(open: () => Stub) => {
     });
   return {
     current: () => stub,
+    reopened: () => (stub = open()),
     send: <A, E, R>(
       operation: CacheCommand["operation"],
       call: (stub: Stub) => Effect.Effect<A, E, R>,

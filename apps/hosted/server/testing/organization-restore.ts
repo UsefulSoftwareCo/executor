@@ -113,7 +113,7 @@ export const dueHolds = withRemovals((sql) =>
       yield* sql`insert into hosted_organization_removal
         (organization_id, instance_id, status, started_at, erase_at)
         values (${id}, 'run', ${status}, now() - ${deleted}::interval, now() - ${due}::interval)`;
-    yield* eraseDueHolds(sql);
+    yield* eraseDueHolds(sql, 10);
     return yield* sql`select organization_id, status,
         instance_id = 'restartable-' || organization_id as restartable,
         status = 'erasing' and erase_at > now() - interval '30 seconds' as fresh
@@ -125,19 +125,32 @@ export const manyDueHolds = withRemovals((sql) =>
   Effect.gen(function* () {
     yield* sql`insert into hosted_organization_removal
         (organization_id, instance_id, status, started_at, erase_at)
-      select 'org_' || number, 'run', 'held', now() - interval '15 days', now() - interval '1 day'
+      select 'org_' || number, 'run', 'held', now() - interval '20 days',
+        now() - number * interval '1 minute'
+      from generate_series(1, 105) number`;
+    yield* sql`insert into member select 'due_' || number, 'org_' || number, 'usr_owner', 'owner'
       from generate_series(1, 105) number`;
     yield* sql`insert into hosted_organization_removal
         (organization_id, instance_id, status, started_at, erase_at)
       select 'org_by_hand_' || number, 'run', 'erasing', now() - interval '2 days', now()
-      from generate_series(1, 5) number`;
+      from generate_series(1, 4) number`;
     const erased = Effect.gen(function* () {
-      yield* eraseDueHolds(sql);
+      yield* eraseDueHolds(sql, 10);
       const rows = yield* sql`select 1 from hosted_organization_removal
         where status = 'erasing' and organization_id not like 'org_by_hand_%'`;
       return rows.length;
     });
+    const hourLater = sql`update hosted_organization_removal
+      set started_at = started_at - interval '61 minutes', erase_at = erase_at - interval '61 minutes'
+      where status = 'erasing' and organization_id not like 'org_by_hand_%'`;
     const first = yield* erased;
+    const longestOverdue = yield* sql`select organization_id from hosted_organization_removal
+      where status = 'erasing' and organization_id not like 'org_by_hand_%' order by organization_id`;
+    const sameHour = yield* erased;
+    yield* hourLater;
+    const nextHour = yield* erased;
+    for (let hour = 2; hour < 20; hour += 1) yield* Effect.andThen(hourLater, erased);
+    yield* hourLater;
     const sameDay = yield* erased;
     yield* sql`update hosted_organization_removal set started_at = started_at - interval '25 hours',
       erase_at = erase_at - interval '25 hours' where status = 'erasing'`;
@@ -148,7 +161,16 @@ export const manyDueHolds = withRemovals((sql) =>
     yield* finish("23 hours");
     const justFinished = yield* erased;
     yield* finish("25 hours");
-    return { first, sameDay, stillErasing, justFinished, dayAfter: yield* erased };
+    return {
+      first,
+      longestOverdue: longestOverdue.map((row) => row["organization_id"]),
+      sameHour,
+      nextHour,
+      sameDay,
+      stillErasing,
+      justFinished,
+      dayAfter: yield* erased,
+    };
   }),
 );
 

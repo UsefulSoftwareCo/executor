@@ -2,7 +2,7 @@ import type { BehaviorId, Blocked } from "../contracts/journey.ts";
 import type { Surface } from "../contracts/feature.ts";
 
 const selfHostImages =
-  "ci/src/contracts/gate-paths.ts (journeyPoolOf) sends every desktop journey to the desktop pool, and .github/workflows/proof.yml prepares the self-host images only for machines of the self-host pool, so a desktop journey cannot start a self-hosted server in the gate; needs the desktop pool to prepare those images for the journeys that sign in to self-host";
+  "a desktop journey runs in the desktop pool even when it signs in to self-host. The merge run pulls the images only when it also runs the self-host pool. A desktop-only run needs those images too";
 const notOnCloudYet = (journey: string) =>
   `On Cloud nothing is missing in the harness: a desktop journey that declares signsInTo: "cloud" gets Cloud started beside the desktop app, and the desktop driver signs in to it through the system browser. ${journey}`;
 const hostedBeside = (what: string) =>
@@ -40,7 +40,7 @@ const systemAudio = installedAppSeam(
   "needs an app fixture whose page asks for system audio (getDisplayMedia with audio) on a click, and a way to read what the page received; not written in this pass",
 );
 const macOnly =
-  "the operating system blocking a device is macOS's privacy permission (systemPreferences.askForMediaAccess); Linux has none to deny. Needs a macOS runner, which belongs in release verification, not the pull request gate";
+  "the operating system blocking a device is macOS's privacy permission (systemPreferences.askForMediaAccess); Linux has none to deny. Needs a macOS runner in release verification";
 const fromBrowser =
   "needs the browser journey to hand the Open in Executor link to the system: the browser driver aborts navigations to executor:// instead of passing them on, so the link must be read from the page and delivered with desktop.openLink; not written in this pass";
 const oauthReturn =
@@ -118,7 +118,7 @@ export const desktopBlocked: ReadonlyArray<Blocked> = [
     `${restartedWhileStarting(
       " (install, uninstall)",
       "installed-apps failed in 2 of 5 started runs in one measurement and 0 of 20 in two others",
-    )}. The map also asks that on macOS the installed app opens from Finder, which needs packaged Executor on a macOS runner with Gatekeeper enabled; that belongs in release verification, not the pull request gate`,
+    )}. The map also asks that on macOS the installed app opens from Finder, which needs packaged Executor on a macOS runner with Gatekeeper enabled; that belongs in release verification`,
     ["desktop.installed-apps/install-in-desktop"],
   ),
   ...at(
@@ -189,6 +189,6 @@ export const desktopBlocked: ReadonlyArray<Blocked> = [
   {
     behavior: "desktop.updates/manual-install-only",
     surface: "desktop",
-    seam: "only a packaged app that cannot update itself (the Linux .deb, isPackaged without APPIMAGE) offers Check for updates… and gets this answer; the gate drives the unpackaged app, where the item is absent. Belongs in release verification on the .deb",
+    seam: "only a packaged app that cannot update itself (the Linux .deb, isPackaged without APPIMAGE) offers Check for updates… and gets this answer; desktop journeys drive the unpackaged app, where the item is absent. Belongs in release verification on the .deb",
   },
 ];

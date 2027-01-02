@@ -34,6 +34,7 @@ import { localApi } from "./implementation/server.ts";
 import { lockDataDirectory, serviceProof, serviceVersion } from "./implementation/service-files.ts";
 import { closeStarted } from "./implementation/exit-line.ts";
 import { startupPhase } from "./implementation/startup-diagnostics.ts";
+import { refusedBeforeTheEnd } from "./implementation/unread-upload.ts";
 
 // external: Each detached shell leads a new session. Its one background reader belongs to that
 // private group, so even after exec or a helper exit the group number cannot be reused
@@ -146,7 +147,7 @@ export const listenLocal = (options: {
         if (at(request.url, serviceStopPath) && request.method === "POST") return yield* stop;
         const handler = yield* Ref.get(product);
         return Option.isSome(handler) ? yield* handler.value : unavailable();
-      }),
+      }).pipe(refusedBeforeTheEnd),
     ).pipe(Effect.provideService(HttpServer.HttpServer, server));
     return {
       id,

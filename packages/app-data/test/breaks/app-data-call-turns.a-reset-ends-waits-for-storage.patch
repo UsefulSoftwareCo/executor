@@ -1,0 +1,12 @@
+diff --git a/packages/app-data/src/cloudflare.ts b/packages/app-data/src/cloudflare.ts
+index 1bd1078d72..e9f40eecec 100644
+--- a/packages/app-data/src/cloudflare.ts
++++ b/packages/app-data/src/cloudflare.ts
+@@ -247,7 +247,6 @@ export const makeFacetSupervisor = (
+         reset = true;
+         turns.open();
+         Deferred.doneUnsafe(wake, Effect.void);
+-        for (const end of storageWaits) end();
+         state.waitUntil(
+           new Promise((resolve) => setTimeout(resolve, answersLeaveMs)).then(() =>
+             state.abort(cause instanceof Error ? cause.message : undefined),

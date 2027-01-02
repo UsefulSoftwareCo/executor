@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every fault of the counter is reported, so a counter that is down uses up the month's reports."
+}

@@ -4,6 +4,7 @@ import {
   AccountId,
   AccountScope,
   AppId,
+  AppUseRefused,
   StorageError,
   StorageHost,
   type Account,
@@ -238,7 +239,8 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
             (select count(*)::int from (${access}) access) as access,
             ${users} as accounts, ${linkRows} as "appLinks"`;
           const checked = (yield* Schema.decodeUnknownEffect(Schema.Array(AppRecheck))(rows))[0];
-          if (checked === undefined || checked.access !== 1) return yield* new StorageError();
+          if (checked === undefined) return yield* new StorageError();
+          if (checked.access !== 1) return yield* new AppUseRefused();
           return passedEvery(
             accounts,
             appUses,

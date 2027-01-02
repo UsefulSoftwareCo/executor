@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/webhook-retry.ts b/apps/hosted/cloud/src/implementation/webhook-retry.ts
+index fc5e8c27de..cbc3cd96c3 100644
+--- a/apps/hosted/cloud/src/implementation/webhook-retry.ts
++++ b/apps/hosted/cloud/src/implementation/webhook-retry.ts
+@@ -148,7 +148,7 @@ export const heldUntilAnswered =
+         () =>
+           Effect.suspend(() => {
+             room.leave(place);
+-            return Deferred.succeed(answered, undefined);
++            return Effect.void;
+           }),
+       );
+     });

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An app that could not provide its page would be answered as if it had none."
+}

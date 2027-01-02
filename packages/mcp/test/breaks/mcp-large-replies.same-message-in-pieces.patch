@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/large-replies.ts
++++ b/packages/mcp/src/implementation/large-replies.ts
+@@ -142,7 +142,7 @@
+ 
+ function* jsonTextPieces(value: unknown) {
+   yield '"';
+-  for (const piece of together(jsonPieces(value))) yield* escaped(piece);
++  yield* together(jsonPieces(value));
+   yield '"';
+ }
+ 

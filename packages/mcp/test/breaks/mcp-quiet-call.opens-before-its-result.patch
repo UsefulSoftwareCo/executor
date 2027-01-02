@@ -1,13 +1,19 @@
-diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
-index 2781a7d603..0013a6fb17 100644
 --- a/packages/mcp/src/implementation/server.ts
 +++ b/packages/mcp/src/implementation/server.ts
-@@ -611,7 +611,7 @@ const serveMcp = (options: McpOptions) =>
-               HttpServerRequest.HttpServerRequest,
+@@ -619,12 +619,10 @@
                prepared.request,
              );
--            const answered = prepared.callsTool ? openingWhileQuiet(served, prepared.ids) : served;
-+            const answered = served;
+             const inPiecesFrom = options.limits.results?.inPiecesFrom;
+-            const answered = prepared.callsTool
+-              ? openingWhileQuiet(
+-                  inPiecesFrom === undefined ? served : writtenInPieces(served, inPiecesFrom),
+-                  prepared.ids,
+-                )
+-              : served;
++            const answered =
++              prepared.callsTool && inPiecesFrom !== undefined
++                ? writtenInPieces(served, inPiecesFrom)
++                : served;
              return yield* prepared.listing === undefined
                ? answered
                : Effect.provideService(answered, CurrentCatalogListing, prepared.listing);

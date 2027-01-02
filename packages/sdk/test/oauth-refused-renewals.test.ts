@@ -4,22 +4,31 @@ import { Clock, Effect, Schema, Struct } from "effect";
 import {
   withOAuthCallbackHost,
   xTokenAddress,
+  currentCallback,
+  scopesSupported,
+  service,
   type OAuthCallbackHost,
+  type OAuthCallbackHostOptions,
 } from "../testing/oauth-callbacks.ts";
 import declarations from "./oauth-refused-renewals.verifies.ts";
-import { OAuthReconnectRequired } from "../src/contracts/oauth.ts";
+import { FirstPartyOAuthClient, OAuthReconnectRequired } from "../src/contracts/oauth.ts";
 import { AccountId } from "../src/contracts/shared.ts";
-import { resolve, type InvocationSnapshot } from "../src/implementation/tools.ts";
+import { certainFailures } from "../src/implementation/through-outage.ts";
+import { resolve, resolveForRun, type InvocationSnapshot } from "../src/implementation/tools.ts";
 
 interface TimedHost extends OAuthCallbackHost {
   readonly advance: ClockControl["advance"];
 }
-const timedHost = <A, E>(use: (host: TimedHost) => Effect.Effect<A, E>) =>
+const timedHost = <A, E>(
+  use: (host: TimedHost) => Effect.Effect<A, E>,
+  options?: OAuthCallbackHostOptions,
+) =>
   Effect.gen(function* () {
     const clock = yield* makeControlledClock(3_600_000);
-    return yield* withOAuthCallbackHost((host) => use({ ...host, advance: clock.advance })).pipe(
-      Effect.provideService(Clock.Clock, clock.clock),
-    );
+    return yield* withOAuthCallbackHost(
+      (host) => use({ ...host, advance: clock.advance }),
+      options,
+    ).pipe(Effect.provideService(Clock.Clock, clock.clock));
   });
 const owner = "organization:refused";
 const connected = (
@@ -63,6 +72,34 @@ const hourly = (host: TimedHost, account: string, hours: number, rejected = fals
   Effect.forEach(Array.from({ length: hours }), () =>
     Effect.andThen(host.advance("1 hour"), run(host, account, rejected)),
   );
+
+const workflowReads = (host: TimedHost, account: string) =>
+  Effect.forEach(["user", "app"] as const, (scope) =>
+    resolveForRun(
+      {
+        app: { id: "app_one", owner },
+        selections: [{ slot: "team", required: { scope }, accounts: [{ id: account }] }],
+      } as unknown as InvocationSnapshot,
+      (() => host.run(account)) as never,
+    ).pipe(
+      certainFailures,
+      Effect.match({
+        onSuccess: () => "ready",
+        onFailure: (error) =>
+          (error as { readonly _tag: string })._tag === "WorkflowFailure" ? "ended" : "may pass",
+      }),
+    ),
+  );
+
+const operator = Schema.decodeUnknownSync(FirstPartyOAuthClient)({
+  id: "service",
+  label: "Operator for Service",
+  server: { authorizationUrl: `${service}/authorize`, tokenUrl: `${service}/token` },
+  clientId: "operator-client",
+  tokenEndpointAuthMethod: "none",
+  defaultScopes: scopesSupported,
+  placement: { hosts: ["mcp.service.test"] },
+});
 
 const stillTried = { outcome: "OAuthRenewalFailed renewal_rejected", asked: 1 };
 
@@ -166,6 +203,67 @@ tests(declarations, {
         }),
       ),
     { runs: 1 },
+  ),
+  "workflows-wait-for-a-kept-sign-in": property(
+    { answer: Schema.Literals(["client rejected", "address missing", "token refused"]) },
+    ({ answer }) =>
+      timedHost((host) =>
+        Effect.gen(function* () {
+          if (answer === "token refused") host.server.advertise({ token: xTokenAddress });
+          const { account } = yield* connected(host);
+          host.server.answerRenewals(answer);
+          yield* hourly(host, account, 26);
+          expect((yield* run(host, account)).outcome).toContain("OAuthReconnectRequired");
+          expect(yield* workflowReads(host, account)).toEqual(["may pass", "may pass"]);
+          host.server.answerRenewals("sign-in ended");
+          yield* host.advance("6 hours");
+          expect(yield* workflowReads(host, account)).toEqual(["ended", "ended"]);
+          host.server.answerRenewals("accepted");
+          yield* host.advance("6 hours");
+          expect(yield* workflowReads(host, account)).toEqual(["ended", "ended"]);
+        }),
+      ),
+    {
+      runs: 1,
+      regressions: {
+        "client rejected": { answer: "client rejected" },
+        "address missing": { answer: "address missing" },
+        "token refused": { answer: "token refused" },
+      },
+    },
+  ),
+  "workflows-wait-for-a-missing-client": property(
+    { refreshes: Schema.Boolean },
+    ({ refreshes }) => {
+      const clients = [operator];
+      return timedHost(
+        (host) =>
+          Effect.gen(function* () {
+            host.server.addClient(operator.clientId, [currentCallback]);
+            const { account, client } = yield* connected(host);
+            expect(client).toBe(operator.clientId);
+            if (!refreshes)
+              yield* host.rewriteGrant(account, ({ refreshToken: _gone, ...kept }) => kept);
+            clients.length = 0;
+            yield* host.advance("2 hours");
+            expect((yield* run(host, account)).outcome).toBe("OAuthReconnectRequired");
+            const waits = refreshes ? "may pass" : "ended";
+            expect(yield* workflowReads(host, account)).toEqual([waits, waits]);
+            clients.push(operator);
+            expect((yield* run(host, account)).outcome).toBe(
+              refreshes ? "ready" : "OAuthReconnectRequired",
+            );
+          }),
+        { hosts: ["mcp.service.test"], firstPartyClients: clients },
+      );
+    },
+    {
+      runs: 1,
+      regressions: {
+        "can be renewed": { refreshes: true },
+        "cannot be renewed": { refreshes: false },
+      },
+    },
   ),
   "briefly-refused-token-recovers": property(
     {},

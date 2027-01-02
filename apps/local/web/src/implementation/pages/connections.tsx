@@ -37,13 +37,14 @@ function ConnectionLink({ connection, className, children }: ConnectionLinkProps
 
 const renderInstallation = (target: ConnectTarget) =>
   target.apps === undefined ? (
-    <McpInstallInstructions endpoint={target.url}>
+    <McpInstallInstructions endpoint={target.url} local>
       Executor keeps running in the background until you stop it. After you restart your computer,
       run <code>executor</code> or <code>executor service start</code> again.
     </McpInstallInstructions>
   ) : (
     <McpInstallInstructions
       endpoint={target.url}
+      local
       next="show me which apps and tools this connection can use"
     />
   );

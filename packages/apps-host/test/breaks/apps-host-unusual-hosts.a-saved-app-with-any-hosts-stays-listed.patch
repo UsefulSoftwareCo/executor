@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/contracts/provider.ts b/packages/sdk/src/contracts/provider.ts
+--- a/packages/sdk/src/contracts/provider.ts
++++ b/packages/sdk/src/contracts/provider.ts
+@@ -25,7 +25,7 @@ export const ProviderDefinition = Schema.Struct({
+    * Where the declaring app sends credentials. Not part of the identity; see grantedHosts. Which
+    * names an app may declare is decided when it is deployed, so a saved definition always reads.
+    */
+-  hosts: Schema.optionalKey(Schema.Array(Schema.String)),
++  hosts: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isPattern(/^[a-z0-9.:*-]*[a-z0-9]$/)))),
+ });
+ 
+ export type ProviderDefinition = typeof ProviderDefinition.Type;

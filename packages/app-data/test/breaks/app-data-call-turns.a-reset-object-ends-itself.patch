@@ -1,0 +1,13 @@
+diff --git a/packages/app-data/src/cloudflare.ts b/packages/app-data/src/cloudflare.ts
+index 1bd1078d72..5fb74283c9 100644
+--- a/packages/app-data/src/cloudflare.ts
++++ b/packages/app-data/src/cloudflare.ts
+@@ -72,7 +72,7 @@ const failed = (kind: DataFailure) => new SupervisorFailed({ reason: "storage",
+ const resetByCloudflare = (cause: unknown) =>
+   cause instanceof Error &&
+   Predicate.hasProperty(cause, "durableObjectReset") &&
+-  cause.durableObjectReset === true;
++  cause.durableObjectReset === false;
+ const socketFailed = () => failed("socket");
+ const facetFailed = (cause: unknown) =>
+   failed(

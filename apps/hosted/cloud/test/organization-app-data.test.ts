@@ -97,7 +97,7 @@ tests(declarations, {
           ["records", "erasing", null],
           ["held", "running", null],
           ["held", "held", "cancel-billing"],
-          ["all", "done", "remember-apps"],
+          ["all", "done", null],
           ["paused", "erasing", "remember-apps"],
           ["paused", "running", "remember-apps"],
         ] as const) {

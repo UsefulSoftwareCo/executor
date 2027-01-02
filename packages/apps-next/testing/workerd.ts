@@ -1,30 +1,25 @@
 /**
  * Run the stub host (`host.ts`) with one app in a real workerd, for a test: build both, start
- * workerd on a free port with durable storage in a temporary directory, and stop it after.
+ * workerd on a port it picks itself, with durable storage in a temporary directory, and stop it
+ * after.
  */
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
+import type { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { prepare } from "./prepare.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+// external: the package's own launcher script drops the descriptor workerd reports its port on.
+const workerd: { readonly default: string } = createRequire(import.meta.url)("workerd");
 
-const freePort = () =>
-  new Promise<number>((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() =>
-        typeof address === "object" && address !== null
-          ? resolve(address.port)
-          : reject(new Error("no port")),
-      );
-    });
-  });
+// external: workerd syncs its storage once for every write outside a transaction, and on a busy
+// disk one sync can take a tenth of a second. Linux has a memory filesystem here, where it is free.
+const storageRoot = process.platform === "linux" ? "/dev/shm" : tmpdir();
 
 export interface RunningHost {
   readonly url: string;
@@ -45,26 +40,24 @@ export const startHost = async (
   appDir: string,
   options: { readonly privateNetwork?: boolean } = {},
 ): Promise<RunningHost> => {
-  const dir = mkdtempSync(path.join(tmpdir(), "apps-next-stateless-"));
-  const port = await freePort();
-  const { config } = await prepare(dir, port, path.resolve(here, appDir), options.privateNetwork);
+  const dir = mkdtempSync(path.join(storageRoot, "apps-next-stateless-"));
+  const { config } = await prepare(dir, 0, path.resolve(here, appDir), options.privateNetwork);
   let output = "";
-  const child: ChildProcess = spawn(
-    path.resolve(here, "../node_modules/.bin/workerd"),
-    ["serve", config, "--experimental"],
-    { stdio: ["ignore", "pipe", "pipe"] },
-  );
+  const child = spawn(workerd.default, ["serve", config, "--experimental", "--control-fd=3"], {
+    stdio: ["ignore", "pipe", "pipe", "pipe"],
+  });
   child.stdout?.on("data", (chunk) => (output += String(chunk)));
   child.stderr?.on("data", (chunk) => (output += String(chunk)));
-  const url = `http://127.0.0.1:${port}`;
-  await new Promise<void>((resolve, reject) => {
-    const listening = () => {
-      if (output.includes("Listening on")) resolve();
-    };
-    child.stdout?.on("data", listening);
-    child.stderr?.on("data", listening);
-    child.once("exit", (code) => reject(new Error(`workerd exited (${code}):\n${output}`)));
+  const port = await new Promise<number>((resolve, reject) => {
+    createInterface({ input: child.stdio[3] as Readable }).once("line", (line) =>
+      resolve((JSON.parse(line) as { port: number }).port),
+    );
+    child.once("exit", (code) => {
+      rmSync(dir, { recursive: true, force: true });
+      reject(new Error(`workerd exited (${code}):\n${output}`));
+    });
   });
+  const url = `http://127.0.0.1:${port}`;
   const call = (route: string, init: RequestInit & { readonly user?: string } = {}) => {
     const headers = new Headers(init.headers);
     if (init.user !== undefined) headers.set("x-test-user", init.user);

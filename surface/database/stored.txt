@@ -593,7 +593,7 @@ record  ProviderDefinition  declared in packages/sdk/src/contracts/provider.ts
 record  ProviderDefinition  type: (typeof ProviderDefinition)["Type"]
 record  ProviderDefinition  value: Struct<{1}>
 record  ProviderDefinition  value{1}.auth: $Record<NonEmptyString, typeof DeclaredAuthMethod>
-record  ProviderDefinition  value{1}.hosts: optionalKey<$Array<Union<readonly [String, String]>>>
+record  ProviderDefinition  value{1}.hosts: optionalKey<$Array<String>>
 record  ProviderDefinition  value{1}.name: NonEmptyString
 record  RetainedVersion  const, type
 record  RetainedVersion  type: (typeof RetainedVersion)["Type"]

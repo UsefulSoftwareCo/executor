@@ -8,7 +8,7 @@ import {
   unlinkBoundMs,
   type Doorbell,
 } from "./account-events.ts";
-import { Effect, Redacted, Schema } from "effect";
+import { Effect, Redacted, Result as Read, Schema } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
 import { withoutCredentials } from "./credential-text.ts";
@@ -24,7 +24,7 @@ import {
   type Executor,
   type NewFormatAccounts,
   type OwnerId,
-  type ProviderDefinition,
+  ProviderDefinition,
 } from "@executor-js/sdk/core";
 import type {
   AccountCredential,
@@ -107,6 +107,17 @@ export const activeDescription = (
     (rows) =>
       rows[0] === undefined ? undefined : (json(rows[0]["description"]) as AppDescription),
   );
+
+export const unreadableProvider = (declaration: {
+  readonly name: string;
+  readonly provider?: Partial<AccountDeclaration["provider"]>;
+}) => {
+  const { checked: _checked, ...definition } = declaration.provider ?? {};
+  const read = Schema.decodeUnknownResult(ProviderDefinition)(definition);
+  return Read.isSuccess(read)
+    ? undefined
+    : `Account "${declaration.name}": Account provider "${definition.name ?? declaration.name}" has an invalid declaration: ${read.failure.message}`;
+};
 
 export const declarationOf = (description: AppDescription, name: string) =>
   description.accounts.find((account) => account.name === name);
@@ -605,6 +616,8 @@ export const makeBroker = (options: {
           "NotDeclared",
           `The app declares no ${ref.owner.kind} account "${ref.name}"`,
         );
+      const unreadable = unreadableProvider(declaration);
+      if (unreadable !== undefined) return failure("Unavailable", unreadable);
       const candidates =
         pinned === undefined
           ? undefined

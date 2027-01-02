@@ -1147,5 +1147,21 @@ export const makeEvents = (input: {
         }),
       ),
     ).pipe(Effect.map((row) => (row === null ? null : row.nextAt))),
+    lapsed: Effect.gen(function* () {
+      const time = new Date(yield* now);
+      const subscriptionIds = yield* ownedSubscriptions;
+      const row = yield* query(() =>
+        db.findFirst("eventSubscriptions", {
+          select: ["id"],
+          where: (b) =>
+            b.and(
+              b("status", "=", "active"),
+              b("expiresAt", "<=", time),
+              within(b as never, "id", subscriptionIds) as never,
+            ),
+        }),
+      );
+      return row !== null;
+    }),
   };
 };

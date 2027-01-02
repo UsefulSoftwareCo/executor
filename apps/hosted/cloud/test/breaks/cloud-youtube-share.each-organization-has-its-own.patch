@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/youtube-share.ts b/apps/hosted/cloud/src/implementation/youtube-share.ts
+index 382396f9ae..46685fa5dc 100644
+--- a/apps/hosted/cloud/src/implementation/youtube-share.ts
++++ b/apps/hosted/cloud/src/implementation/youtube-share.ts
+@@ -112,7 +112,7 @@ export const takeYouTubeShare = async (
+   try {
+     if (options.objects === undefined) throw new Error("The YouTube share is not bound");
+     const stub = options.objects.get(
+-      options.objects.idFromName(owner),
++      options.objects.idFromName(owner.split(":")[0] ?? owner),
+       options.locationHint === undefined ? {} : { locationHint: options.locationHint },
+     );
+     const { used, over } = await answerWithin(

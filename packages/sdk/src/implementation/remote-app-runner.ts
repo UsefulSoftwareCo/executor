@@ -1,7 +1,6 @@
 import { Cause, Data, Effect, Redacted, Schema } from "effect";
 import { withRemoteSpan } from "@executor-js/telemetry";
 import {
-  HostAccounts,
   WorkflowDuration,
   WorkflowFailure,
   WorkflowRpcResult,
@@ -23,7 +22,7 @@ import {
   type CachePrefetchEntry as CachePrefetchEntryType,
 } from "../contracts/cache-prefetch.ts";
 import { LoadedWorkerBuild } from "../contracts/worker-build.ts";
-import { WorkerInvocation } from "../contracts/workerd-host.ts";
+import { RunnerAccounts, WorkerInvocation } from "../contracts/workerd-host.ts";
 import {
   classify,
   failedFrom,
@@ -72,7 +71,7 @@ export const PackedAnswer = Schema.Struct({
 export const AnswerInParts = Schema.Struct({
   chars: Schema.Int,
   bytes: Schema.Int,
-  parts: Schema.Array(Schema.Uint8Array),
+  parts: Schema.mutable(Schema.Array(Schema.Uint8Array)),
 });
 export const RemoteAnswer = Schema.Union([Schema.String, PackedAnswer, AnswerInParts]);
 export type RemoteAnswer = typeof RemoteAnswer.Type;
@@ -307,8 +306,11 @@ const localCapabilities = (
             },
             resolve: () =>
               settle(() => workflow.context()).pipe(
-                Effect.flatMap(Schema.decodeUnknownEffect(HostAccounts)),
-                Effect.mapError(engine),
+                Effect.flatMap((accounts) =>
+                  Schema.decodeUnknownEffect(RunnerAccounts)(accounts).pipe(
+                    Effect.mapError(engine),
+                  ),
+                ),
                 Effect.map((accounts) => ({ accounts: Redacted.make(accounts) })),
               ),
             invoke: (input) => settle(() => workflow.invoke(input)),
@@ -436,15 +438,13 @@ export const answersKept = () => {
 
 const inPartsChars = 8_000_000;
 const invalidReply = () => new RuntimeProtocolFailed({ reason: "invalid-reply" });
-const readInParts = (parts: ReadonlyArray<Uint8Array>) =>
+const readInParts = (parts: Array<Uint8Array>) =>
   Effect.tryPromise({
-    try: () => {
-      const left = parts.values();
-      return parseJsonParts(async () => {
-        const { done, value } = left.next();
-        return done === true ? undefined : await Effect.runPromise(gunzipText(value));
-      });
-    },
+    try: () =>
+      parseJsonParts(async () => {
+        const part = parts.shift();
+        return part === undefined ? undefined : await Effect.runPromise(gunzipText(part));
+      }),
     catch: invalidReply,
   });
 

@@ -6,7 +6,7 @@ export default {
   tests: {
     "outline-matches-each-listing": {
       title:
-        "an outline of several apps lists for each one the first tools its own listing shows under the same grant, with their arguments",
+        "an outline of several apps lists for each one the first tools its own listing shows under the same grant, with their arguments, and the app's description only where it lists a tool",
       invariant: "tool-outline-matches-each-listing",
     },
   },

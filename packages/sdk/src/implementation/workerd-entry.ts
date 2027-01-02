@@ -68,6 +68,7 @@ import {
 } from "../contracts/runtime.ts";
 import {
   decodeWorkflowFailure,
+  stepFailure,
   workflowFailureDetail,
   workflowFailureMessage,
 } from "../contracts/workflow-errors.ts";
@@ -579,6 +580,7 @@ export class AppWorkflows extends WorkflowEntrypoint<Environment, { run: string 
                   nativeStep.do(name, options, () =>
                     Effect.runPromise(
                       work().pipe(
+                        Effect.mapError((error) => stepFailure(options, error)),
                         Effect.catch((error) =>
                           Effect.die(
                             error.retryable

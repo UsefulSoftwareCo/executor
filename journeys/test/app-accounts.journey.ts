@@ -1,10 +1,12 @@
 import { expect } from "@effect/vitest";
 import { Effect } from "effect";
 import { journey } from "../src/implementation/harness.ts";
-import { reconnect, unlink } from "../src/journeys/app-accounts.ts";
+import { changedElsewhere, reconnect, unlink } from "../src/journeys/app-accounts.ts";
 import { connectAccount } from "./support/accounts.ts";
+import { addDesk, connectDesk, deskAccount, linkElsewhere } from "./support/desk.ts";
 import { openAccounts, openAppTab } from "./support/dashboard.ts";
 import { connectVault, revokeAtService } from "./support/oauth.ts";
+import { addBlank } from "./support/notebook.ts";
 import { addVault } from "./support/vault.ts";
 import { addNotebook } from "./support/notebook.ts";
 
@@ -90,5 +92,44 @@ journey(reconnect, ({ cli, local, provider, web }) =>
     const restored = yield* web.checkpoint("restored");
     expect(restored).not.toContain("Credentials not working");
     expect(restored).toContain("Vault as admin Working");
+  }),
+);
+
+journey(changedElsewhere, ({ local, cli, web }) =>
+  Effect.gen(function* () {
+    const desk = yield* addDesk(cli);
+    yield* web.signIn(yield* local.signInLink);
+    yield* openAppTab(web, local, "Desk", "Accounts");
+    yield* connectDesk(web, "reader", "Garden");
+    yield* connectDesk(web, "reader", "Kitchen");
+    yield* linkElsewhere(cli, local, { app: desk.id, use: "writer", name: "Kitchen" });
+    yield* addBlank(cli, "Bell");
+    yield* web.act("see the app added after that", (page) =>
+      page
+        .getByRole("navigation", { name: "Main navigation" })
+        .getByRole("link", { name: "Apps 3" })
+        .waitFor(),
+    );
+    yield* web.checkpoint("linked");
+    yield* linkElsewhere(cli, local, { app: desk.id, use: "writer", name: "Garden" });
+    yield* web.act("see Garden linked to write", (page) =>
+      deskAccount(page, "writer").getByRole("button", { name: "Manage Garden" }).waitFor(),
+    );
+    yield* web.checkpoint("changed");
+    yield* web.act("open Desk's tools", (page) =>
+      page
+        .getByRole("navigation", { name: "App navigation" })
+        .getByRole("link", { name: "Tools" })
+        .click(),
+    );
+    yield* web.act("write a note", (page) =>
+      page.getByRole("textbox", { name: "Note" }).fill("Water the plants"),
+    );
+    yield* web.act("ask which desk writes", (page) =>
+      page.getByRole("button", { name: "Run tool" }).click(),
+    );
+    yield* web.act("see Garden write", (page) =>
+      page.getByRole("region", { name: "Tool result" }).getByText('"writes": "Garden"').waitFor(),
+    );
   }),
 );

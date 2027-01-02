@@ -5,8 +5,6 @@ export interface WebhookOverflowLimits {
   readonly perSecond: number;
   readonly atOnce: number;
   readonly backOffMs: ReadonlyArray<number>;
-  readonly askMs: number;
-  readonly saveMs: number;
   readonly replayMs: number;
   readonly countsMs: number;
 }
@@ -19,13 +17,11 @@ export const defaultWebhookOverflowLimits: WebhookOverflowLimits = {
   perSecond: 5,
   atOnce: 2,
   backOffMs: [10_000, 20_000, 40_000, 80_000, 120_000],
-  askMs: 1_000,
-  saveMs: 2_000,
   replayMs: 60_000,
   countsMs: 7 * 24 * hour,
 };
 
-export interface DeliveryName {
+interface DeliveryName {
   readonly id: string;
   readonly app: string;
   readonly subscription: string;
@@ -34,8 +30,7 @@ export interface DeliveryToSave extends DeliveryName {
   readonly sealed: Uint8Array;
 }
 
-export const saveOutcomes = ["saved", "already-saved", "full"] as const;
-export type SaveOutcome = (typeof saveOutcomes)[number];
+export type SaveOutcome = "saved" | "already-saved" | "full";
 
 export type ReplayOutcome =
   | { readonly kind: "answered"; readonly status: number }
@@ -54,4 +49,3 @@ export interface SavedDeliveries {
 
 export const savedDeliveriesPath = "/api/internal/saved-deliveries";
 export const replayOutcomeHeader = "x-executor-replay";
-export const webhookOverflowSetting = "EXECUTOR_WEBHOOK_OVERFLOW";

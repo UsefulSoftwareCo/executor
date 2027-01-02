@@ -1,5 +1,5 @@
 import { RequiredAction } from "./authorization.ts";
-import { Context, Effect, Schema } from "effect";
+import { Schema } from "effect";
 import { HttpApiGroup, HttpApiEndpoint } from "effect/http-api";
 import {
   AccountId,
@@ -22,19 +22,6 @@ import {
 const app = { organization: OrganizationReference, app: AppId };
 const target = { ...app, subscription: WebhookId };
 const source = { ...app, account: AccountId };
-const count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
-export const SavedDeliveries = Schema.Struct({
-  subscription: WebhookId,
-  waiting: count,
-  handled: count,
-  failed: count,
-  unclear: count,
-  expired: count,
-});
-export type SavedDeliveries = typeof SavedDeliveries.Type;
-export const SavedDeliveriesReader = Context.Reference<
-  (app: AppId) => Effect.Effect<ReadonlyArray<SavedDeliveries>>
->("hosted/SavedDeliveriesReader", { defaultValue: () => () => Effect.succeed([]) });
 const path = "/api/organizations/:organization/apps/:app";
 const errors = [...WebhookErrors, OrganizationForbidden] as const;
 export const HostedWebhooks = HttpApiGroup.make("webhooks")
@@ -70,13 +57,6 @@ export const HostedWebhooks = HttpApiGroup.make("webhooks")
     HttpApiEndpoint.get("list", `${path}/webhooks`, {
       params: app,
       success: Schema.Array(WebhookSubscription),
-      error: errors,
-    }).annotate(RequiredAction, "read"),
-  )
-  .add(
-    HttpApiEndpoint.get("savedDeliveries", `${path}/webhook-saved-deliveries`, {
-      params: app,
-      success: Schema.Array(SavedDeliveries),
       error: errors,
     }).annotate(RequiredAction, "read"),
   )

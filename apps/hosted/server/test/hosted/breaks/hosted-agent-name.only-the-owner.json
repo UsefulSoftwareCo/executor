@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If saving a name clears the field, the next list no longer shows the name its owner saved."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Cleaning up after journeys would also remove images under names that no journeys run makes, such as those of the hosted tests or of a registry."
+}

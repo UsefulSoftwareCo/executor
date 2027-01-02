@@ -1,11 +1,11 @@
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect } from "effect";
 import type { TestProject } from "vitest/node";
 import { installEgressGuard } from "../implementation/egress.ts";
 import { writeEmptyCluster } from "../implementation/empty-database.ts";
 import { createLocalTemplate } from "../implementation/in-process-local.ts";
-import { makeRunCopy, startClearing } from "../implementation/run-copies.ts";
+import { makeRunCopy, removeRunCopy, startClearing } from "../implementation/run-copies.ts";
 import { t0FromSeed } from "../contracts/run.ts";
 
 export default async function setup(project: TestProject) {
@@ -29,7 +29,7 @@ export default async function setup(project: TestProject) {
     ["empty database cluster", cluster],
   ] as const)
     if (prepared.status === "rejected") {
-      await rm(run, { recursive: true, force: true });
+      await removeRunCopy(run);
       throw new Error(`The run's ${name} could not be made`, { cause: prepared.reason });
     }
   const violations = egress.take();
@@ -39,5 +39,5 @@ export default async function setup(project: TestProject) {
     );
   project.provide("labTemplate", template);
   project.provide("labEmptyCluster", emptyCluster);
-  return () => rm(run, { recursive: true, force: true });
+  return () => removeRunCopy(run);
 }

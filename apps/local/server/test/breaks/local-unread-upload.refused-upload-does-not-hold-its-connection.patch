@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/contracts/server.ts b/apps/local/server/src/contracts/server.ts
+--- a/apps/local/server/src/contracts/server.ts
++++ b/apps/local/server/src/contracts/server.ts
+@@ -5,7 +5,7 @@
+ import type { HttpPlatform, HttpRouter, HttpServerResponse } from "effect/http";
+ 
+ export const unreadUploadLimits = {
+-  time: Duration.millis(500),
++  time: Duration.minutes(5),
+   size: ByteSize.mebibytes(64),
+ } as const;
+ 

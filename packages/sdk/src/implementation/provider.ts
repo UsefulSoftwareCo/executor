@@ -2,7 +2,8 @@ import { Effect, Redacted, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { Digest } from "effect/crypto";
 import { Hex } from "effect/encoding";
-import { type HostAccount, withoutHelp } from "apps/contracts";
+import { withoutHelp } from "apps/contracts";
+import type { RunnerAccount } from "../contracts/workerd-host.ts";
 import { AccountFieldsInvalid } from "../contracts/account.ts";
 import type {
   FirstPartyOAuthClient,
@@ -40,7 +41,11 @@ export const identifyProvider = (definition: ProviderDefinition, crypto: HostCry
       Digest.sha256,
       new TextEncoder().encode(canonical(content)),
     );
-    return { id: ProviderId.make(`prv_${Hex.encode(hash)}`), definition: parsed, shared };
+    const read: ProviderDefinition =
+      parsed.hosts === undefined
+        ? parsed
+        : { ...parsed, hosts: parsed.hosts.map((host) => host.toLowerCase()) };
+    return { id: ProviderId.make(`prv_${Hex.encode(hash)}`), definition: read, shared };
   });
 
 export const grantedHosts = (
@@ -106,11 +111,11 @@ export interface AccountCredential {
 }
 
 export const invocationAccount = (
-  account: Pick<StoredAccount, "id" | "method" | "allowedHosts">,
+  account: Pick<StoredAccount, "id" | "owner" | "method" | "allowedHosts">,
   definition: ProviderDefinition,
   credential: AccountCredential,
   clients: ReadonlyMap<string, FirstPartyOAuthClient>,
-): HostAccount => {
+): RunnerAccount => {
   const bound = {
     id: account.id,
     method: account.method,
@@ -123,6 +128,7 @@ export const invocationAccount = (
     ...bound,
     provider: managedDefinition(definition, account, clients.get(credential.firstParty)),
     managed: true,
+    owner: account.owner,
   };
 };
 

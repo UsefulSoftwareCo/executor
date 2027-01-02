@@ -79,7 +79,13 @@ import {
 } from "../contracts/shared.ts";
 import type { Account } from "../contracts/account.ts";
 import { OAuthReconnectRequired } from "../contracts/oauth.ts";
-import { GrantReadAhead, type GrantRow, type makeOAuth } from "./oauth.ts";
+import {
+  GrantReadAhead,
+  type GrantRow,
+  keepingSignIn,
+  type makeOAuth,
+  signInKept,
+} from "./oauth.ts";
 import {
   AppEvaluationFailed,
   type AppFailure,
@@ -487,13 +493,16 @@ const appAccountReconnect =
     const requirement = used === undefined || used.user ? undefined : used.appUses[0];
     return requirement === undefined
       ? error
-      : new OAuthReconnectRequired({
-          account: error.account,
-          ...(error.reason === undefined ? {} : { reason: error.reason }),
-          ...(error.refused === undefined ? {} : { refused: error.refused }),
-          ...(error.cause === undefined ? {} : { cause: error.cause }),
-          appRequirement: requirement,
-        });
+      : keepingSignIn(
+          new OAuthReconnectRequired({
+            account: error.account,
+            ...(error.reason === undefined ? {} : { reason: error.reason }),
+            ...(error.refused === undefined ? {} : { refused: error.refused }),
+            ...(error.cause === undefined ? {} : { cause: error.cause }),
+            appRequirement: requirement,
+          }),
+          signInKept(error),
+        );
   };
 
 export const reconnectReported = (state: Effect.Success<ReturnType<typeof snapshot>>) =>
@@ -507,6 +516,11 @@ export const resolve = (
   resolveFor(state, resolveAccount, "run", ahead).pipe(
     Effect.catchTag("AccountUseRefused", () => Effect.fail(new StorageError())),
   );
+
+export const resolveForRun = (
+  state: Effect.Success<ReturnType<typeof snapshot>>,
+  resolveAccount: ReturnType<typeof makeOAuth>["resolveSelected"],
+) => resolveFor(state, resolveAccount, "run");
 
 export const resolveRemoval = (
   state: Effect.Success<ReturnType<typeof snapshot>>,
@@ -1227,9 +1241,10 @@ export const makeTools = (
         Effect.gen(function* () {
           const actor = yield* CurrentActor;
           const result = yield* Effect.exit(
-            lifecycle
-              .appResolving(app, accounts, appUses)
-              .pipe(Effect.withSpan("sdk.accounts.recheck")),
+            lifecycle.appResolving(app, accounts, appUses).pipe(
+              Effect.catchTag("AppUseRefused", () => Effect.fail(new StorageError())),
+              Effect.withSpan("sdk.accounts.recheck"),
+            ),
           );
           slots.recheck = { actor, result };
         }),

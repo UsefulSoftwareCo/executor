@@ -312,7 +312,9 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
                     app.slug === input.slug &&
                     app.tools.some((tool) => tool.ui.resourceUri === input.uri),
                 );
-                return permitted ? yield* native.readPage(input) : undefined;
+                return permitted
+                  ? yield* native.readPage(input)
+                  : ({ missing: "not-found" } as const);
               }),
             served: Effect.gen(function* () {
               const policy = yield* authority;

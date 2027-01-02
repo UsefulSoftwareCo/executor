@@ -1,0 +1,11 @@
+- dialog "Revoke Journey agent?":
+  - heading "Revoke Journey agent?" [level=2]
+  - paragraph:
+    - text: Every app · Last used
+    - time: <time>
+    - text: · Connected
+    - time: <time>
+  - paragraph: This agent loses access immediately. To use Executor again, it must sign in and be approved again.
+  - button "Cancel"
+  - button "Revoke agent"
+  - button "Close"

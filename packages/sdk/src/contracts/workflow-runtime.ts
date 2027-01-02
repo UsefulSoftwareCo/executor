@@ -49,19 +49,29 @@ const WorkflowSeedFields = Schema.Struct({
 });
 export const WorkflowSeed = WorkflowSeedFields.pipe(withLegacyKeys({ version: "deployment" }));
 export type WorkflowSeed = typeof WorkflowSeed.Type;
+/** A run's selected accounts and controls. */
+export type WorkflowRunContext = HostContext & {
+  readonly hostApi: HostApiCheck | undefined;
+  readonly database: boolean;
+};
 /** Background execution uses host-only capabilities, outside the public HTTP/Promise facade. */
 export const WorkflowHost = Symbol("executor.WorkflowHost");
 /** Execution callbacks acquire fresh account/storage authority on every step. */
 export interface WorkflowHost {
   /** Read retained state without reopening accounts or consulting the backend. */
   readonly get: (run: WorkflowRunId) => Effect.Effect<WorkflowRun, WorkflowFailure>;
-  readonly seed: (run: WorkflowRunId) => Effect.Effect<WorkflowSeed, WorkflowFailure>;
-  readonly context: (
+  /**
+   * What a run needs before its code starts. Reading it is tried again for about half a minute
+   * unless the answer is certain: a sign-in that has ended, a missing account or a refused use.
+   */
+  readonly open: (
     run: WorkflowRunId,
   ) => Effect.Effect<
-    HostContext & { readonly hostApi: HostApiCheck | undefined; readonly database: boolean },
+    { readonly seed: WorkflowSeed; readonly context: WorkflowRunContext },
     WorkflowFailure
   >;
+  /** A step's fresh accounts, read once: a failure that may pass is the step's retries' to repeat. */
+  readonly context: (run: WorkflowRunId) => Effect.Effect<WorkflowRunContext, WorkflowFailure>;
   readonly invoke: (
     run: WorkflowRunId,
     input: {

@@ -65,8 +65,8 @@
     "why": "About 46 KB from changes merged since the last record: about 20 KB in the SDK, 9 KB in the MCP package, 6 KB in the Cloud app and 3 KB in the hosted server"
   },
   "mcp-server-apps": {
-    "bytes": 2991183,
-    "staticBytes": 2854601,
-    "why": "About 50 KB from changes merged since the last record, then 2.3 KB for showing the real input types of each account of an app"
+    "bytes": 3006605,
+    "staticBytes": 2870022,
+    "why": "About 13 KB from changes merged since the last record, mostly in the MCP package, then about 2 KB for writing large replies in pieces while the client takes them, so that a result of about 29 MB no longer ends its session's server"
   }
 }

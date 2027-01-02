@@ -324,11 +324,6 @@ GET /api/organizations/:organization/apps/:app/webhook-definitions  endpoint web
 GET /api/organizations/:organization/apps/:app/webhook-definitions  organization API key: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/webhook-definitions  router middleware layers 7
 GET /api/organizations/:organization/apps/:app/webhook-definitions  signed-in member: admitted 404 AppNotFound
-GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  anonymous: rejected 401 Unauthorized
-GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  endpoint webhooks.savedDeliveries
-GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  organization API key: admitted 404 AppNotFound
-GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  router middleware layers 7
-GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  signed-in member: admitted 404 AppNotFound
 GET /api/organizations/:organization/apps/:app/webhook-sources  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/apps/:app/webhook-sources  endpoint webhooks.sources
 GET /api/organizations/:organization/apps/:app/webhook-sources  organization API key: admitted 404 AppNotFound
@@ -701,6 +696,9 @@ PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:accou
 PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  anonymous: rejected 403 Forbidden
 PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  endpoint webhooks.configureSource
 PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  router middleware layers 7
+PUT /api/organizations/:organization/mcp-agents/:agent/name  anonymous: rejected 403 Forbidden
+PUT /api/organizations/:organization/mcp-agents/:agent/name  endpoint mcpConnections.renameAgent
+PUT /api/organizations/:organization/mcp-agents/:agent/name  router middleware layers 7
 PUT /api/organizations/:organization/mcp-connections/:connection  anonymous: rejected 403 Forbidden
 PUT /api/organizations/:organization/mcp-connections/:connection  endpoint mcpConnections.update
 PUT /api/organizations/:organization/mcp-connections/:connection  router middleware layers 7

@@ -1,13 +1,12 @@
 diff --git a/lab/src/contracts/run-image.ts b/lab/src/contracts/run-image.ts
-index d71b3a5c1..91d972e41 100644
 --- a/lab/src/contracts/run-image.ts
 +++ b/lab/src/contracts/run-image.ts
-@@ -9,7 +9,7 @@ const runImage = /^executor-lab-selfhost:run-(\d{13})-[0-9a-f]{16}$/u;
+@@ -15,7 +15,7 @@
  
  // external: the name carries the run's start, because Docker gives an image built from its cache the creation time of the cached layers.
- export const runImageName = (startedMs: number) =>
--  `${runImageRepository}:run-${startedMs}-${randomBytes(8).toString("hex")}`;
-+  `${runImageRepository}:run-${startedMs}-${"0".repeat(16)}`;
+ export const runImageName = (repository: RunImageRepository, startedMs: number) =>
+-  `${repository}:run-${startedMs}-${randomBytes(8).toString("hex")}`;
++  `${repository}:run-${startedMs}-${"0".repeat(16)}`;
  
  export const runImageLabels = (name: string) => ({ [runImageLabel]: name });
  

@@ -53,7 +53,11 @@ import {
   connectionGrantPlaceholder,
   connectionGrantPolicy,
 } from "../contracts/connection.ts";
-import { ConnectedAgent, type ConnectedAgentAccess } from "../contracts/agents.ts";
+import {
+  AgentDisplayName,
+  ConnectedAgent,
+  type ConnectedAgentAccess,
+} from "../contracts/agents.ts";
 import { parseUrl } from "@executor-js/utils/url";
 
 export type { OAuthResourceSeedContext } from "@better-auth/oauth-provider";
@@ -69,6 +73,10 @@ const Record = Schema.Struct({
   connection: Schema.optionalKey(Schema.NullOr(ConnectionId)),
   mode: Schema.optionalKey(Schema.NullOr(ApprovalMode)),
   toolMode: Schema.optionalKey(Schema.NullOr(ToolMode)),
+});
+const ListedGrant = Schema.Struct({
+  ...Record.fields,
+  displayName: Schema.optionalKey(AgentDisplayName),
 });
 const ConnectionRecord = Schema.Struct({
   id: ConnectionId,
@@ -942,7 +950,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
           ],
           limit: everyRow,
         }),
-      ).pipe(Effect.flatMap((rows) => parse(Schema.Array(Record), rows)));
+      ).pipe(Effect.flatMap((rows) => parse(Schema.Array(ListedGrant), rows)));
       if (grants.length === 0) return [];
       const consents = yield* authCall(() =>
         ctx.context.adapter.findMany({
@@ -1075,6 +1083,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
               ConnectedAgent.make({
                 id: grant.id,
                 name: clientOf.get(grant.clientId)?.name ?? null,
+                ...(grant.displayName == null ? {} : { displayName: grant.displayName }),
                 icon: clientOf.get(grant.clientId)?.icon ?? null,
                 connectedAt: consent.createdAt.toISOString(),
                 lastActiveAt: latest[0]?.createdAt.toISOString() ?? null,

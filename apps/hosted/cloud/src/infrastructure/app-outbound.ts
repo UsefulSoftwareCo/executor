@@ -1,7 +1,7 @@
 import * as Cloudflare from "alchemy/Cloudflare";
 import { AlchemyContext } from "alchemy/AlchemyContext";
 import { Random } from "alchemy";
-import { Cause, Effect, Redacted, Schema } from "effect";
+import { Cause, Effect, Option, Redacted, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { recordRoute } from "@executor-js/telemetry";
 import type { Fetcher } from "@cloudflare/workers-types";
@@ -11,6 +11,7 @@ import {
   HostApiCheck,
   outboundGroupHeader,
   remoteSessionKey,
+  type SharedClientRequest,
 } from "@executor-js/sdk/workerd";
 import { type AppEgressFailed, answerFor, egressFailure } from "../implementation/app-egress.ts";
 import { type RelayObjects, relayed, relayScript } from "../implementation/app-outbound-relay.ts";
@@ -20,6 +21,19 @@ import {
   type Transport,
   withoutGroup,
 } from "../implementation/app-outbound-routes.ts";
+import {
+  shareReports,
+  takeYouTubeShare,
+  type YouTubeShareCounted,
+  type YouTubeShareObjects,
+  youTubeShareScript,
+} from "../implementation/youtube-share.ts";
+import {
+  YouTubeShareMode,
+  youTubeShareChoice,
+  youTubeShareSetting,
+} from "../contracts/youtube-share.ts";
+import { doLocationHintFromEnv } from "./location-hint.ts";
 import { cloudSentry, reportCloudFailure } from "../implementation/error-reporting.ts";
 import { platformObservability } from "./telemetry.ts";
 
@@ -52,8 +66,22 @@ export const AppOutboundRelay = Effect.gen(function* () {
   });
 });
 
+export const YouTubeShare = Effect.gen(function* () {
+  if (globalThis.__ALCHEMY_RUNTIME__) return yield* Cloudflare.Worker.ref("YouTubeShare");
+  return yield* Cloudflare.Worker("YouTubeShare", {
+    workersDev: false,
+    compatibility: { date: "2026-09-08" },
+    script: youTubeShareScript,
+    env: { YouTubeShare: Cloudflare.DurableObject("YouTubeShare") },
+    ...(yield* platformObservability),
+  });
+});
+
 export const appOutboundBindings = Effect.gen(function* () {
-  return { APPS_PRIVATE_FETCH: (yield* AlchemyContext).dev };
+  return {
+    APPS_PRIVATE_FETCH: (yield* AlchemyContext).dev,
+    [youTubeShareSetting]: yield* youTubeShareChoice,
+  };
 });
 
 const OutboundProps = Schema.Struct({
@@ -80,6 +108,16 @@ const NativeRelayObjects = Schema.declare(
     typeof value.get === "function",
 );
 
+const NativeShareObjects = Schema.declare(
+  (value): value is YouTubeShareObjects =>
+    typeof value === "object" &&
+    value !== null &&
+    "idFromName" in value &&
+    typeof value.idFromName === "function" &&
+    "get" in value &&
+    typeof value.get === "function",
+);
+
 const routes = appOutboundRoutes();
 
 const credentialKeyId = "AppCredentialKey";
@@ -93,6 +131,7 @@ const Exports = Schema.Struct({
 export const appCredentialOutbound = Effect.gen(function* () {
   const network = yield* AppOutbound;
   const relay = yield* AppOutboundRelay;
+  const share = yield* YouTubeShare;
   const worker = yield* Cloudflare.Worker;
   yield* worker.bind`${network}`({
     bindings: [{ type: "service", name: "AppOutbound", service: network.workerName }],
@@ -104,6 +143,16 @@ export const appCredentialOutbound = Effect.gen(function* () {
         name: "AppOutboundRelay",
         className: "AppOutboundRelay",
         scriptName: relay.workerName,
+      },
+    ],
+  });
+  yield* worker.bind`${share}`({
+    bindings: [
+      {
+        type: "durable_object_namespace",
+        name: "YouTubeShare",
+        className: "YouTubeShare",
+        scriptName: share.workerName,
       },
     ],
   });
@@ -146,6 +195,9 @@ export const appCredentialOutbound = Effect.gen(function* () {
   const reportErrors = yield* cloudSentry;
   const report = (failure: AppEgressFailed) =>
     reportCloudFailure(Cause.fail(failure)).pipe(reportErrors, Effect.scoped);
+  const reportUncounted = shareReports((error) =>
+    Effect.runPromise(report(egressFailure("share", error))),
+  );
   const loopback = Effect.promise(() => import("cloudflare:workers")).pipe(
     Effect.flatMap((module) => Schema.decodeUnknownEffect(Exports)(module)),
     Effect.map(({ exports }) => exports),
@@ -155,6 +207,11 @@ export const appCredentialOutbound = Effect.gen(function* () {
     | {
         readonly transport: Transport;
         readonly privateFetch: boolean;
+        readonly share: {
+          readonly mode: YouTubeShareMode;
+          readonly objects: YouTubeShareObjects | undefined;
+          readonly locationHint: string | undefined;
+        };
       }
     | undefined;
   const resolveBindings = Effect.suspend(() => {
@@ -175,6 +232,16 @@ export const appCredentialOutbound = Effect.gen(function* () {
           relay: (slot, request) => relayed(relay, slot, request),
         },
         privateFetch,
+        share: {
+          mode: Option.getOrElse(
+            Schema.decodeUnknownOption(YouTubeShareMode)(environment[youTubeShareSetting]),
+            () => "off" as const,
+          ),
+          objects: Option.getOrUndefined(
+            Schema.decodeUnknownOption(NativeShareObjects)(environment.YouTubeShare),
+          ),
+          locationHint: doLocationHintFromEnv(environment)?.locationHint,
+        },
       };
       return cachedBindings;
     });
@@ -214,10 +281,32 @@ export const appCredentialOutbound = Effect.gen(function* () {
           return yield* Effect.die("App request is not a Request");
         const group = received.headers.get(outboundGroupHeader);
         const source = group === null ? received : withoutGroup(received);
-        const { transport, privateFetch } = yield* resolveBindings;
+        const { transport, privateFetch, share } = yield* resolveBindings;
         const sent: Array<Sent> = [];
-        const send = (request: Request) =>
-          routes.send(group, request, transport, sent, (ended) => execution.raw.waitUntil(ended));
+        const keepAlive = (ended: Promise<unknown>) => execution.raw.waitUntil(ended);
+        let counted: YouTubeShareCounted | undefined;
+        const send = (request: Request, shared: SharedClientRequest | undefined) =>
+          routes.send(
+            group,
+            request,
+            transport,
+            sent,
+            keepAlive,
+            shared === undefined
+              ? undefined
+              : () =>
+                  takeYouTubeShare(shared, {
+                    ...share,
+                    now: Date.now(),
+                    record: (share) => {
+                      counted = {
+                        ...share,
+                        ...(shared.owner === undefined ? {} : { organization: shared.owner }),
+                      };
+                    },
+                    uncounted: (error) => keepAlive(reportUncounted(error, Date.now())),
+                  }),
+          );
         const sealing = yield* key;
         let unsent: AppEgressFailed | undefined;
         let challengeOmitted: number | undefined;
@@ -236,8 +325,8 @@ export const appCredentialOutbound = Effect.gen(function* () {
                 selfOrigin: undefined,
                 privateOrigins: [],
               },
-              send: (request) =>
-                send(request).catch((error: unknown) => {
+              send: (request, shared) =>
+                send(request, shared).catch((error: unknown) => {
                   if (!source.signal.aborted) unsent = egressFailure("send", error);
                   throw error;
                 }),
@@ -255,6 +344,15 @@ export const appCredentialOutbound = Effect.gen(function* () {
           yield* Effect.annotateCurrentSpan(
             "executor.outbound.challenge_characters_omitted",
             challengeOmitted,
+          );
+        if (counted !== undefined)
+          yield* Effect.annotateCurrentSpan(
+            Object.fromEntries(
+              Object.entries(counted).map(([name, value]) => [
+                `executor.youtube_share.${name}`,
+                value,
+              ]),
+            ),
           );
         if (unsent !== undefined) yield* report(unsent);
         // external: workerd keeps Response.webSocket only on the native Response. fromWeb's raw option passes through just the body.

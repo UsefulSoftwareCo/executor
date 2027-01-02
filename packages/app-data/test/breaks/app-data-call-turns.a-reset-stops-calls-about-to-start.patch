@@ -1,0 +1,12 @@
+diff --git a/packages/app-data/src/cloudflare.ts b/packages/app-data/src/cloudflare.ts
+index 1bd1078d72..1078fd3168 100644
+--- a/packages/app-data/src/cloudflare.ts
++++ b/packages/app-data/src/cloudflare.ts
+@@ -522,7 +522,6 @@ export const makeFacetSupervisor = (
+               leases === undefined ? Promise.resolve() : Effect.runPromise(leases.close);
+             const call = yield* Effect.acquireRelease(
+               Effect.suspend(() => {
+-                if (reset) return Effect.ensuring(tooLate, Effect.promise(closeLeases));
+                 const id = invocation.id;
+                 const result = new Promise((resolve) => {
+                   resolve(

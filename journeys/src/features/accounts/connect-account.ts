@@ -89,6 +89,14 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "new-format-lists-hosts",
+      outcome: "works",
+      observed:
+        "For an app built with apps 2 or later, the form says below the fields that the app can read these values and send them anywhere, and names the hosts the app lists for the connection, if it lists any.",
+      proof: "The hosts are those the app's version declares for the service.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
       id: "name-account",
       outcome: "works",
       observed: "After connecting, Name this account lets you give the account a label.",

@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A saved delivery would be tied to its app only, so it could be replayed to another webhook of that app."
-}

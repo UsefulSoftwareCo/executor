@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/tool-surface.ts
++++ b/packages/mcp/src/implementation/tool-surface.ts
+@@ -252,7 +252,7 @@
+               {
+                 tools: tools[index] ?? [],
+                 more: page.unlisted?.[index] ?? 0,
+-                description: page.appDescriptions?.[index] ?? "",
++                description: "",
+               },
+             ] as const,
+         );

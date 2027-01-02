@@ -16,6 +16,7 @@ import {
 } from "effect";
 import { Hex } from "effect/encoding";
 import { openingWhileQuiet, withKeepAlive } from "./keep-alive.ts";
+import { writtenInPieces } from "./large-replies.ts";
 import { holdingUntilSent } from "./result-turns.ts";
 import { McpProtocol, McpServer } from "effect/ai";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -629,7 +630,13 @@ const serveMcp = (options: McpOptions) =>
               HttpServerRequest.HttpServerRequest,
               prepared.request,
             );
-            const answered = prepared.callsTool ? openingWhileQuiet(served, prepared.ids) : served;
+            const inPiecesFrom = options.limits.results?.inPiecesFrom;
+            const answered = prepared.callsTool
+              ? openingWhileQuiet(
+                  inPiecesFrom === undefined ? served : writtenInPieces(served, inPiecesFrom),
+                  prepared.ids,
+                )
+              : served;
             return yield* prepared.listing === undefined
               ? answered
               : Effect.provideService(answered, CurrentCatalogListing, prepared.listing);

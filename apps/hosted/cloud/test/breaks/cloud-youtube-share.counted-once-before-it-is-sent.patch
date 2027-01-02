@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/app-outbound-routes.ts b/apps/hosted/cloud/src/implementation/app-outbound-routes.ts
+index 9f953f74af..461cbf70d9 100644
+--- a/apps/hosted/cloud/src/implementation/app-outbound-routes.ts
++++ b/apps/hosted/cloud/src/implementation/app-outbound-routes.ts
+@@ -206,6 +206,7 @@ export const appOutboundRoutes = (abandonAfter = cancelledFor) => {
+       withhold?: () => Promise<Response | undefined>,
+     ): Promise<Response> => {
+       const answer = async () => {
++        await withhold?.();
+         const taken = await take(name, !request.headers.has("upgrade"), request.signal);
+         const record: Sent = { route: taken.route, wait_ms: Math.round(taken.waited) };
+         sent.push(record);

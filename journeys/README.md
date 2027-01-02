@@ -21,7 +21,7 @@ tests in each package's `test/` run it inside the test (see [policy](../policy/R
 
 ## A journey is a declaration and a body
 
-The **declaration** is typed data the checks and the gate's planner read without running
+The **declaration** is typed data the checks and `bun run ci gate-plan` read without running
 anything. The shortest is in `journeys/src/journeys/rotate-api-key.ts`; one with checkpoints is
 in `journeys/src/journeys/rename-app.ts`. Its fields:
 

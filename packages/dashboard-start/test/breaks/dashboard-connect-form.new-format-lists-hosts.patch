@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/dashboard/account-form.tsx b/packages/ui/src/implementation/dashboard/account-form.tsx
+--- a/packages/ui/src/implementation/dashboard/account-form.tsx
++++ b/packages/ui/src/implementation/dashboard/account-form.tsx
+@@ -325,7 +325,7 @@ function ListedAccess({
+       className="text-xs leading-relaxed text-muted-foreground"
+       data-credential-access="readable"
+     >
+-      {hosts.length === 0 ? (
++      {hosts.length >= 0 ? (
+         reads
+       ) : (
+         <CredentialHosts hosts={hosts} lead={`${reads} It lists`} tail=" for this connection" />

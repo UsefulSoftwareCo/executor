@@ -37,13 +37,18 @@ tests(declarations, {
     () =>
       Effect.gen(function* () {
         for (const [asked, stopped, held] of [
-          [{ mode: "all", due: 8 }, false, 1],
-          [{ mode: "all", due: 9 }, true, 12],
-          [{ mode: "held", due: 9 }, true, 12],
-          [{ mode: "all", begun: 9 }, true, 3],
-          [{ mode: "all", due: 9, releasedUpTo: 11 }, false, 1],
-          [{ mode: "all", due: 10, releasedUpTo: 11 }, true, 13],
-          [{ mode: "records", due: 9 }, false, 1],
+          [{ mode: "all", due: 3 }, false, 1],
+          [{ mode: "all", due: 49 }, false, 47],
+          [{ mode: "all", due: 50 }, true, 53],
+          [{ mode: "held", due: 50 }, true, 53],
+          [{ mode: "all", begun: 8 }, false, 1],
+          [{ mode: "all", begun: 9 }, false, 2],
+          [{ mode: "all", begun: 6, due: 7 }, false, 6],
+          [{ mode: "all", begun: 10 }, true, 3],
+          [{ mode: "all", begun: 10, releasedUpTo: 12 }, false, 1],
+          [{ mode: "all", due: 50, releasedUpTo: 51 }, false, 48],
+          [{ mode: "all", due: 51, releasedUpTo: 51 }, true, 54],
+          [{ mode: "records", due: 50 }, false, 48],
         ] as const) {
           const after = yield* afterTheJob(asked);
           expect({ asked, stopped: after.stopped, held: after.held.length }).toEqual({

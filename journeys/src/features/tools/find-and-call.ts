@@ -76,6 +76,15 @@ export const feature: Feature = {
       surfaces: ["mcp", "cli"],
     },
     {
+      id: "per-app-tool-description",
+      outcome: "works",
+      observed:
+        "With one tool per app, that tool's description includes the first line of the app's description before its operations. That is the author's, or the connected service's own when the author wrote none. An app with neither keeps the operations-only text.",
+      proof:
+        "An app whose root router describes the library lists that sentence on its MCP tool, an app that only connects an API lists the API document's own first line, and an app with no description lists only its name and operations.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "search-pages",
       outcome: "works",
       observed:
@@ -208,6 +217,22 @@ export const feature: Feature = {
         "search reports apps that cannot list tools right now, such as one whose account needs reconnecting.",
       proof:
         "The app's tools are absent, and a failed OpenAPI download identifies the source origin and HTTP status when available.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "app-page-shown",
+      outcome: "works",
+      observed: "A chat that shows a tool's page reads it from the app through Executor.",
+      proof: "The read returns the page the app gave, under the address Executor listed.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "app-page-missing",
+      outcome: "fails",
+      observed:
+        "When a chat can't get an app's page, the error says whether the page is not there or the app could not provide it.",
+      proof:
+        "A page the app doesn't have is not found, and a page the app fails to give names the app as the cause. A failure of Executor's own blames neither.",
       surfaces: ["mcp"],
     },
     {

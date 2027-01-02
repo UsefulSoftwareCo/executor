@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A call that got past the first look would start in an object that ends a moment later, and a delivery that has started is never tried again."
+}

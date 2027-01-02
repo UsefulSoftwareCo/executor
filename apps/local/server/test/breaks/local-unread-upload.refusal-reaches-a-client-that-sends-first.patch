@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/node.ts b/apps/local/server/src/node.ts
+--- a/apps/local/server/src/node.ts
++++ b/apps/local/server/src/node.ts
+@@ -147,7 +147,7 @@
+         if (at(request.url, serviceStopPath) && request.method === "POST") return yield* stop;
+         const handler = yield* Ref.get(product);
+         return Option.isSome(handler) ? yield* handler.value : unavailable();
+-      }).pipe(refusedBeforeTheEnd),
++      }),
+     ).pipe(Effect.provideService(HttpServer.HttpServer, server));
+     return {
+       id,

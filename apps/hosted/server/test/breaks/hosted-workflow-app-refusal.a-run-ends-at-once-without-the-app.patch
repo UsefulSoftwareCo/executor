@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/resource-lifecycle.ts b/apps/hosted/server/src/implementation/resource-lifecycle.ts
+--- a/apps/hosted/server/src/implementation/resource-lifecycle.ts
++++ b/apps/hosted/server/src/implementation/resource-lifecycle.ts
+@@ -240,7 +240,7 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
+             ${users} as accounts, ${linkRows} as "appLinks"`;
+           const checked = (yield* Schema.decodeUnknownEffect(Schema.Array(AppRecheck))(rows))[0];
+           if (checked === undefined) return yield* new StorageError();
+-          if (checked.access !== 1) return yield* new AppUseRefused();
++          if (checked.access !== 1) return yield* new StorageError();
+           return passedEvery(
+             accounts,
+             appUses,

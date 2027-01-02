@@ -9,7 +9,7 @@ import { retain } from "alchemy/RemovalPolicy";
 import { Stage } from "alchemy/Stage";
 import * as Telemetry from "alchemy/Telemetry";
 import { Config, Effect, Layer, Option, Redacted, Schema } from "effect";
-import { testStage } from "./stage.ts";
+import { productionStage, testStage } from "./stage.ts";
 import { InvocationTelemetry } from "./invocation-telemetry.ts";
 import { sqlTracing } from "../implementation/sql-tracing.ts";
 import { workerRelease } from "./release.ts";
@@ -38,6 +38,7 @@ export const telemetryExport = Effect.gen(function* () {
   return telemetry === "export";
 }).pipe(Effect.orDie);
 
+const detailRetentionDays = 180;
 const securityRetentionDays = 400;
 
 const unsizedLoss = 100;
@@ -50,9 +51,14 @@ export const telemetryResources = Effect.gen(function* () {
     id: string,
     name: string,
     kind: "otel:traces:v1" | "otel:logs:v1" | "otel:metrics:v1",
-  ) => Axiom.Dataset(id, { name, kind }).pipe(adopt(shared), retain());
-  const traces = yield* dataset("TelemetryTraces", names.traces, "otel:traces:v1");
-  const logs = yield* dataset("TelemetryLogs", names.logs, "otel:logs:v1");
+    retention: Pick<Axiom.DatasetProps, "retentionDays" | "useRetentionPeriod"> = {},
+  ) => Axiom.Dataset(id, { name, kind, ...retention }).pipe(adopt(shared), retain());
+  const detail =
+    stage === productionStage
+      ? { retentionDays: detailRetentionDays, useRetentionPeriod: true }
+      : {};
+  const traces = yield* dataset("TelemetryTraces", names.traces, "otel:traces:v1", detail);
+  const logs = yield* dataset("TelemetryLogs", names.logs, "otel:logs:v1", detail);
   yield* dataset("TelemetryMetrics", names.metrics, "otel:metrics:v1");
   const monitors: ReadonlyArray<{
     readonly id: string;

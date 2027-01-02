@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a removal that is already done were refused here, a run that began on an older version would stop before its second billing check, and a plan bought in a late checkout would stay."
+}

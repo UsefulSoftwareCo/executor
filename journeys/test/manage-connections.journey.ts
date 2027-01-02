@@ -35,6 +35,18 @@ journey(create, ({ local, cli, web }) =>
     yield* web.act("see it reaches only Notebook", (page) =>
       page.getByText("This URL only reaches Notebook.").waitFor(),
     );
+    yield* web.act("choose Muse", (page) => page.getByRole("button", { name: "Muse" }).click());
+    yield* web.act("see Muse's steps", (page) =>
+      page.getByRole("article", { name: "Muse setup" }).waitFor(),
+    );
+    const muse = yield* web.read("read Muse's steps for this connection", (page) =>
+      page.getByRole("article", { name: "Muse setup" }).textContent(),
+    );
+    expect(muse).toContain("Create a Custom Connector named Executor for this remote MCP server:");
+    expect(muse).toMatch(/mcp\?connection=[0-9a-f-]+/u);
+    expect(muse).toContain("Click Connect in Muse and sign in to Executor, then approve.");
+    expect(muse).not.toContain("Choose your team");
+    expect(muse).not.toContain("Under Access");
   }),
 );
 

@@ -109,11 +109,30 @@ export const notesSession = (
       },
       {},
     );
-    const ask = (method: string, params: unknown) =>
-      send(1, method, params, {
-        "mcp-session-id": session,
-        "mcp-protocol-version": protocol,
-      });
+    const ask = (method: string, params: object) =>
+      protocol >= "2026-07-28"
+        ? send(
+            1,
+            method,
+            {
+              ...params,
+              _meta: {
+                "io.modelcontextprotocol/protocolVersion": protocol,
+                "io.modelcontextprotocol/clientCapabilities": {},
+                "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+              },
+            },
+            {
+              "mcp-protocol-version": protocol,
+              "mcp-method": method,
+              ...("uri" in params ? { "mcp-name": String(params.uri) } : {}),
+              ...("name" in params ? { "mcp-name": String(params.name) } : {}),
+            },
+          )
+        : send(1, method, params, {
+            "mcp-session-id": session,
+            "mcp-protocol-version": protocol,
+          });
     return {
       http: host.http,
       programs: host.programs,

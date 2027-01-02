@@ -143,6 +143,23 @@ const agentIn = (
       for (const atom of lists) refresh(atom);
     },
   );
+export const renameMcpAgentAtom = Atom.family((organization: OrganizationReference) =>
+  Atom.family((agent: GrantId) =>
+    HostedClient.runtime.fn((displayName: string | null, get) =>
+      Effect.gen(function* () {
+        const client = yield* HostedClient;
+        yield* client.mcpConnections.renameAgent({
+          params: { organization, agent },
+          payload: { displayName },
+        });
+        acknowledge(get, mcpAgentsAtom(organization), (current) =>
+          current.map((item) => (item.id === agent ? { ...item, displayName } : item)),
+        );
+      }),
+    ),
+  ),
+);
+
 export const revokeMcpAgentAtom = Atom.family((organization: OrganizationReference) =>
   HostedClient.runtime.fn((agent: GrantId, get) =>
     Effect.flatMap(HostedClient, (client) =>

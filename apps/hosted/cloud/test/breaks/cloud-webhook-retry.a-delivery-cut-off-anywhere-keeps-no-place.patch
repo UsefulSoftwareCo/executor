@@ -1,0 +1,16 @@
+diff --git a/apps/hosted/cloud/src/implementation/webhook-retry.ts b/apps/hosted/cloud/src/implementation/webhook-retry.ts
+index fc5e8c27de..3825befd83 100644
+--- a/apps/hosted/cloud/src/implementation/webhook-retry.ts
++++ b/apps/hosted/cloud/src/implementation/webhook-retry.ts
+@@ -136,8 +136,10 @@ export const heldUntilAnswered =
+       const most = { places: limits.maxHeld, chars: limits.maxHeldChars };
+       const answered = yield* Deferred.make<void>();
+       const placeEnds = Effect.sleep(limits.heldEndsMs);
++      const entered = room.enter(now, place, most);
++      yield* Effect.annotateCurrentSpan("executor.webhook.room", entered);
+       return yield* Effect.acquireUseRelease(
+-        Effect.sync(() => room.enter(now, place, most)),
++        Effect.succeed(entered),
+         (held) =>
+           Effect.annotateCurrentSpan("executor.webhook.held", held).pipe(
+             Effect.andThen(

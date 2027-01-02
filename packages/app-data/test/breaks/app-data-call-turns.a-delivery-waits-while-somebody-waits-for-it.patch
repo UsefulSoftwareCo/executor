@@ -1,0 +1,15 @@
+diff --git a/packages/app-data/src/cloudflare.ts b/packages/app-data/src/cloudflare.ts
+index 5def181709..d49cb49503 100644
+--- a/packages/app-data/src/cloudflare.ts
++++ b/packages/app-data/src/cloudflare.ts
+@@ -501,10 +501,6 @@ export const makeFacetSupervisor = (
+             refusable ? Effect.catch(step, () => refused(reset ? "ending" : "storage")) : step;
+           const tooLate = beforeStart(Effect.fail(failed("storage")));
+           if (reset) return yield* tooLate;
+-          if (refusable && (yield* Clock.currentTimeMillis) - arrivedAt > longestWaitMs) {
+-            place.passUnused();
+-            return yield* refused("late");
+-          }
+           yield* Effect.acquireRelease(
+             Effect.sync(() => {
+               inFacet += 1;

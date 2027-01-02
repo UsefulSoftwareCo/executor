@@ -1,9 +1,8 @@
 # Surface snapshots
 
 Everything in this directory is generated: it records, as plain text, what the product offers the
-outside world, so a change to any of it shows up as a diff in review and in the proof page's
-contract diff. Do not edit these files by hand. This file is copied from
-`ci/src/implementation/surface/surface-readme.md` by `bun run surface`.
+outside world, so a change to any of it shows up as a diff in review. Do not edit these files by hand.
+This file is copied from `ci/src/implementation/surface/surface-readme.md` by `bun run surface`.
 
 | Files                                                                               | What they record                                                                                                               | Written by                               |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
@@ -15,8 +14,8 @@ contract diff. Do not edit these files by hand. This file is copied from
 | `surface/features.md`                                                               | the feature map as text                                                                                                        | `bun run features` and `bun run surface` |
 | `surface/journeys.md`                                                               | each behavior on each surface: its journey, its block, or neither                                                              | `bun run features` and `bun run surface` |
 
-`bun run surface` starts the products with no network to read what they serve, so on a shared host
-run it through `bun run remote` and bring the files back with `--back surface`.
+`bun run surface` starts the products with no network to read what they serve. Run it directly.
+Heavy runs go through the job queue on our own machines.
 `bun run surface:check` (a step of `bun run check`) fails when a snapshot differs from what the code
 serves, or when an entrypoint is served and claimed by no feature (see
 [the feature map](../journeys/src/features/README.md#entrypoints)). After regenerating, read the

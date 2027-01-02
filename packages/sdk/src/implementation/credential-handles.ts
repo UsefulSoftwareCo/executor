@@ -10,7 +10,6 @@ import {
   networkRefusalHeader,
   networkRefusalResponse,
   networkRefusalStatus,
-  type HostAccount,
   type HostAccounts,
   type HostAccountSlots,
   type ResolvedAccountSlots,
@@ -27,6 +26,7 @@ import {
 } from "@executor-js/utils/url-policy";
 import { parseUrl } from "@executor-js/utils/url";
 import type { HostApiCheck } from "../contracts/host-api.ts";
+import type { RunnerAccount } from "../contracts/workerd-host.ts";
 import {
   handleSource,
   matchParts,
@@ -62,6 +62,7 @@ const Sealed = Schema.Struct({
   field: Schema.optionalKey(Schema.String),
   exposed: Schema.optionalKey(Schema.Array(Schema.String)),
   managed: Schema.optionalKey(Schema.Literal(true)),
+  owner: Schema.optionalKey(Schema.String),
 });
 type Sealed = typeof Sealed.Type;
 
@@ -179,7 +180,7 @@ const sealValue = (
 };
 
 const sealAccount = (
-  { managed, ...account }: HostAccount,
+  { managed, owner, ...account }: RunnerAccount,
   context: { readonly app: string; readonly key: CryptoKey; readonly expires: number },
 ): Effect.Effect<ResolvedAccount> =>
   Effect.gen(function* () {
@@ -207,6 +208,7 @@ const sealAccount = (
               exposed: [...exposed].sort(),
               ...(field === undefined ? {} : { field }),
               ...(managed === undefined ? {} : { managed }),
+              ...(managed === undefined || owner === undefined ? {} : { owner }),
             }),
       });
     const fields = yield* Effect.forEach(Object.entries(account.fields), ([name, value]) =>
@@ -655,11 +657,18 @@ const egressRefusal = (url: URL, egress: AppEgress) =>
     ? new NetworkRefused({ host: url.host, refusal: { reason: "private_address" } })
     : undefined;
 
+export interface SharedClientRequest {
+  readonly owner: string | undefined;
+  readonly method: string;
+  readonly url: URL;
+  readonly headers: Headers;
+}
+
 export interface CredentialOutbound {
   readonly app: string;
   readonly key: CryptoKey;
   readonly egress: AppEgress;
-  readonly send: (request: Request) => Promise<Response>;
+  readonly send: (request: Request, shared?: SharedClientRequest) => Promise<Response>;
   readonly hostApi?: HostApiCheck;
   readonly challengeOmitted?: (characters: number) => void;
 }
@@ -729,7 +738,8 @@ const scrubbed = (error: unknown, values: ReadonlyMap<string, string>) => {
 
 const forward = async (request: Request, outbound: CredentialOutbound): Promise<Response> => {
   const url = new URL(request.url);
-  const send = (sent: Request) => outbound.send(sent).catch(sendFailed(request.signal));
+  const send = (sent: Request, shared?: SharedClientRequest) =>
+    outbound.send(sent, shared).catch(sendFailed(request.signal));
   const blocked = egressRefusal(url, outbound.egress);
   if (blocked !== undefined) return networkRefusalResponse(blocked);
   const requestHeaders = new Headers(request.headers);
@@ -828,6 +838,7 @@ const forward = async (request: Request, outbound: CredentialOutbound): Promise<
         ? replaceAll(body.text, encoded(anywhere, encodings[kind ?? "text"]))
         : undefined;
     if (text !== undefined) headers.delete("content-length");
+    const shared = [...opened.values()].find((sealed) => sealed.managed !== undefined);
     const response = await send(
       new Request(replaceAll(placed.success.href, encoded(anywhere, encodings.url)), {
         method: request.method,
@@ -837,6 +848,9 @@ const forward = async (request: Request, outbound: CredentialOutbound): Promise<
         signal: request.signal,
         ...(text === undefined && request.body !== null ? { duplex: "half" } : {}),
       }),
+      shared === undefined
+        ? undefined
+        : { owner: shared.owner, method: request.method, url, headers: requestHeaders },
     );
     const refusal = redirectRefusal(response, url, opened);
     if (refusal !== undefined) {

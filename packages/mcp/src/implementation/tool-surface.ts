@@ -20,7 +20,12 @@ import {
   type Tool as AppTool,
 } from "@executor-js/sdk/core";
 import type { AppOnly, McpBackend } from "../contracts/backend.ts";
-import { ExecutionRejected, ExecutionResultMeta, SearchInput } from "../contracts/execute.ts";
+import {
+  defaultSearchLimits,
+  ExecutionRejected,
+  ExecutionResultMeta,
+  SearchInput,
+} from "../contracts/execute.ts";
 import type { ClientFamily, ToolMode } from "../contracts/tool-mode.ts";
 import { accountChoices, accountLabels, discoveryAccounts } from "./accounts.ts";
 import { toolPath } from "./execute.ts";
@@ -70,6 +75,7 @@ export interface AppDetail {
   readonly unlinked: boolean;
   readonly tools: ReadonlyArray<AppTool>;
   readonly more: number;
+  readonly description: string;
 }
 
 export type Layout =
@@ -220,14 +226,20 @@ const listedOperations = <E extends Error>(
   backend: McpBackend<E>,
   targets: ReadonlyArray<SearchTarget>,
   limit: number,
-): Effect.Effect<ReadonlyArray<readonly [AppId, Pick<AppDetail, "tools" | "more">]>> =>
+): Effect.Effect<
+  ReadonlyArray<readonly [AppId, Pick<AppDetail, "tools" | "more" | "description">]>
+> =>
   backend
     .searchTools({
       targets,
       query: "",
       offset: 0,
       limit,
-      outline: { tools: limit, described: surfaceLimits.describedOperations },
+      outline: {
+        tools: limit,
+        described: surfaceLimits.describedOperations,
+        appDescription: surfaceLimits.routerChars,
+      },
     })
     .pipe(
       Effect.map((page) => {
@@ -235,7 +247,14 @@ const listedOperations = <E extends Error>(
         for (const { target, tool } of page.items) if (forModel(tool)) tools[target]?.push(tool);
         return targets.map(
           ({ app }, index) =>
-            [app, { tools: tools[index] ?? [], more: page.unlisted?.[index] ?? 0 }] as const,
+            [
+              app,
+              {
+                tools: tools[index] ?? [],
+                more: page.unlisted?.[index] ?? 0,
+                description: page.appDescriptions?.[index] ?? "",
+              },
+            ] as const,
         );
       }),
       Effect.timeout(surfaceLimits.detailWait),
@@ -265,7 +284,10 @@ export const appDetails = <E extends Error>(
     );
     return new Map(
       listed.flatMap(({ target, ...detail }): ReadonlyArray<[AppId, AppDetail]> => {
-        const found = target === undefined ? { tools: [], more: 0 } : operations.get(detail.app);
+        const found =
+          target === undefined
+            ? { tools: [], more: 0, description: "" }
+            : operations.get(detail.app);
         return found === undefined ? [] : [[detail.app, { ...detail, ...found }]];
       }),
     );
@@ -795,6 +817,15 @@ const accountsText = (accounts: ReadonlyArray<string>) =>
         120,
       );
 
+const summary = (description: string) =>
+  cut(
+    description
+      .split(/[\r\n]+/u)
+      .map((line) => line.trim())
+      .find((line) => line !== "") ?? "",
+    defaultSearchLimits.descriptionChars,
+  );
+
 export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
   const tools = detail?.tools ?? [];
   const shown = tools.slice(0, surfaceLimits.describedOperations).map(operationHint);
@@ -802,7 +833,12 @@ export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
   const intro = `Live ${app.name}${accounts === "" ? "" : ` (${accounts})`}: `;
   const choosesAccount = tools.some((tool) => accountInput(tool.inputSchema) !== undefined);
   const usage = `. Pass { operation, ${choosesAccount ? "accountId, " : ""}input }, or {} to list tools. For the next page, pass the returned next as input.`;
-  const fitted = fitList(shown, surfaceLimits.routerChars - intro.length - usage.length - 16);
+  const about = summary(detail?.description ?? "");
+  const prefix = about === "" ? "" : `${about}${/[.!?:…]["'”’)\]]*$/u.test(about) ? "" : "."} `;
+  const fitted = fitList(
+    shown,
+    surfaceLimits.routerChars - intro.length - prefix.length - usage.length - 16,
+  );
   const more = tools.length - shown.length + fitted.more + (detail?.more ?? 0);
   const operations =
     shown.length > 0
@@ -819,7 +855,7 @@ export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
   return new McpSchema.Tool({
     name: app.router,
     title: app.name,
-    description: cut(`${intro}${operations}${usage}`, surfaceLimits.routerChars),
+    description: cut(`${intro}${prefix}${operations}${usage}`, surfaceLimits.routerChars),
     inputSchema: {
       type: "object",
       properties: {

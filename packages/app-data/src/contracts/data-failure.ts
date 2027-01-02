@@ -15,6 +15,7 @@ export type PlatformFailure = typeof PlatformFailure.Type;
 
 export const DataFailure = Schema.Literals([
   ...PlatformFailure.literals,
+  "turned-away",
   "cold-start",
   "stopped",
   "invalid-result",
@@ -37,6 +38,7 @@ export const dataFailures: Record<DataFailure, string> = {
   disconnected: "The connection to the app's data facet was lost",
   hung: "The app's data facet can never answer",
   internal: "The runtime failed internally while the app's data facet ran",
+  "turned-away": "The data supervisor turned the call away before the app received it",
   "cold-start": "The app's data facet could not be loaded",
   stopped: "The data supervisor stopped the app's data facet during the call",
   "invalid-result": "The app's data facet returned a value that is not JSON",
@@ -50,5 +52,9 @@ export const dataFailures: Record<DataFailure, string> = {
 
 export class SupervisorFailed extends Schema.TaggedError<SupervisorFailed>("SupervisorFailed")(
   "AppDatabaseError",
-  { reason: Schema.Literal("storage"), kind: DataFailure },
+  {
+    reason: Schema.Literal("storage"),
+    kind: DataFailure,
+    ending: Schema.optionalKey(Schema.Literal(true)),
+  },
 ) {}

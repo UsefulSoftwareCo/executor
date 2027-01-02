@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 import { McpSchema, type McpServer } from "effect/ai";
+import { replyParts } from "./large-replies.ts";
 
 const resourceLinksSince = "2025-06-18";
 export const carriesLinks = (protocolVersion: string) => protocolVersion >= resourceLinksSince;
@@ -169,9 +170,9 @@ export const executionResultContent: McpServer.ResultContent["Service"] = (
     }
     return copy ?? record;
   };
-  const structured = lift(encoded) as typeof Schema.Json.Type;
+  const { text, value, beside } = replyParts(lift(encoded), media);
   return {
-    content: [{ type: "text", text: JSON.stringify(structured) }, ...media],
-    structuredContent: structured,
+    content: [{ type: "text", text }, ...(beside as typeof media)],
+    structuredContent: value,
   };
 };

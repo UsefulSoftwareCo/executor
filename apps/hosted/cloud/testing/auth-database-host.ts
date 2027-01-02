@@ -164,6 +164,17 @@ export const authDatabaseHost = Effect.gen(function* () {
       Effect.map((access) => mcpAccessRefusal(access, { mode: "model" })?.reason),
       Effect.orDie,
     );
+  const addressOf = (token: string, connection?: ConnectionId) =>
+    Effect.gen(function* () {
+      const { authenticate } = yield* McpAuthentication;
+      yield* authenticate(new Headers({ authorization: `Bearer ${token}` }), { connection });
+      return (yield* Effect.currentSpan).attributes.get("executor.mcp.address");
+    }).pipe(
+      Effect.withSpan("request", { kind: "server" }),
+      Effect.provide(identity),
+      Effect.provideService(Clock.Clock, Clock.Clock.defaultValue()),
+      Effect.orDie,
+    );
   const reaches = (token: string) =>
     accessOf(token).pipe(Effect.match({ onFailure: ({ _tag }) => _tag, onSuccess: () => "works" }));
   const userId = (user: string) => Schema.decodeUnknownEffect(Principal.fields.userId)(user);
@@ -205,8 +216,9 @@ export const authDatabaseHost = Effect.gen(function* () {
     removeAccount,
     revokeConnections,
     refusalOf,
+    addressOf,
     saveConnection,
     connections,
     audits,
-  } satisfies SignInHost & Record<"refusalOf" | "saveConnection", unknown>;
+  } satisfies SignInHost & Record<"refusalOf" | "addressOf" | "saveConnection", unknown>;
 });

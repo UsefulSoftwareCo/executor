@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A look leaves the alarm alone when something is due before it, so a schedule whose wake was lost waits up to an hour."
+}

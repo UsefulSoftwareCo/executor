@@ -18,6 +18,7 @@ import {
   appLinkApps,
   callerAccounts,
   linkAccount,
+  localActor,
   requireScopedRequirement,
   unlinkAccount,
 } from "./app-accounts.ts";
@@ -46,7 +47,7 @@ import {
   isDeployed,
   withDeploymentsRead,
 } from "@executor-js/sdk/core";
-import { Effect, Layer, Result, Schema, Stream, Context } from "effect";
+import { Effect, Equal, Layer, Result, Schema, Stream, Context } from "effect";
 import type { SqlClient } from "effect/sql";
 import { ApprovalResponse, approvalElicitation } from "apps/contracts";
 import { type AppUiPages, type UiFailed } from "apps/ui/contracts";
@@ -68,6 +69,7 @@ import {
   DashboardAccess,
   DashboardApi,
   DashboardForbidden,
+  DashboardAccountsChanged,
   DashboardUnauthorized,
   ToolDiscoveryTimedOut,
   OAuthCallbackPath,
@@ -305,16 +307,20 @@ export const dashboard = (
       ],
       { concurrency: "unbounded" },
     );
-    const pairs = (subjectScoped: boolean) => {
-      const seen = new Set<string>();
-      return all.flatMap((link) => {
-        const key = `${link.app}\u0000${link.account}`;
-        if ((subjectScoped && link.subject === null) || seen.has(key)) return [];
-        seen.add(key);
-        return [{ app: link.app, account: link.account }];
-      });
+    const pairs = (from: typeof all) => {
+      const seen = new Map<string, { app: AppId; account: AccountId; requirements: string[] }>();
+      for (const { app, account, requirement } of from) {
+        const key = `${app}\u0000${account}`;
+        const pair = seen.get(key) ?? { app, account, requirements: [] };
+        pair.requirements.push(requirement);
+        seen.set(key, pair);
+      }
+      return [...seen.values()].map((pair) => ({
+        ...pair,
+        requirements: pair.requirements.toSorted(),
+      }));
     };
-    const links = pairs(true);
+    const links = pairs(all.filter((link) => link.subject !== null));
     const listed = new Map(accounts.map((account) => [account.id, account]));
     const appLinks = all.flatMap((link) => {
       const account = listed.get(link.account);
@@ -332,7 +338,7 @@ export const dashboard = (
     });
     const [health, setup, signIns] = yield* Effect.all(
       [
-        executor.accounts.listHealth({ links: pairs(false) }),
+        executor.accounts.listHealth({ links: pairs(all) }),
         appsHost === undefined ? Effect.succeed([]) : appsHost.setup,
         Effect.forEach(accounts, (account) => signIn(account.id), {
           concurrency: signInConcurrency,
@@ -360,6 +366,9 @@ export const dashboard = (
     return {
       apps,
       links,
+      userLinks: all.flatMap(({ app, requirement, account, subject }) =>
+        subject === localActor ? [{ app, requirement, account }] : [],
+      ),
       appLinks,
       accounts: display,
       ...(setup.length === 0 ? {} : { setup }),
@@ -758,12 +767,17 @@ export const dashboard = (
           Effect.tap(() => wakeWebhookSources),
         ),
       )
-      .handle("runTool", ({ params, payload }) =>
+      .handle("runTool", ({ params, payload: { shownAccounts, ...payload } }) =>
         toolCallLog
           .call(
             { source: "dashboard" },
             { app: params.app, tool: payload.tool, kind: payload.kind },
             Effect.andThen(browserOnly(config, auth), resolved(params.app)).pipe(
+              Effect.tap(({ accounts }) =>
+                shownAccounts === undefined || Equal.equals(shownAccounts, accounts)
+                  ? Effect.void
+                  : Effect.fail(new DashboardAccountsChanged()),
+              ),
               Effect.tap(({ app, accounts }) =>
                 recordCallDetails({
                   version:

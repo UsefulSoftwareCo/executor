@@ -1,0 +1,11 @@
+--- a/packages/mcp/src/implementation/large-replies.ts
++++ b/packages/mcp/src/implementation/large-replies.ts
+@@ -236,7 +236,7 @@
+   return {
+     giveUpWhenAbandoned,
+     keep: (value: unknown, beside: ReadonlyArray<Beside>) => {
+-      if (charsLeft(beside, charsLeft(value, largeChars)) >= 0) return undefined;
++      if (charsLeft(beside, charsLeft(value, largeChars * 100)) >= 0) return undefined;
+       state.moves += 1;
+       return {
+         text: later(() => jsonTextPieces(value)),

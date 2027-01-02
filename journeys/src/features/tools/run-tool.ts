@@ -59,5 +59,14 @@ export const feature: Feature = {
       observed: "A tool that fails shows the service's error instead of a result.",
       proof: "The call is recorded as failed.",
     },
+    {
+      id: "returned-tab",
+      outcome: "works",
+      observed:
+        "A tab that was in the background keeps the input typed there. Run tool waits until the tab has read again which accounts it runs as. A run submitted with different accounts than those linked is refused.",
+      proof:
+        "Two accounts of one service traded places while the tab was hidden, and one was later replaced and deleted. The tab names the accounts as they are now before the tool can run, the tool reports the same ones, and the input is still filled in. A call held while the accounts swap is refused until the person runs it again.",
+      surfaces: ["local-web"],
+    },
   ],
 };

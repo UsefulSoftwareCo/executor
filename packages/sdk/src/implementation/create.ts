@@ -211,7 +211,7 @@ export const createExecutor = (
           ),
         );
     return {
-      [WebhookSourceHost]: { tick: webhookSources.tick },
+      [WebhookSourceHost]: { tick: webhookSources.tick, due: webhookSources.due },
       [WorkflowHost]: workflows.host,
       [RepositoryHost]: {
         request: (input, request) =>

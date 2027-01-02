@@ -7,8 +7,8 @@ import {
   type HttpServerResponse,
 } from "effect/http";
 
-const declaredLength = (header: string | null) =>
-  header !== null && /^\d{1,15}$/u.test(header) ? Number(header) : undefined;
+export const declaredLength = (header: string | null | undefined) =>
+  typeof header === "string" && /^\d{1,15}$/u.test(header) ? Number(header) : undefined;
 
 const exactLength = (length: number): ReadableWritablePair<Uint8Array, Uint8Array> | undefined => {
   const { FixedLengthStream } = globalThis as {

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A counter that never answers holds every YouTube call back for five seconds."
+}

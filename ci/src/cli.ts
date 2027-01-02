@@ -8,7 +8,7 @@ type Tool = {
 };
 
 export const tools = {
-  gate: { summary: "Run the pull request gate's groups, journeys and verdict." },
+  gate: { summary: "Run groups of checks, tests and journeys." },
   "gate-plan": {
     summary: "Plan what the gate runs for a change. Needs no installed package.",
   },
@@ -16,7 +16,7 @@ export const tools = {
     summary:
       "bun install --frozen-lockfile, trying again only on network errors. Needs no package.",
   },
-  proof: { summary: "Build, publish and summarise a pull request's proof." },
+  proof: { summary: "Build proof bundles and read stored proofs." },
   cloud: {
     summary: "Build, plan, deploy, probe, roll back and record Executor Cloud.",
     runtime: "bun",
@@ -28,9 +28,6 @@ export const tools = {
   preview: { summary: "Private previews of this checkout on the tailnet." },
   review: { summary: "Render a review page for a change from its evidence." },
   scoreboard: { summary: "The CI scoreboard: requirements against recorded runs." },
-  verdict: {
-    summary: "Wait for the gate's verdict on a commit and print what failed, cheaply on GitHub.",
-  },
   "scoreboard-file": {
     summary: "File this run's own record with the scoreboard's store. Needs no installed package.",
   },
@@ -61,7 +58,7 @@ if (name === undefined || name === "--help" || name === "-h" || name === "help")
   process.exit(0);
 }
 if (!isTool(name)) {
-  process.stderr.write(`bun run ci: no command ${JSON.stringify(name)}.\n\n${help()}`);
+  process.stderr.write(`bun run ci: unknown command ${JSON.stringify(name)}.\n\n${help()}`);
   process.exit(2);
 }
 const tool: Tool = tools[name];

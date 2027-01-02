@@ -17,6 +17,9 @@ const telemetry =
 const silentStart =
   "product defect: when the background Executor is slow to start, executor mcp prints Starting background Executor..., never answers the client's initialize and exits 0 with no message, 69-121 s in (gate admission, milder starved cell of 2 CPUs and 4 busy loops at time scale 4: cell 1 failed 8 of 10 and then 6 of 10 runs, cell 3 passed 10 of 10); the journey comes back when executor mcp answers with an error and a non-zero exit whenever the background start does not finish in time, as the feature map says it does";
 
+const chatPages =
+  "the harness's MCP agent cannot read an app's page; needs resources/read in that agent and a test app whose page is missing or fails on request. The mcp-app-pages-say-why-they-are-missing and apps-host-app-pages-name-their-failure invariants cover the answers.";
+
 const at = (
   surface: JourneySurface,
   seam: string,
@@ -31,7 +34,16 @@ const lateLinkStatus =
 const webhookStaysListed =
   "map and product disagree: after Remove webhook and Confirm removal (the page says Removal confirmed), the Webhooks tab still lists the subscription, as pushes stopped, instead of no longer listing it: the subscriptions list returns stopped rows (packages/sdk/src/implementation/webhooks.ts, list) and the tab draws every row with its status (packages/ui/src/implementation/dashboard/webhooks.tsx), seen on Local and Cloud";
 
+const newFormatAccount =
+  "needs a new-format app that asks for an account in the lab: the journeys' app is built in the earlier format. packages/dashboard-start/test/connect-form-ui.test.ts renders the form for an app built with apps 2, with and without hosts.";
+
 export const toolsAccountsBlocked: ReadonlyArray<Blocked> = [
+  ...(["local-web", "cloud-web", "self-host-web"] as const).flatMap((surface) =>
+    at(surface, newFormatAccount, [
+      "accounts.connect-account/new-format-lists-hosts",
+      "accounts.connect-oauth/new-format-lists-hosts",
+    ]),
+  ),
   ...at("cli", silentStart, ["connections.stdio/local-by-default"]),
   ...at("local-web", webhookStaysListed, ["automation.webhook-setup/remove"]),
   ...at("local-web", lateLinkStatus, [
@@ -39,6 +51,10 @@ export const toolsAccountsBlocked: ReadonlyArray<Blocked> = [
     "accounts.app-accounts/link-existing",
   ]),
   ...at("mcp", telemetry, ["tools.executor-app/send-feedback"]),
+  ...at("mcp", chatPages, [
+    "tools.find-and-call/app-page-shown",
+    "tools.find-and-call/app-page-missing",
+  ]),
   ...at("local-web", unremembered, ["approvals.agent-approvals/remember-approval"]),
   ...at("mcp", unremembered, ["approvals.agent-approvals/remember-approval"]),
   ...at("cli", cliUnremembered, ["approvals.agent-approvals/remember-approval"]),

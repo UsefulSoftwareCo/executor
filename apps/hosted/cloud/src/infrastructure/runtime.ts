@@ -31,9 +31,9 @@ import { leanAfterMemory, stoppedForMemory } from "../implementation/lean-retry.
 import { dataChanges } from "../implementation/data-changes.ts";
 import { supervisedCall } from "../implementation/supervised-calls.ts";
 import {
-  DeliveryTry,
+  LastDeliveryTry,
+  lastTry,
   sentOnce,
-  singleTry,
   webhookRetries,
 } from "../implementation/webhook-retry.ts";
 import { runtimeActor } from "../implementation/runtime-actor.ts";
@@ -167,10 +167,8 @@ export const cloudRuntime = Effect.fn(function* (
       });
     const deliver = <A, E, R>({ command }: AppInvocation, call: Effect.Effect<A, E, R>) =>
       command.operation === "webhook-handle" && sentOnce(command.request.headers)
-        ? Effect.flatMap(DeliveryTry, (kind) =>
-            kind === "retries"
-              ? retryDelivery(command.request.body.length, call)
-              : singleTry(kind)(call),
+        ? Effect.flatMap(LastDeliveryTry, (last) =>
+            last ? lastTry(call) : retryDelivery(command.request.body.length, call),
           )
         : call;
     const unserved = {};

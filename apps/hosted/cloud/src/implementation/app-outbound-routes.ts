@@ -203,6 +203,7 @@ export const appOutboundRoutes = (abandonAfter = cancelledFor) => {
       transport: Transport,
       sent: Array<Sent>,
       keepAlive: (ended: Promise<unknown>) => void,
+      withhold?: () => Promise<Response | undefined>,
     ): Promise<Response> => {
       const answer = async () => {
         const taken = await take(name, !request.headers.has("upgrade"), request.signal);
@@ -210,6 +211,9 @@ export const appOutboundRoutes = (abandonAfter = cancelledFor) => {
         sent.push(record);
         const started = performance.now();
         try {
+          request.signal.throwIfAborted();
+          const withheld = await withhold?.();
+          if (withheld !== undefined) return withheld;
           request.signal.throwIfAborted();
           const response = await settledOrCancelled(
             taken.slot === undefined

@@ -14,7 +14,6 @@ import { useState, type ComponentType, type ReactNode } from "react";
 import type { FailureProps, Query } from "../../contracts/dashboard.ts";
 import { QueryView, useQuery } from "./context.tsx";
 import { titledSources } from "./webhook-titles.ts";
-import { savedDeliveryLines, shownCounts, type SavedDeliveryCounts } from "./saved-deliveries.ts";
 import { Button } from "../components/button.tsx";
 import { Textarea } from "../components/textarea.tsx";
 import { useSettled, useSettling } from "../hooks/settle.ts";
@@ -24,9 +23,6 @@ import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { cn } from "../lib/utils.ts";
 
-type Totals = SavedDeliveryCounts & { readonly subscription: WebhookId };
-export type DeliveryQuery = Query<readonly Totals[], unknown>;
-const noCounts = Atom.make(AsyncResult.success<readonly Totals[]>([]));
 type SourceUpdate<E> = Atom.AtomResultFn<typeof ConfigureWebhookSource.Type, WebhookSource, E>;
 
 export function AppWebhooks<E>({
@@ -36,7 +32,6 @@ export function AppWebhooks<E>({
   retry,
   Failure,
   setupLink,
-  savedDeliveries,
   children,
 }: {
   readonly query: Query<readonly WebhookSubscription[], E>;
@@ -45,15 +40,9 @@ export function AppWebhooks<E>({
   readonly retry: (id: WebhookId) => Atom.AtomResultFn<void, WebhookSubscription, E>;
   readonly Failure: ComponentType<FailureProps<E>>;
   readonly setupLink: (subscription: WebhookSubscription) => ReactNode;
-  readonly savedDeliveries?: DeliveryQuery | undefined;
   readonly children?: ReactNode;
 }) {
   const accounts = useQuery(sources);
-  const counts = useQuery(savedDeliveries ?? noCounts);
-  const unavailable = AsyncResult.isFailure(counts.result);
-  const byId = new Map(
-    Option.getOrElse(counts.data, () => []).map((row) => [row.subscription, row]),
-  );
   const byAccount = new Map(
     Option.getOrElse(accounts.data, () => []).map((row) => [row.account, row]),
   );
@@ -77,32 +66,14 @@ export function AppWebhooks<E>({
             );
           const review = new Set(
             rows
-              .filter((row) => {
-                const saved = shownCounts(row.status, byId.get(row.id));
-                return (
-                  row.failure ||
-                  row.status === "setup-required" ||
-                  row.status === "disabled" ||
-                  (saved && (saved.expired || saved.failed || saved.unclear))
-                );
-              })
+              .filter(
+                (row) =>
+                  row.failure || row.status === "setup-required" || row.status === "disabled",
+              )
               .map((row) => row.id),
           );
           return (
             <>
-              {unavailable && (
-                <div role="alert" className="flex items-center justify-between gap-3 text-[13px]">
-                  <p>Couldn’t load saved GitHub deliveries. Delivery problems may be hidden.</p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={counts.result.waiting}
-                    onClick={counts.refresh}
-                  >
-                    Try again
-                  </Button>
-                </div>
-              )}
               {rows.length > 1 && (
                 <p className="text-sm text-muted-foreground" role="status">
                   {rows.length} webhooks
@@ -118,13 +89,11 @@ export function AppWebhooks<E>({
                     <WebhookRow
                       key={row.id}
                       hook={row}
-                      checked={AsyncResult.isSuccess(counts.result)}
                       source={byAccount.get(row.sourceAccount)}
                       loading={AsyncResult.isInitial(accounts.result)}
                       retry={retry(row.id)}
                       Failure={Failure}
                       setupLink={setupLink}
-                      saved={shownCounts(row.status, byId.get(row.id))}
                     />
                   ))}
               </ul>
@@ -139,22 +108,18 @@ export function AppWebhooks<E>({
 
 function WebhookRow<E>({
   hook,
-  checked,
   source,
   loading,
   retry,
   Failure,
   setupLink,
-  saved,
 }: {
   readonly hook: WebhookSubscription;
   readonly source: WebhookSourceSummary | undefined;
-  readonly checked: boolean;
   readonly loading: boolean;
   readonly retry: Atom.AtomResultFn<void, WebhookSubscription, E>;
   readonly Failure: ComponentType<FailureProps<E>>;
   readonly setupLink: (subscription: WebhookSubscription) => ReactNode;
-  readonly saved: SavedDeliveryCounts | undefined;
 }) {
   const run = useAtomSet(retry),
     result = useAtomValue(retry);
@@ -162,23 +127,16 @@ function WebhookRow<E>({
   const provider = source?.providerName?.trim();
   const account = source?.label.trim();
   const manual = hook.status === "setup-required" || hook.status === "disabled";
-  const lines = saved && savedDeliveryLines(saved);
-  const hasProblems = Boolean(lines?.problems.length);
   const sender =
     provider && account && account !== provider
       ? `${provider} · ${account}`
       : provider || (account && `Account · ${account}`);
-  const active = hook.status === "active";
   const label =
     hook.failure !== null
       ? hook.failure === "register"
         ? "Registration failed."
         : "Removal failed."
-      : active && hasProblems
-        ? "Delivery problems"
-        : active && saved?.waiting
-          ? "Waiting"
-          : hook.status.replaceAll("-", " ");
+      : hook.status.replaceAll("-", " ");
   const title = sender ? `${hook.name} · ${sender}` : hook.name;
   return (
     <li className="min-w-0 px-4 pt-4 pb-3 max-[740px]:pb-2">
@@ -206,11 +164,11 @@ function WebhookRow<E>({
             role={hook.failure ? "alert" : undefined}
             className={cn(
               "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium first-letter:uppercase",
-              hook.failure || hasProblems
+              hook.failure
                 ? "bg-destructive/10 text-destructive"
-                : manual || saved?.waiting
+                : manual
                   ? "bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                  : active && checked
+                  : hook.status === "active"
                     ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                     : "bg-muted text-muted-foreground",
             )}
@@ -265,76 +223,7 @@ function WebhookRow<E>({
         )}
       </div>
       {AsyncResult.isFailure(result) && <Failure cause={result.cause} />}
-      {lines && <SavedDeliveries {...lines} />}
     </li>
-  );
-}
-
-function SavedDeliveries({
-  waiting,
-  handled,
-  problems,
-  note,
-}: ReturnType<typeof savedDeliveryLines>) {
-  if (!waiting && !handled && !problems.length) return null;
-  return (
-    <div className="mt-2 border-t pt-4 text-[13px]">
-      {problems.length > 0 && (
-        <>
-          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-medium">Saved GitHub deliveries</h3>
-            <span className="text-xs text-muted-foreground">Last 7 days</span>
-          </div>
-          <ul className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-3 py-2 min-[900px]:grid-cols-[auto_11rem_minmax(0,1fr)]">
-            {problems.map(({ count, label, action }) => (
-              <li key={label} className="col-span-full grid grid-cols-subgrid">
-                <span className="text-right font-semibold text-destructive tabular-nums">
-                  {count.toLocaleString()}
-                </span>
-                <span className="font-medium">{label}</span>
-                <span className="text-pretty text-muted-foreground max-[899px]:col-start-2">
-                  {action}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-pretty leading-5">
-            {note}{" "}
-            <a
-              className="whitespace-nowrap underline underline-offset-2 hover:text-muted-foreground"
-              href="https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              How to redeliver
-            </a>
-          </p>
-        </>
-      )}
-      {(waiting || handled) && (
-        <div
-          className={cn(
-            "grid gap-y-1 text-[13px] text-pretty text-muted-foreground",
-            problems.length > 0 && "mt-3 border-t pt-3",
-          )}
-        >
-          {waiting && (
-            <span>
-              <strong className="font-medium text-foreground">{waiting}</strong>. Retrying
-              automatically.
-            </span>
-          )}
-          {handled && (
-            <span>
-              <strong className="font-medium text-foreground">{handled}</strong>{" "}
-              {problems.length > 0
-                ? "in the last 7 days."
-                : "in the last 7 days because the app was busy."}
-            </span>
-          )}
-        </div>
-      )}
-    </div>
   );
 }
 

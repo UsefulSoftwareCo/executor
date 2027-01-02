@@ -9,7 +9,15 @@ import {
 import { ToolCallReference, type BrowserToolRun } from "@executor-js/mcp/browser";
 import { Cause, Exit, Match, Option, Schema } from "effect";
 import { AsyncResult, type Atom } from "effect/reactivity";
-import { useCallback, useState, type ComponentType } from "react";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useCallback,
+  useState,
+  type ReactNode,
+  type ComponentType,
+} from "react";
 import type { ToolRunApprovalAtoms } from "../../contracts/browser-approval.ts";
 import type { AccountSummary, FailureProps, Query } from "../../contracts/dashboard.ts";
 import type { RequirementAccounts } from "../../contracts/app-accounts.ts";
@@ -175,6 +183,13 @@ function ToolRunReview({ atoms }: { readonly atoms: ToolRunApprovalAtoms }) {
   );
 }
 
+const Drafts = createContext<Map<string, Draft> | undefined>(undefined);
+
+export function ToolDraftScope({ children }: { readonly children: ReactNode }) {
+  const [drafts] = useState(() => new Map<string, Draft>());
+  return <Drafts value={drafts}>{children}</Drafts>;
+}
+
 export function ToolRunner<E>({
   tool,
   call,
@@ -182,7 +197,9 @@ export function ToolRunner<E>({
   detail,
   Failure,
   accounts,
+  accountsRefreshing = false,
 }: {
+  readonly accountsRefreshing?: boolean;
   readonly tool: string;
   readonly call: Atom.AtomResultFn<Json, BrowserToolRun, E>;
   readonly approval: (requestId: ApprovalRequestId) => ToolRunApprovalAtoms;
@@ -192,7 +209,15 @@ export function ToolRunner<E>({
 }) {
   const run = useSettled(useAtomSet(call, { mode: "promiseExit" }));
   const schema = useAtomValue(detail);
-  const [draft, setDraft] = useState<Draft>();
+  const draftStore = useContext(Drafts);
+  const [draft, changeDraft] = useState<Draft | undefined>(() => draftStore?.get(tool));
+  useLayoutEffect(() => {
+    if (draftStore && !draftStore.has(tool)) draftStore.clear();
+  }, [draftStore, tool]);
+  const setDraft = (next: Draft) => {
+    draftStore?.set(tool, next);
+    changeDraft(next);
+  };
   const [pending, setPending] = useState(false);
   const [checked, setChecked] = useState(false);
   const [invalid, setInvalid] = useState<ReadonlySet<string>>(new Set());
@@ -254,6 +279,7 @@ export function ToolRunner<E>({
         noValidate
         onSubmit={async (event) => {
           event.preventDefault();
+          if (accountsRefreshing) return;
           setError(undefined);
           let input: Json;
           if (current.mode === "form") {
@@ -327,7 +353,7 @@ export function ToolRunner<E>({
             </>
           )}
         </Tabs>
-        <Button className="mt-3" disabled={pending || loading}>
+        <Button className="mt-3" disabled={pending || loading || accountsRefreshing}>
           {pending ? "Running…" : "Run tool"}
         </Button>
       </form>

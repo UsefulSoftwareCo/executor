@@ -83,6 +83,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `replace-link` works: Linking another account to a requirement that takes one replaces the previous link.
 - behavior `replace-link` proof: Only the new account is shown under the requirement.
 - behavior `replace-link` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `changed-elsewhere` works: An open app page shows which account each requirement uses, also after an agent or another tab changed it.
+- behavior `changed-elsewhere` proof: The requirement shows the account linked meanwhile without a reload, and the app's tools run with that account.
+- behavior `changed-elsewhere` only on: `local-web`
 - behavior `unlink` works: Unlink removes the account from the app and keeps the saved account.
 - behavior `unlink` proof: The requirement shows No account linked, and the account remains on the Accounts page.
 - behavior `unlink` only on: `local-web`, `cloud-web`, `self-host-web`
@@ -199,6 +202,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `setup-guide` works: Setup guide shows the app's own instructions for getting the credentials.
 - behavior `setup-guide` proof: The guide text matches what the app's version provides.
 - behavior `setup-guide` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `new-format-lists-hosts` works: For an app built with apps 2 or later, the form says below the fields that the app can read these values and send them anywhere, and names the hosts the app lists for the connection, if it lists any.
+- behavior `new-format-lists-hosts` proof: The hosts are those the app's version declares for the service.
+- behavior `new-format-lists-hosts` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `name-account` works: After connecting, Name this account lets you give the account a label.
 - behavior `name-account` proof: The Accounts page shows the label.
 - behavior `name-account` only on: `local-web`, `cloud-web`, `self-host-web`
@@ -292,6 +298,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `oauth-client-details` works: When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add. When a client saved for the service is not used because the service does not confirm the app's sign-in address, the form says so and asks for its details once more.
 - behavior `oauth-client-details` proof: Copy redirect URL copies the address that the service then returns to.
 - behavior `oauth-client-details` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `new-format-lists-hosts` works: For an app built with apps 2 or later, the form says that the app can read your sign-in and send it anywhere, and names the hosts the app lists for the connection, if it lists any. It says nothing there when the app's own OAuth client gets the token and nobody signs in.
+- behavior `new-format-lists-hosts` proof: The hosts are those the app's version declares for the service.
+- behavior `new-format-lists-hosts` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `own-client-instead-of-executors` works: When Connect finds that no sign-in of Executor's own works with the app, the form says that the app needs your own OAuth client, without an error, and lets you choose a saved one or enter the details of a new one.
 - behavior `own-client-instead-of-executors` proof: The notice names the service to create the client with, when the app declares its sign-in address, and the form shows the redirect URL to register.
 - behavior `own-client-instead-of-executors` only on: `cloud-web`, `self-host-web`
@@ -1349,7 +1358,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `cloud-web` 1: An app › Webhooks
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
 - reach `cloud-web` 1 http: `* /api/webhooks/:appId/:subscriptionId`
-- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
 - reach `cloud-web` 1 http: `POST /api/events/relay/:subscriptionId`
@@ -1358,7 +1366,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-web` 1: An app › Webhooks
 - reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
 - reach `self-host-web` 1 http: `* /api/webhooks/:appId/:subscriptionId`
-- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries`
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
 - reach `self-host-web` 1 http: `POST /api/events/relay/:subscriptionId`
@@ -1380,7 +1387,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `cloud-api` 1: Call the organization's HTTP API with a token
 - reach `cloud-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription`
 - reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-definitions`
-- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries`
 - reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
 - reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks/:subscription`
@@ -1391,7 +1397,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-api` 1: Call the organization's HTTP API with a token
 - reach `self-host-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription`
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-definitions`
-- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries`
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks/:subscription`
@@ -1483,6 +1488,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `no-workflows` works: An app whose version has no workflows says This version has no workflows.
 - behavior `no-workflows` proof: Nothing can be started.
 - behavior `no-workflows` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `sign-in-outage` works: When a service's sign-in is down for a moment, a step that sets retries is tried again and the run goes on. A step without retries ends the run as Failed.
+- behavior `sign-in-outage` proof: No finished step runs again, and the step that was tried again does its work once.
+- behavior `sign-in-outage` only on: `local-api`
 - behavior `api-start` works: POST to an app's workflow runs starts a workflow with the given input.
 - behavior `api-start` proof: The run is listed with its status and can be terminated through the API.
 - behavior `api-start` only on: `local-api`, `cloud-api`, `self-host-api`
@@ -1609,7 +1617,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 ## connections.manage-connections
 
 - title: Connections
-- summary: Name the access an agent gets: which apps, which tools and events, and who can approve; see connected agents and revoke them.
+- summary: Name the access an agent gets: which apps, which tools and events, and who can approve; see connected agents, rename them and revoke them.
 - surfaces: `local-web`, `cloud-web`, `self-host-web`
 - reach `local-web` 1: Sidebar › Connections › New connection, or a connection
 - reach `local-web` 1 web-route: `/connections`
@@ -1625,9 +1633,11 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `cloud-web` 1 http: `POST /api/organizations/:organization/mcp-connections`
 - reach `cloud-web` 1 http: `POST /api/organizations/:organization/mcp-connections/:connection/revoke`
 - reach `cloud-web` 1 http: `PUT /api/organizations/:organization/mcp-connections/:connection`
-- reach `cloud-web` 2: Sidebar › Connections › Connected agents › Revoke agent
-- reach `cloud-web` 2 http: `GET /api/organizations/:organization/mcp-agents`
-- reach `cloud-web` 2 http: `POST /api/organizations/:organization/mcp-agents/:agent/revoke`
+- reach `cloud-web` 2: Sidebar › Connections › Connected agents › Rename
+- reach `cloud-web` 2 http: `PUT /api/organizations/:organization/mcp-agents/:agent/name`
+- reach `cloud-web` 3: Sidebar › Connections › Connected agents › Revoke agent
+- reach `cloud-web` 3 http: `GET /api/organizations/:organization/mcp-agents`
+- reach `cloud-web` 3 http: `POST /api/organizations/:organization/mcp-agents/:agent/revoke`
 - reach `self-host-web` 1: Sidebar › Connections › New connection, or a connection
 - reach `self-host-web` 1 web-route: `/org/$organizationSlug/connect`
 - reach `self-host-web` 1 web-route: `/org/$organizationSlug/connect/$connectionId`
@@ -1635,9 +1645,11 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - reach `self-host-web` 1 http: `POST /api/organizations/:organization/mcp-connections`
 - reach `self-host-web` 1 http: `POST /api/organizations/:organization/mcp-connections/:connection/revoke`
 - reach `self-host-web` 1 http: `PUT /api/organizations/:organization/mcp-connections/:connection`
-- reach `self-host-web` 2: Sidebar › Connections › Connected agents › Revoke agent
-- reach `self-host-web` 2 http: `GET /api/organizations/:organization/mcp-agents`
-- reach `self-host-web` 2 http: `POST /api/organizations/:organization/mcp-agents/:agent/revoke`
+- reach `self-host-web` 2: Sidebar › Connections › Connected agents › Rename
+- reach `self-host-web` 2 http: `PUT /api/organizations/:organization/mcp-agents/:agent/name`
+- reach `self-host-web` 3: Sidebar › Connections › Connected agents › Revoke agent
+- reach `self-host-web` 3 http: `GET /api/organizations/:organization/mcp-agents`
+- reach `self-host-web` 3 http: `POST /api/organizations/:organization/mcp-agents/:agent/revoke`
 - behavior `create-connection` works: New connection with a name and Use selected apps creates a connection limited to those apps.
 - behavior `create-connection` proof: A client authorized with it finds tools only from the selected apps.
 - behavior `choose-tools` works: For each app, the connection can allow All tools, Read-only tools or Specific tools, and its events.
@@ -1646,6 +1658,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `approval-permissions` proof: A call needing approval is answered where the connection says.
 - behavior `revoke-connection` works: Revoking a connection ends the access of every client using it.
 - behavior `revoke-connection` proof: The client's next request is refused and it must sign in again.
+- behavior `rename-agent` works: Rename gives a connected agent a display name and keeps its program name visible.
+- behavior `rename-agent` proof: After a reload, Revoke shows both names and the client still has access. Use original name clears the display name.
+- behavior `rename-agent` only on: `cloud-web`, `self-host-web`
 - behavior `revoke-agent` works: Revoke agent under Connected agents signs that agent out.
 - behavior `revoke-agent` proof: The agent is no longer listed and its next request is refused.
 - behavior `revoke-agent` only on: `cloud-web`, `self-host-web`
@@ -2063,6 +2078,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `server-down-offers-retry` fails: When the local server is not running, the page says Server unavailable and offers Retry.
 - behavior `server-down-offers-retry` proof: Retry succeeds once the server is started again.
 - behavior `server-down-offers-retry` only on: `local-web`
+- behavior `hidden-tabs-leave-room` works: However many dashboard tabs are open in the background, another one loads. A background tab keeps its title current and is live again once it is shown.
+- behavior `hidden-tabs-leave-room` proof: With seven tabs in the background the eighth shows the Apps page, and a renamed app has its new name in its tab's title and, once shown, in the list.
+- behavior `hidden-tabs-leave-room` only on: `local-web`
 - behavior `page-that-fails-to-load-offers-reload` fails: When the files of a page cannot be loaded, it says This page couldn’t load, with Reload page and a link to Apps.
 - behavior `page-that-fails-to-load-offers-reload` proof: Reload page shows the page once its files can be loaded.
 - behavior `page-that-fails-to-load-offers-reload` only on: `local-web`
@@ -3033,6 +3051,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `search-by-words` works: search returns matching tools with exact paths, one-line descriptions and input types, listing each app and its linked accounts once. Router namespaces include the title and first line of the description when provided.
 - behavior `search-by-words` proof: A tool listed on an app's Tools tab is found by a word from its description.
 - behavior `search-by-words` only on: `mcp`, `cli`
+- behavior `per-app-tool-description` works: With one tool per app, that tool's description includes the first line of the app's description before its operations. That is the author's, or the connected service's own when the author wrote none. An app with neither keeps the operations-only text.
+- behavior `per-app-tool-description` proof: An app whose root router describes the library lists that sentence on its MCP tool, an app that only connects an API lists the API document's own first line, and an app with no description lists only its name and operations.
+- behavior `per-app-tool-description` only on: `mcp`
 - behavior `search-pages` works: When there are more matches than fit, search returns a next value that reads the following page.
 - behavior `search-pages` proof: The last page returns no next value, and no tool repeats across pages.
 - behavior `search-pages` only on: `mcp`, `cli`
@@ -3081,6 +3102,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `unavailable-app` fails: search reports apps that cannot list tools right now, such as one whose account needs reconnecting.
 - behavior `unavailable-app` proof: The app's tools are absent, and a failed OpenAPI download identifies the source origin and HTTP status when available.
 - behavior `unavailable-app` only on: `mcp`
+- behavior `app-page-shown` works: A chat that shows a tool's page reads it from the app through Executor.
+- behavior `app-page-shown` proof: The read returns the page the app gave, under the address Executor listed.
+- behavior `app-page-shown` only on: `mcp`
+- behavior `app-page-missing` fails: When a chat can't get an app's page, the error says whether the page is not there or the app could not provide it.
+- behavior `app-page-missing` proof: A page the app doesn't have is not found, and a page the app fails to give names the app as the cause. A failure of Executor's own blames neither.
+- behavior `app-page-missing` only on: `mcp`
 - behavior `request-too-large` refuses: A request larger than one MCP request may carry, such as a call with very large input, is refused with a message giving the limit, saying nothing was done and to send less in one call.
 - behavior `request-too-large` proof: The refusal comes before any tool runs, and a call within the limit still answers.
 - behavior `request-too-large` only on: `mcp`
@@ -3121,3 +3148,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `approval-in-dashboard` proof: The tool runs only after approval, and declining leaves the service unchanged.
 - behavior `tool-fails` fails: A tool that fails shows the service's error instead of a result.
 - behavior `tool-fails` proof: The call is recorded as failed.
+- behavior `returned-tab` works: A tab that was in the background keeps the input typed there. Run tool waits until the tab has read again which accounts it runs as. A run submitted with different accounts than those linked is refused.
+- behavior `returned-tab` proof: Two accounts of one service traded places while the tab was hidden, and one was later replaced and deleted. The tab names the accounts as they are now before the tool can run, the tool reports the same ones, and the input is still filled in. A call held while the accounts swap is refused until the person runs it again.
+- behavior `returned-tab` only on: `local-web`

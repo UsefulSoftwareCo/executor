@@ -1,7 +1,8 @@
 import { RpcCallError } from "alchemy/Rpc";
 import { makeControlledClock, requestHeader } from "@executor-js/lab";
+import { SupervisorFailed } from "@executor-js/app-data/data-failure";
 import { defaultWebhookTransportLimits } from "apps/contracts";
-import { Clock, Context, Effect, Fiber, Schema, Tracer } from "effect";
+import { Clock, Context, Deferred, Effect, Exit, Fiber, Scheduler, Schema, Tracer } from "effect";
 import { HttpRouter, HttpServerRequest } from "effect/http";
 import { RuntimeProtocolFailed, WebhookFailed, webhookCallback } from "@executor-js/sdk/core";
 import { makeAppRunner } from "../../../../packages/sdk/src/implementation/app-runner.ts";
@@ -16,21 +17,22 @@ import {
   defaultWebhookRetryLimits,
   type WebhookRetryLimits,
 } from "../src/contracts/webhook-retry.ts";
+import { cacheCalls } from "../src/implementation/cache-calls.ts";
 import {
-  DeliveryTry,
-  FirstTryRefused,
+  LastDeliveryTry,
   WaitingRoom,
   type RepeatedRequest,
+  atFreshObject,
+  heldUntilAnswered,
+  lastTry,
   lateDeliveries,
   notStarted,
   sentOnce,
-  singleTry,
   webhookRetries,
 } from "../src/implementation/webhook-retry.ts";
 
 export const limits = defaultWebhookRetryLimits;
 export const waitsFor = sentOnce;
-export const firstTryRefused = FirstTryRefused;
 
 const webhookId = "00000000-0000-4000-8000-000000000000";
 export const deliveryUrl = `https://executor.test/api/webhooks/app_${webhookId}/whk_${webhookId}?a=1`;
@@ -54,7 +56,7 @@ const unused = () => {
 const throughRunner = (
   invoke: () => Effect.Effect<
     { readonly value: Schema.Json; readonly revision: number },
-    RpcCallError | RuntimeProtocolFailed
+    RpcCallError | RuntimeProtocolFailed | SupervisorFailed
   >,
 ) =>
   remoteAppRunner(
@@ -92,7 +94,7 @@ export const busyObject = (
     readonly delivery: number;
     readonly attempt: number;
     readonly at: number;
-  }) => CloudflareError | "answered" | { readonly app: Schema.Json },
+  }) => CloudflareError | "answered" | "turned-away" | "ending" | { readonly app: Schema.Json },
   limits?: WebhookRetryLimits,
 ) => {
   const received: Array<{ readonly delivery: number; readonly at: number }> = [];
@@ -117,6 +119,19 @@ export const busyObject = (
         attempts.set(delivery, attempt);
         const response = respond({ delivery, attempt, at });
         if (response === "answered") return { value: { ok: true, value: response }, revision: 1 };
+        if (response === "turned-away")
+          return yield* new SupervisorFailed({ reason: "storage", kind: "turned-away" });
+        if (response === "ending") {
+          broken = new RpcCallError({
+            method: "invoke",
+            cause: new Error("Durable Object reset because its code was updated."),
+          });
+          return yield* new SupervisorFailed({
+            reason: "storage",
+            kind: "turned-away",
+            ending: true,
+          });
+        }
         if ("app" in response) return { value: response.app, revision: 1 };
         broken = new RpcCallError({
           method: "invoke",
@@ -125,7 +140,9 @@ export const busyObject = (
         return yield* broken;
       });
     };
-    const call = throughRunner(() => notStarted(connect()));
+    const call = throughRunner(() =>
+      notStarted(atFreshObject(cacheCalls(connect), (object) => object)),
+    );
     return send(chars, call).pipe(
       Effect.withSpan("delivery"),
       Effect.withTracer(tracer),
@@ -241,6 +258,56 @@ export const callbackAnswer = (received: boolean) => {
   );
 };
 
+export const heldDeliveries = (custom: WebhookRetryLimits = limits) =>
+  Effect.gen(function* () {
+    const scope = yield* Effect.scope;
+    const held: Array<"held" | "let go"> = [];
+    const { advance, clock } = yield* makeControlledClock(yield* Clock.currentTimeMillis);
+    const settle = Effect.repeat(Effect.yieldNow, { times: 20 });
+    const hold = heldUntilAnswered(
+      (work) =>
+        Effect.sync(() => held.push("held")).pipe(
+          Effect.andThen(work.pipe(Effect.andThen(Effect.sync(() => held.push("let go"))))),
+          Effect.forkIn(scope, { startImmediately: true }),
+          Effect.asVoid,
+        ),
+      custom,
+      new WaitingRoom(),
+    );
+    const start = (handler: Effect.Effect<string, string>, announced?: string) =>
+      hold(handler).pipe(
+        Effect.provideService(
+          HttpServerRequest.HttpServerRequest,
+          HttpServerRequest.fromWeb(
+            new Request(deliveryUrl, {
+              headers: announced === undefined ? {} : { "content-length": announced },
+            }),
+          ),
+        ),
+        Effect.provideService(Clock.Clock, clock),
+        Effect.forkIn(scope, { startImmediately: true }),
+      );
+    const cutOffAfter = (steps: number) =>
+      start(Effect.never, "1000").pipe(
+        Effect.provideService(Scheduler.MaxOpsBeforeYield, steps),
+        Effect.flatMap(Fiber.interrupt),
+        Effect.andThen(settle),
+      );
+    const deliver = (end: Exit.Exit<string, string>, announced?: string) =>
+      Effect.gen(function* () {
+        const ends = yield* Deferred.make<void>();
+        const handler = yield* start(Effect.andThen(Deferred.await(ends), end), announced);
+        yield* settle;
+        return Effect.gen(function* () {
+          yield* Deferred.succeed(ends, undefined);
+          const answer = yield* Fiber.await(handler);
+          yield* settle;
+          return answer;
+        });
+      });
+    return { held, deliver, cutOffAfter, advance };
+  });
+
 export const mostBytes = defaultWebhookTransportLimits.maxBodyBytes;
 export const deliveredApp = `app_${webhookId}`;
 
@@ -294,8 +361,7 @@ export const cloudWebhooks = (
         };
       }) =>
         Effect.gen(function* () {
-          const kind = yield* DeliveryTry;
-          const last = kind !== "retries";
+          const last = yield* LastDeliveryTry;
           const once = Effect.gen(function* () {
             const at = yield* Clock.currentTimeMillis;
             const { [requestHeader]: _, ...headers } = input.request.headers;
@@ -307,9 +373,7 @@ export const cloudWebhooks = (
               ...(outcome === "refused" ? { notSent: true } : {}),
             });
           });
-          return yield* (
-            kind !== "retries" ? singleTry(kind)(once) : webhookRetries(custom, room)(100, once)
-          ).pipe(
+          return yield* (last ? lastTry(once) : webhookRetries(custom, room)(100, once)).pipe(
             Effect.tapError((error) =>
               error.notSent === true
                 ? Effect.map(DeliveryNotReceived, (notReceived) => notReceived())

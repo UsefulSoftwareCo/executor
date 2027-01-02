@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A call that keeps its turn until it has answered stops every call behind it while its handler waits."
+}

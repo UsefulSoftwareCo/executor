@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Cloudflare fails every later call on a stub whose object ended, so a second try on the same stub never reaches the fresh object."
+}

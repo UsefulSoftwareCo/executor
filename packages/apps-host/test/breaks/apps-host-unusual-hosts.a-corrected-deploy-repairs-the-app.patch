@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/executor.ts b/packages/apps-host/src/node/executor.ts
+--- a/packages/apps-host/src/node/executor.ts
++++ b/packages/apps-host/src/node/executor.ts
+@@ -991,6 +991,8 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
+           const before = yield* activeDescription(options.sql, target.id).pipe(
+             Effect.mapError(() => new StorageError()),
+           );
++          if (before !== undefined && unreadableProviders(before).length > 0)
++            return yield* new StorageError();
+           return yield* answered(
+             before,
+             yield* activated(

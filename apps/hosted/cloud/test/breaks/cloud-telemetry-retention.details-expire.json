@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The limit must apply to the traces and the logs."
+}

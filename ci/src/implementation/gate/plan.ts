@@ -562,7 +562,6 @@ export const journeyHarnessInputs = [
   "scripts/no-network.ts",
   "scripts/no-network",
   "ci/src/implementation/gate/namespace.ts",
-  ".github/actions/no-network",
   "lab/src",
   "lab/vendor",
   "lab/package.json",
@@ -573,7 +572,6 @@ export const journeyHarnessInputs = [
   "journeys/package.json",
   "scripts/journeys.ts",
   "vitest.journeys.config.ts",
-  ".github/actions/docker-store",
 ];
 
 export const journeyHarnessScripts = ["journeys:build", "journeys:build:desktop"];

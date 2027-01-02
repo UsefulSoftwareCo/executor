@@ -47,6 +47,7 @@ import {
 import { SkillFileProblem, skillFileProblemText } from "./skill-source.ts";
 import { StorageError, CredentialsError, RequestInvalid } from "./shared.ts";
 import { hostApiChangingCode } from "./host-api.ts";
+import { statedYouTubeShare } from "./youtube-share.ts";
 import {
   RuntimeBuildUnavailable,
   RuntimeFailure,
@@ -634,8 +635,15 @@ export interface ToolSearchInput {
    * is read-only, with an empty description. The first `described` of each target also keep their
    * input schema's property names and required list, with `true` for each property's schema. A tool
    * that takes `{ accountId, input }` keeps those of its first account's `input`, under `anyOf`.
+   * `appDescription` also asks for the description of each target's app, at most that many characters.
    */
-  readonly outline?: { readonly tools: number; readonly described: number } | undefined;
+  readonly outline?:
+    | {
+        readonly tools: number;
+        readonly described: number;
+        readonly appDescription?: number | undefined;
+      }
+    | undefined;
   /**
    * Answer only which targets list any tool, in `lists`; no tool is read or named. A caller limited
    * to some of an app's tools is answered for all of them.
@@ -672,6 +680,11 @@ export interface ToolSearchPage {
   readonly missing: ReadonlyArray<number>;
   /** For an outline, how many tools each target lists after the ones in `items`, by target index. */
   readonly unlisted?: ReadonlyArray<number> | undefined;
+  /**
+   * For an outline with `appDescription`, what each target's root router says about the app, by
+   * target index. A target that lists no tool under its scopes has none.
+   */
+  readonly appDescriptions?: ReadonlyArray<string | undefined> | undefined;
   /** For a presence or `takesAccount` search, the indexes of targets it holds for. */
   readonly lists?: ReadonlyArray<number> | undefined;
 }
@@ -1763,16 +1776,27 @@ export const AppProviderFailed = UserFacingError.define({
             },
             retryable: false,
           };
-        case "rate_limited":
+        case "rate_limited": {
+          const title = "Service rate limit reached";
+          const action = "Wait for the service’s rate limit to reset before trying again.";
+          const share = statedYouTubeShare(upstream);
+          if (share !== undefined)
+            return {
+              title,
+              description: share,
+              recovery: { action, instructions },
+              retryable: false,
+            };
           return {
-            title: "Service rate limit reached",
+            title,
             description: `${service} is limiting requests${target}${context}.${reported}`,
             recovery: {
-              action: "Wait for the service’s rate limit to reset before trying again.",
+              action,
               instructions: `The service reported a rate limit, so the credentials and permissions are not the problem. Wait for the retry time it states. If it states none, wait a second before trying again, double the wait each time, and run fewer calls at once. ${instructions}`,
             },
             retryable: true,
           };
+        }
         case "rejected":
           return {
             title: "Service rejected the request",

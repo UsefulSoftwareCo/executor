@@ -82,6 +82,7 @@ tests(declarations, {
         );
         expect(answer.sent).toBe(chars < 1_000_000 ? "text" : form);
         expect(answer.value).toEqual(value);
+        if (chars > 8_000_000) expect(answer.packedLeft).toBe(0);
       }),
     {
       runs: 4,

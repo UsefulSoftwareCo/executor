@@ -81,12 +81,6 @@ export const unclaimedEntrypoints: ReadonlyArray<Unclaimed> = [
     ],
   ),
   ...unclaimed(
-    "http cloud",
-    "internal",
-    "The queue of saved webhook deliveries sends them back through here. A request that Cloud did not seal itself gets 404.",
-    ["POST /api/internal/saved-deliveries/:appId/:subscriptionId"],
-  ),
-  ...unclaimed(
     "http self-host",
     "internal",
     "The dashboard batches its reads into one request here.",

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a saved definition were read by the rule for new ones, an app saved with any other host would lose its account in the list."
+}

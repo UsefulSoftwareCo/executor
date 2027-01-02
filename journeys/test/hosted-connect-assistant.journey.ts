@@ -31,6 +31,18 @@ for (const declaration of [steps.selfHost, steps.cloud])
         await page.getByRole("article", { name: /Other|custom/iu }).waitFor();
       });
       yield* web.checkpoint("other");
+      yield* web.act("choose Muse", async (page) => {
+        await page.getByRole("button", { name: "Muse" }).click();
+        await page.getByRole("article", { name: "Muse setup" }).waitFor();
+      });
+      const muse = yield* web.checkpoint("muse");
+      expect(muse).toContain(
+        "Create a Custom Connector named Executor for this remote MCP server:",
+      );
+      expect(muse).toContain(
+        "Click Connect in Muse and sign in to Executor. Choose your team, then approve.",
+      );
+      expect(muse).not.toContain("Under Access");
     }),
   );
 

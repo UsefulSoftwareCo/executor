@@ -1,4 +1,4 @@
-# HTTP routes Executor Cloud's API Worker mounts for the dashboard origin, which also answers any host no role claims: 253 routes.
+# HTTP routes Executor Cloud's API Worker mounts for the dashboard origin, which also answers any host no role claims: 252 routes.
 # Read from the source of apps/hosted/cloud/src/main.ts with the TypeScript checker, following each route layer
 # into the modules that define it; lists of pages computed at load time are read by importing their module.
 # Typed endpoints of ExecutorCloudApi are described in the API group files of http/cloud. The Worker cannot be
@@ -91,7 +91,6 @@ GET /api/organizations/:organization/apps/:app/ui  endpoint appUi.location (Exec
 GET /api/organizations/:organization/apps/:app/versions  endpoint apps.versions (ExecutorCloudApi)
 GET /api/organizations/:organization/apps/:app/versions/:version/display/file  endpoint apps.sourceDisplayFile (ExecutorCloudApi)
 GET /api/organizations/:organization/apps/:app/webhook-definitions  endpoint webhooks.definitions (ExecutorCloudApi)
-GET /api/organizations/:organization/apps/:app/webhook-saved-deliveries  endpoint webhooks.savedDeliveries (ExecutorCloudApi)
 GET /api/organizations/:organization/apps/:app/webhook-sources  endpoint webhooks.sources (ExecutorCloudApi)
 GET /api/organizations/:organization/apps/:app/webhooks  endpoint webhooks.list (ExecutorCloudApi)
 GET /api/organizations/:organization/apps/:app/webhooks/:subscription  endpoint webhooks.get (ExecutorCloudApi)
@@ -194,7 +193,6 @@ POST /api/events/relay/:subscriptionId  raw router handler
 POST /api/internal/app-domains/drain  raw router handler
 POST /api/internal/app-domains/resume  raw router handler
 POST /api/internal/jobs/:job  raw router handler
-POST /api/internal/saved-deliveries/:appId/:subscriptionId  raw router handler
 POST /api/internal/scheduled-runs  raw router handler
 POST /api/mcp/approvals/:requestId  raw router handler
 POST /api/oauth/callback/resolve  endpoint oauthCallback.resolve (ExecutorCloudApi)
@@ -256,4 +254,5 @@ POST /git/:owner/:repo/git-upload-pack  endpoint protocol.uploadPack
 PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  endpoint appAccounts.appLink (ExecutorCloudApi)
 PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  endpoint appAccounts.userLink (ExecutorCloudApi)
 PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  endpoint webhooks.configureSource (ExecutorCloudApi)
+PUT /api/organizations/:organization/mcp-agents/:agent/name  endpoint mcpConnections.renameAgent (ExecutorCloudApi)
 PUT /api/organizations/:organization/mcp-connections/:connection  endpoint mcpConnections.update (ExecutorCloudApi)

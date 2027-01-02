@@ -1,0 +1,16 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/telemetry.ts b/apps/hosted/cloud/src/infrastructure/telemetry.ts
+index 86079fd443..a137192eef 100644
+--- a/apps/hosted/cloud/src/infrastructure/telemetry.ts
++++ b/apps/hosted/cloud/src/infrastructure/telemetry.ts
+@@ -53,10 +53,7 @@ export const telemetryResources = Effect.gen(function* () {
+     kind: "otel:traces:v1" | "otel:logs:v1" | "otel:metrics:v1",
+     retention: Pick<Axiom.DatasetProps, "retentionDays" | "useRetentionPeriod"> = {},
+   ) => Axiom.Dataset(id, { name, kind, ...retention }).pipe(adopt(shared), retain());
+-  const detail =
+-    stage === productionStage
+-      ? { retentionDays: detailRetentionDays, useRetentionPeriod: true }
+-      : {};
++  const detail = {};
+   const traces = yield* dataset("TelemetryTraces", names.traces, "otel:traces:v1", detail);
+   const logs = yield* dataset("TelemetryLogs", names.logs, "otel:logs:v1", detail);
+   yield* dataset("TelemetryMetrics", names.metrics, "otel:metrics:v1");

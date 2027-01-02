@@ -404,9 +404,23 @@ export const invariants = {
   },
   "connect-form-notes-follow-the-format": {
     file: "packages/dashboard-start/test/connect-form-ui.test.ts",
-    rule: "The connect form's notes on where credentials are sent, the line below the fields and the mark beside each secret field, are shown for apps of the earlier format, as their hosts declare. For an app built with apps 2 or later the form shows neither, for pasted values and for a sign-in, whatever hosts its provider lists.",
+    rule: "The connect form shows the earlier format's notice on where credentials are sent, and its marks Hidden from app and Readable by app beside each secret field, only for apps of that format, as their hosts declare. For an app built with apps 2 or later it shows neither that notice nor those marks, for pasted values and for a sign-in, whatever hosts its provider lists. Its own line there promises no limit.",
     whyNoSurface:
       "The journeys' app is built in the earlier format, so no journey opens the connect form of an app built with apps 2. The test renders the form for both formats, with and without hosts.",
+    imports: ["./connect-form-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
+  },
+  "connect-form-new-format-lists-hosts": {
+    file: "packages/dashboard-start/test/connect-form-ui.test.ts",
+    rule: "The connect form of an app built with apps 2 or later says that the app can read the pasted values or the person's sign-in and send them anywhere, and then names the hosts its provider lists, joined as in the earlier format. Without hosts, or with an empty list, it is the first sentence alone. A form that asks for nothing secret has no such line.",
+    whyNoSurface:
+      "The journeys' app is built in the earlier format, so no journey opens the connect form of an app built with apps 2. The test renders the form with one host, several, a wildcard, a port and none.",
+    imports: ["./connect-form-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
+  },
+  "connect-form-new-format-machine-credential": {
+    file: "packages/dashboard-start/test/connect-form-ui.test.ts",
+    rule: "Where an app built with apps 2 or later uses the client credentials grant, nobody signs in: Executor keeps the client secret and the app gets an access token. The connect form therefore has no line about the person's sign-in, on connect and on reconnect, whatever hosts the provider lists. Apps of the earlier format keep their notice.",
+    whyNoSurface:
+      "The journeys' app is built in the earlier format, so no journey opens the connect form of an app built with apps 2. The test renders the form for connect and for reconnect, with and without hosts.",
     imports: ["./connect-form-server.ts", "@executor-js/sdk", "jsdom", "react", "react-dom/server"],
   },
   "dashboard-workflow-start-scoped-first-pages": {
@@ -658,6 +672,27 @@ export const invariants = {
       "node:url",
     ],
   },
+  "release-cli-reaches-its-own-addresses-directly": {
+    file: "ci/test/cli-built.test.ts",
+    rule: "Requests of the released CLI and its server to this computer's own addresses go direct. For every other request the person's proxy environment variables stay as they are.",
+    whyNoSurface:
+      "The compiled release runs on Bun, which applies proxy environment variables to fetch. Journeys and the lab run the command line from source on Node.",
+    imports: [
+      "../src/implementation/cli-chunks.ts",
+      "../src/implementation/cli-start.ts",
+      "../src/implementation/installed-cli.ts",
+      "../src/implementation/on-demand-names.ts",
+      "../src/implementation/recipes/cli.ts",
+      "../src/implementation/recipes/runtime.ts",
+      "@effect/platform-node/NodeServices",
+      "node:child_process",
+      "node:fs",
+      "node:http",
+      "node:os",
+      "node:path",
+      "node:url",
+    ],
+  },
   "npm-launcher-follows-setup-and-choice": {
     file: "ci/test/npm-launcher.test.ts",
     rule: "A stable launcher starts the major version named by --v1 or --v2, else by EXECUTOR_MAJOR, else by the choice saved in the data folder, else Executor 1 only when that folder holds an Executor 1 setup and no use of Executor 2. The flag and a detected Executor 1 are saved, EXECUTOR_MAJOR is not, all other arguments reach the program, and the launcher itself never writes to stdout.",
@@ -774,6 +809,92 @@ export const invariants = {
       "Only Cloud has this queue. A journey cannot cancel dozens of a program's requests at a service or count what the service has at once.",
     imports: ["../testing/outbound-queue/workerd.ts", "../testing/production-workers.ts"],
   },
+  "cloud-youtube-share-counts-exactly": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "On Cloud, each organization can use 2,500 YouTube units a Pacific day on Executor's shared Google sign-in. Calls made at once are counted one after another, so none goes out beyond the share and none that fits is stopped. A stopped call gets the text with the numbers of that moment.",
+    whyNoSurface:
+      "A share is used up only by thousands of calls to Google's real YouTube address on Executor's own Google client, which no test may use. The test runs the real counter in workerd.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-follows-the-pacific-day": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "An organization's YouTube share starts again when Google's limit does, at midnight Pacific time, also on the two days a year when that is an hour earlier or later in UTC than the day before.",
+    whyNoSurface:
+      "A share is used up only by thousands of calls to Google's real YouTube address on Executor's own Google client, which no test may use. The test runs the real counter in workerd.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-fails-open": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "A fault of the counter, or an answer that takes longer than half a second, never stops a call to YouTube. The call goes out uncounted and is recorded. Calls to other Google services never ask the counter.",
+    whyNoSurface:
+      "No surface can break the counter. The test replaces it with one that is missing, fails or never answers.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-counts-once-before-sending": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "A YouTube call is counted once, directly before it is sent. One whose caller leaves while it waits for its turn takes nothing from the share. One whose caller leaves while it is counted stays counted and is not sent. Once a call has gone out it counts in full, as it does at Google.",
+    whyNoSurface:
+      "A share is used up only by thousands of calls to Google's real YouTube address on Executor's own Google client, which no test may use. The test runs the real counter in workerd.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-is-per-organization": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "Each organization has a YouTube share of its own. However many calls one makes, they never use up or block another's.",
+    whyNoSurface:
+      "A share is used up only by thousands of calls to Google's real YouTube address on Executor's own Google client, which no test may use. The test runs the real counter in workerd.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-reports-faults-rarely": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "One running copy of Cloud reports a fault of the YouTube counter to Sentry at most once a minute, aside from the call. The traces hold each one.",
+    whyNoSurface: "Only Sentry receives these reports.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-counts-only-youtube": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "Only requests to the YouTube Data API count, each with the units in Google's table, 1 for an unlisted read and 50 for an unlisted change. Searches and video uploads have limits of their own at Google and take nothing from the share.",
+    whyNoSurface:
+      "A share is used up only by thousands of calls to Google's real YouTube address on Executor's own Google client, which no test may use. The test runs the real counter in workerd.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
+  "cloud-youtube-share-setting-is-exact": {
+    file: "apps/hosted/cloud/test/youtube-share.test.ts",
+    rule: "The share is on without the setting. The setting can turn it off or make it only count, and any other text stops the deploy.",
+    whyNoSurface: "The setting is read when Cloud is deployed, and no surface shows it.",
+    imports: [
+      "../src/implementation/youtube-share.ts",
+      "../testing/youtube-share/setting.ts",
+      "../testing/youtube-share/workerd.ts",
+    ],
+  },
   "cloud-reports-every-failure-of-its-own": {
     file: "apps/hosted/cloud/test/expected-errors.test.ts",
     rule: "Cloud reports to Sentry every failure that can be Executor's: its app runtime, builds, storage, workflow engine and network, a service it got no answer from, and any failure it does not recognize. Of failures that a connected service, a customer's sign-in or an app's own code answered with, and of callers that left, it reports one in a hundred, tagged as a sample. A service that rejects an OAuth client counts as a refusal, and so does a 4xx answer to a sign-in renewal that gives no usable reason. When Executor's network could not reach a service, the network's own report is always sent and the app error that follows is sampled. So a flood of them cannot use up the month's reports, and a sudden rise still shows.",
@@ -867,9 +988,16 @@ export const invariants = {
       "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
     imports: ["../testing/turned-away-deliveries.ts"],
   },
+  "cloud-deliveries-follow-a-restart": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "A deploy ends an app's object. A webhook delivery that the ending object didn't start goes to the fresh one within a third of a second, whoever sent it, and only once. The object itself says that it is ending and didn't start the call; after any other failure this never sends a delivery again.",
+    whyNoSurface:
+      "Only Cloudflare resets a running object, and no request can ask for it at a chosen moment.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
   "cloud-refusals-pass-the-preparing-worker": {
     file: "apps/hosted/cloud/test/webhook-retry.test.ts",
-    rule: "When the stateless Worker that prepares a call to an app's object is turned away by Cloudflare, the API server learns through it that the app received nothing. An answer of the app that claims the same counts as an ordinary failure, and a delivery is not sent again.",
+    rule: "When the stateless Worker that prepares a call to an app's object is turned away by Cloudflare, or by the object before the app got it, the API server learns through it that the app received nothing. An answer of the app that claims the same counts as an ordinary failure, and a delivery is not sent again.",
     whyNoSurface:
       "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself, behind the real runner on both sides.",
     imports: ["../testing/turned-away-deliveries.ts"],
@@ -916,54 +1044,40 @@ export const invariants = {
       "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
     imports: ["../testing/turned-away-deliveries.ts"],
   },
+  "cloud-deliveries-outlive-their-sender": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "Cloudflare ends a request when its sender hangs up, and with it everything the app still asks of Executor. So a delivery holds its request open until it is answered, and lets go however it ends. Cloudflare allows 30 seconds more at most.",
+    whyNoSurface:
+      "A sender that hung up sees nothing more, and only a deployed Worker ends its requests like that. The test watches the work the request is held for.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
+  "cloud-held-deliveries-stay-bounded": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "A held request keeps its body in memory, so a limit on their number and size applies per running copy of the API. A delivery past it isn't held: it runs as before and ends when its sender leaves. One that doesn't say its size clearly counts as the largest allowed.",
+    whyNoSurface:
+      "A sender can't see whether its request would outlive it, or which copy of the API took it.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
+  "cloud-held-deliveries-give-their-place-back": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "A request can be cut off at any step. Taking a place and promising to give it back are one step, so a delivery that ends early never keeps a place that the next one needs.",
+    whyNoSurface:
+      "A sender can't see whether its request would outlive it, or which copy of the API took it.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
+  "cloud-held-deliveries-leave-with-their-place": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "A place counts for a limited time, because a request that Cloudflare stops can't give it back. A delivery that runs longer is let go at that moment, so nothing is held that the limit no longer counts. Its sender, if still there, is answered all the same.",
+    whyNoSurface:
+      "A sender can't see whether its request would outlive it, or which copy of the API took it.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
   "cloud-late-deliveries-stay-bounded": {
     file: "apps/hosted/cloud/test/webhook-retry.test.ts",
     rule: "Late deliveries hold request bodies in memory, so a limit on their number and size applies per running copy of the API. It is half of the shared limit, so they never take the place of a delivery's first retry.",
     whyNoSurface:
       "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
     imports: ["../testing/turned-away-deliveries.ts"],
-  },
-  "cloud-saved-deliveries-run-once": {
-    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
-    rule: "A GitHub delivery that Cloudflare turned away before the app got it is saved and answered at once. The app then gets the request GitHub sent, a single time, also when GitHub sends the same delivery again while it waits.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
-    imports: ["../testing/overflowing-deliveries.ts"],
-  },
-  "cloud-unclear-replays-run-once": {
-    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
-    rule: "Once a saved delivery may have reached the app, it is dropped and counted, whatever became of it: a failure, a lost answer or a stop in the middle. When it is unclear whether a delivery was saved, it is not tried in any other way.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
-    imports: ["../testing/overflowing-deliveries.ts"],
-  },
-  "cloud-saved-deliveries-are-paced": {
-    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
-    rule: "Saved deliveries are sent a few each second and two at a time, so that they don't overload the app again. While the app still turns them away, the wait between tries grows.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
-    imports: ["../testing/overflowing-deliveries.ts"],
-  },
-  "cloud-saved-deliveries-stay-bounded": {
-    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
-    rule: "Each app has a limit on the number and size of its saved deliveries. What is still waiting after a day is dropped, and a week after the last one nothing of the app is left in this storage.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
-    imports: ["../testing/overflowing-deliveries.ts"],
-  },
-  "cloud-only-refused-deliveries-are-saved": {
-    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
-    rule: "Only a refusal that shows the app never got the call leads to saving, and only for GitHub, which never sends a failed delivery again. If the delivery can't be saved, the ordinary retries apply.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
-    imports: ["../testing/overflowing-deliveries.ts"],
-  },
-  "cloud-saved-deliveries-are-sealed": {
-    file: "apps/hosted/cloud/test/webhook-overflow.test.ts",
-    rule: "A saved delivery is encrypted for its own webhook before it leaves the API. The route that replays it accepts nothing that was not sealed that way, so nobody else can use it to reach an app.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
-    imports: ["../testing/overflowing-deliveries.ts"],
   },
   "cloud-repeated-acquire-claims-once": {
     file: "apps/hosted/cloud/test/cache-calls.test.ts",
@@ -988,6 +1102,18 @@ export const invariants = {
     whyNoSurface:
       "The app stopped waiting for the cancelled request, so no surface receives its status. It shows only in Cloud's own traces.",
     imports: ["../src/implementation/app-egress.ts"],
+  },
+  "apps-host-app-answers-are-measured": {
+    file: "packages/apps-host/test/app-pages.test.ts",
+    rule: "The trace holds the kind and the size in bytes of each answer the app host reads from an app, and nothing else from it. An answer that breaks off or takes too long counts as far as it was read.",
+    whyNoSurface: "No surface shows the trace.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-app-pages-name-their-failure": {
+    file: "packages/apps-host/test/app-pages.test.ts",
+    rule: "The app host reads an app's page from a plain or a streamed answer, and names each way the app can fail to give it. When Executor's own storage or app host fails, the read fails too, and the app is not blamed.",
+    whyNoSurface: "No surface can make an app fail in each of these ways.",
+    imports: ["../src/contracts/host-api.ts", "../testing/undeclared-lists.ts"],
   },
   "cloud-sign-in-library-shared-once-started": {
     file: "apps/hosted/cloud/test/auth-start.test.ts",
@@ -1166,6 +1292,39 @@ export const invariants = {
       "../src/implementation/openapi.ts",
     ],
   },
+  "openapi-form-strings-sent-as-given": {
+    file: "packages/apps/test/openapi-form-values.test.ts",
+    rule: "An OpenAPI tool sends each string of a URL-encoded or multipart form unchanged, alone or in a list, including one that reads as a number, null or other JSON. Fields that declare allowReserved are left out: their reserved characters, such as +, are not escaped.",
+    whyNoSurface:
+      "Only the service receives the form, and it can accept a changed value. The test compiles a description and reads the form that reaches fetch.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
+  "openapi-form-other-values-unchanged": {
+    file: "packages/apps/test/openapi-form-values.test.ts",
+    rule: "A URL-encoded or multipart form sends plain text, numbers, booleans and null as their text, a list of plain values joined by commas, a list of objects or an object as JSON text, and a file byte for byte.",
+    whyNoSurface:
+      "Only the service receives the form. The test compiles a description and reads the form that reaches fetch.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
+  "openapi-json-form-field-sent-as-json": {
+    file: "packages/apps/test/openapi-form-values.test.ts",
+    rule: "A list or object in a form field that declares application/json and no style is sent as its JSON text, so a list of one number stays a list, in URL-encoded and multipart forms.",
+    whyNoSurface:
+      "A caller sees the service's answer, not the encoding. The test reads the form that reaches fetch.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
   "invocation-fetch-query-sent-as-written": {
     file: "packages/telemetry/test/invocation-fetch-query.test.ts",
     rule: "A tool's fetch sends its URL's path and query exactly as serialized, dropping the fragment and preserving repeated keys, empty values, a bare ?, commas, slashes, colons and escapes on GET, text, keepalive and streamed requests.",
@@ -1249,6 +1408,13 @@ export const invariants = {
     whyNoSurface:
       "The record reaches only the operator's collector, where a monitor counts it; the test reads the batches the isolate sends.",
     imports: ["../src/app-forwarder.ts", "../src/isolate.ts", "../src/transport.ts"],
+  },
+  "cloud-telemetry-details-expire": {
+    file: "apps/hosted/cloud/test/telemetry-retention.test.ts",
+    rule: "A production deploy sets a limit of 180 days on the traces dataset and the logs dataset. It sets none on the metrics dataset, and no other stage sets one on its traces and logs. The security log keeps its own limit of 400 days.",
+    whyNoSurface:
+      "The limit is a setting of the operator's own log storage; the test reads the settings a deploy declares.",
+    imports: ["../src/infrastructure/telemetry.ts", "alchemy", "alchemy/Axiom", "alchemy/Stage"],
   },
   "cloud-telemetry-security-log-keeps-named-fields": {
     file: "packages/telemetry/test/security-audit.test.ts",
@@ -1844,6 +2010,34 @@ export const invariants = {
       "The moment between a deploy's answer and the end of its call is too short for a surface to stop a program in it.",
     imports: ["../testing/deployed-format.ts"],
   },
+  "mcp-large-replies-are-the-same-message": {
+    file: "packages/mcp/test/large-replies.test.ts",
+    rule: "On a host that writes large replies in pieces, a reply to a tool call whose result has, by estimate, more characters than the host's limit is written piece by piece while the client takes it. Together the pieces are, character for character, the reply of the same host without that limit, its images, sounds, resources and `_meta` included: on every MCP version Executor speaks, with and without a session, answered at once or after a quiet wait, for Executor's own tools and for an app's tools listed by name.",
+    whyNoSurface:
+      "A client sees only the finished message, not how it was written. The test asks two hosts for the same result, one with the limit and one without, for many shapes of results.",
+    imports: ["../testing/reply-versions.ts"],
+  },
+  "mcp-large-replies-keep-alives-apart": {
+    file: "packages/mcp/test/large-replies.test.ts",
+    rule: "While a large reply is written in pieces after a quiet wait, a keep-alive falls due after every piece the client takes, and each one that is sent stands between two messages, never inside one. Without the keep-alives the messages are, character for character, those of the same host writing the reply as a whole.",
+    whyNoSurface:
+      "When a keep-alive falls due while a reply is written depends on how fast a client reads. The test moves a test clock five seconds after every piece.",
+    imports: ["../testing/reply-versions.ts"],
+  },
+  "mcp-large-replies-are-held-once": {
+    file: "packages/mcp/test/large-replies.test.ts",
+    rule: "While a session sends a result of 29 MB, which a reply holds twice, its memory stays less than 50 MB above where it began, read after a collection at several points of the reply. This goes for one long text, one long field name and a list of many small items. Nothing of the result is left once the client has the reply.",
+    whyNoSurface:
+      "Memory is not visible to a client until Cloudflare ends the isolate, and no local host has that limit.",
+    imports: ["../testing/large-replies.ts"],
+  },
+  "mcp-large-replies-are-let-go": {
+    file: "packages/mcp/test/large-replies.test.ts",
+    rule: "A session lets go of a large result, its images, sounds and resources included, when the client leaves in the middle of the reply, and when a client that stays connected has taken nothing of the reply for 10 to 20 minutes, counted from the moment the result was ready. If such a client reads on later, the reply breaks off with an error and never looks finished. A client that keeps reading gets the whole reply, however slowly it reads. Until a part is sent, only a short mark stands for it in the message that the MCP library keeps, so that nothing else holds it. Long names inside a result's `_meta` are the exception.",
+    whyNoSurface:
+      "Memory is not visible to a client, and a real client would have to wait for 20 minutes. The test uses a test clock.",
+    imports: ["../testing/large-replies.ts"],
+  },
   "mcp-approved-results-fit-the-session": {
     file: "packages/mcp/test/approved-result.test.ts",
     rule: "When a host approves a tool call on the caller's behalf, the result that arrives after the approval is held to the same bound as the result of a call that needed none. A result that arrives after any approval counts among those its unfinished program holds, and the call counts as running meanwhile.",
@@ -1956,6 +2150,20 @@ export const invariants = {
       "../src/implementation/result-room.ts",
     ],
   },
+  "cloud-quiet-coordinator-sleeps": {
+    file: "apps/hosted/cloud/test/schedule-alarm.test.ts",
+    rule: "While nothing is due, Cloud's schedule coordinator makes one full pass an hour, no more and no fewer, also when it takes over an alarm set for a later day. The cron's look each minute reads when something is due next and starts no pass.",
+    whyNoSurface:
+      "A pass that finds nothing shows nowhere. The test drives the coordinator's alarm through hours and counts.",
+    imports: ["../testing/sleeping-coordinator.ts"],
+  },
+  "cloud-due-work-starts-while-the-coordinator-sleeps": {
+    file: "apps/hosted/cloud/test/schedule-alarm.test.ts",
+    rule: "On Cloud a schedule or a saved delivery starts within two seconds of its time and a webhook source's retry or a subscription's end within a minute, also when the coordinator was replaced. When the wake after a change is lost, the alarm is gone or held by the runtime, or storage can't be read, work starts within about a minute of that being over.",
+    whyNoSurface:
+      "A request can't lose a wake, hold the runtime's alarm or stop storage at a chosen moment. The test does each and measures when the work starts.",
+    imports: ["../testing/sleeping-coordinator.ts"],
+  },
   "cloud-mcp-keep-alives-survive-a-deploy": {
     file: "apps/hosted/cloud/test/mcp-keep-alive.test.ts",
     rule: "The gateway in front of Cloud MCP sessions tells each session that it sends the keep-alives, and a session leaves them to it only then. So while a deploy has old and new versions of the two running together, an idle connection still gets one every five seconds, and two at most.",
@@ -1969,6 +2177,13 @@ export const invariants = {
     whyNoSurface:
       "Registering takes less than a millisecond, and no surface can stop a request at a chosen step of it. The test stops a list after each step in turn and asks the server what it has.",
     imports: ["../testing/native-registration.ts"],
+  },
+  "mcp-app-pages-say-why-they-are-missing": {
+    file: "packages/mcp/test/app-pages.test.ts",
+    rule: "Reading an app's page answers with the page, says that it is not there, or says that the app could not provide it, and the trace holds which. A failure of Executor's own stays an internal error and is reported as itself.",
+    whyNoSurface:
+      "No surface can make each kind of failure happen, and none shows the trace or the report.",
+    imports: ["../testing/app-pages.ts"],
   },
   "mcp-idle-sessions-rest": {
     file: "packages/mcp/test/idle-subscription.test.ts",
@@ -2223,7 +2438,7 @@ export const invariants = {
   },
   "app-answers-arrive-the-same-in-every-form": {
     file: "packages/sdk/test/large-answers.test.ts",
-    rule: "A caller gets the same answer of an app whether its runner sent text, one packed body or packed parts. A runner sends a packed form only to a caller that asked for it, so callers and runners of different versions work together.",
+    rule: "A caller gets the same answer of an app whether its runner sent text, one packed body or packed parts. A runner sends a packed form only to a caller that asked for it, so callers and runners of different versions work together. Of a very large answer in parts, the caller keeps no part once it has read them.",
     whyNoSurface:
       "The result is the same on every surface. The test sends one answer in each form.",
     imports: ["../testing/large-answers.ts"],
@@ -2604,6 +2819,22 @@ export const invariants = {
       "fumadb-effect/pglite",
     ],
   },
+  "a-look-sees-what-a-pass-would-take": {
+    file: "packages/sdk/test/quiet-checks.test.ts",
+    rule: "For a host that sleeps between passes, one read says whether a pass would take a webhook source now, and another whether it would end a subscription that ran out. A source that isn't due yet, a source that is set up and a source put off while its owner is suspended don't count. Once the owner is back, its source counts again at once.",
+    whyNoSurface:
+      "Only the host asks, between two passes; what people see is the work itself, done on time. The test saves each state and compares the answer with what a pass takes.",
+    imports: [
+      "../src/contracts/app-slug.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/database.ts",
+      "../src/implementation/events.ts",
+      "../src/implementation/host-crypto.ts",
+      "../src/implementation/storage.ts",
+      "../src/implementation/webhook-sources.ts",
+      "fumadb-effect/pglite",
+    ],
+  },
   "ready-run-wakes-the-scheduler-now": {
     file: "packages/sdk/test/scheduled-run-wake.test.ts",
     rule: "While a run is ready to resume, the scheduler's next wake is now, whether the run's expiry is unset, past or still to come.",
@@ -2652,6 +2883,57 @@ export const invariants = {
       "../src/implementation/storage.ts",
       "../src/testing.ts",
       "fumadb-effect/pglite",
+    ],
+  },
+  "shared-client-requests-can-be-withheld": {
+    file: "packages/sdk/test/shared-client.test.ts",
+    rule: "When a request carries a token of the host's own OAuth client, whatever sends it is told the owner of the account and can answer in place of the service. It is told nothing about an account on another client. The app gets neither the owner nor the token.",
+    whyNoSurface:
+      "The token of an operator's own client goes only to the service's real address, which no test may call.",
+    imports: [
+      "apps/contracts",
+      "../src/contracts/oauth.ts",
+      "../src/contracts/provider.ts",
+      "../src/contracts/shared.ts",
+      "../src/contracts/tools.ts",
+      "../src/contracts/workerd-host.ts",
+      "../src/contracts/youtube-share.ts",
+      "../src/implementation/credential-handles.ts",
+      "../src/implementation/provider.ts",
+    ],
+  },
+  "shared-client-owner-is-sealed": {
+    file: "packages/sdk/test/shared-client.test.ts",
+    rule: "The owner a shared-client request counts for is part of the encrypted credential, set by the product from the stored account. An app can neither set nor change it, and a credential altered by it or sealed for another app is refused.",
+    whyNoSurface:
+      "The token of an operator's own client goes only to the service's real address, which no test may call.",
+    imports: [
+      "apps/contracts",
+      "../src/contracts/oauth.ts",
+      "../src/contracts/provider.ts",
+      "../src/contracts/shared.ts",
+      "../src/contracts/tools.ts",
+      "../src/contracts/workerd-host.ts",
+      "../src/contracts/youtube-share.ts",
+      "../src/implementation/credential-handles.ts",
+      "../src/implementation/provider.ts",
+    ],
+  },
+  "youtube-share-is-told-exactly": {
+    file: "packages/sdk/test/shared-client.test.ts",
+    rule: "An agent is told about a used-up YouTube share in Executor's own text, which starts by naming the share, and beside it only what any rate limit says. Only the exact text counts, so no service or app can have other words shown as Executor's.",
+    whyNoSurface:
+      "Reaching the share takes thousands of calls to Google's real YouTube address on Executor's own Google client.",
+    imports: [
+      "apps/contracts",
+      "../src/contracts/oauth.ts",
+      "../src/contracts/provider.ts",
+      "../src/contracts/shared.ts",
+      "../src/contracts/tools.ts",
+      "../src/contracts/workerd-host.ts",
+      "../src/contracts/youtube-share.ts",
+      "../src/implementation/credential-handles.ts",
+      "../src/implementation/provider.ts",
     ],
   },
   "stated-rate-limits-are-reported-as-rate-limits": {
@@ -2780,6 +3062,13 @@ export const invariants = {
       "../testing/organization-app-data.ts",
     ],
   },
+  "finished-removal-outlives-an-update": {
+    file: "apps/hosted/cloud/test/woken-organization-removal.test.ts",
+    rule: "The run of an organization's removal sleeps for 25 hours after its last step and then cancels the billing once more. If Cloud was updated meanwhile, a removal that is already done goes straight on to that, whatever the setting says. A removal that isn't done, is gone or can't be read still has to list its apps first.",
+    whyNoSurface:
+      "The run wakes 25 hours after the removal, on a newer version, for an organization nobody can open any more. The test wakes the real run with the steps an earlier version had stored.",
+    imports: ["../testing/woken-organization-removal.ts"],
+  },
   "app-data-is-erased-only-where-chosen": {
     file: "apps/hosted/cloud/test/organization-app-data.test.ts",
     rule: "The setting decides whose app data is erased: nobody's, that of organizations that were kept for their owners first, or everybody's. While it says paused, a run stops before it ends or erases anything but the plan. App data is never erased for an organization whose removal hasn't started.",
@@ -2902,7 +3191,7 @@ export const invariants = {
   },
   "too-many-erases-stop-by-themselves": {
     file: "apps/hosted/cloud/test/organization-erase-setting.test.ts",
-    rule: "When more erases fall into one hour than deletions normally do, the job starts none of them and erasing stops by itself. It goes on once an operator releases it for a number that fits.",
+    rule: "When more erases begin within one hour than deletions normally do, or more held organizations are due at once than a pause or an outage explains, the job starts none of them and erasing stops by itself. It goes on once an operator releases it for a number that fits. Fewer that are due together don't stop it: they begin only as far as that number of erases an hour leaves room.",
     whyNoSurface: "No surface shows the job. The test runs it over a real database.",
     imports: ["../testing/erase-brake.ts", "../testing/organization-erase-setting.ts"],
   },
@@ -4424,13 +4713,6 @@ export const invariants = {
       "The webhook journeys cover individual accounts. Testing the title mapping with fixed IDs distinguishes accounts with the same label, provider and ID prefix across reordering and removal of a duplicate. Journeys normalize generated IDs in recordings.",
     imports: ["@executor-js/sdk", "../src/implementation/dashboard/webhook-titles.ts"],
   },
-  "saved-deliveries-say-what-to-do": {
-    file: "packages/ui/test/saved-deliveries.test.ts",
-    rule: "The Webhooks page reports a webhook's saved deliveries only when there is something to report. Each kind of problem says whether to redeliver from GitHub and when not to, because a delivery that did arrive would run twice.",
-    whyNoSurface:
-      "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. So no journey can bring a saved delivery about.",
-    imports: ["../src/implementation/dashboard/saved-deliveries.ts"],
-  },
   "release-decided-before-building": {
     file: "ci/test/release-rules.test.ts",
     rule: "A release or candidate is refused before any builder starts when its version is already public or a newer one of its channel is, when a release's commit is already released, when another run holds the publication lock (for a release), or when the workflows running are not the ones in the commit being built.",
@@ -4970,6 +5252,26 @@ export const invariants = {
       "The template is the lab's own preparation, not the product. A suite cannot start its runs at an exact interleaving, and a race it loses shows as a different failure each time.",
     imports: ["../src/implementation/published-directory.ts"],
   },
+  "cloud-start-processes-never-lock-each-other-out": {
+    file: "lab/test/cloud-start.test.ts",
+    rule: "From before the first of Cloud's processes starts until all of them are up, the lab keeps the databases that they share open, the local runtime's cache and R2, so processes that open them at the same moment all start, in a new storage directory as in one that an earlier Cloud left.",
+    whyNoSurface:
+      "Several processes sharing one SQLite file is how Cloud runs locally, not the product: on Cloudflare the cache and R2 are the platform's. A journey shows only the rare run where two of them met, as a Cloud that never started.",
+    imports: [
+      "../src/implementation/shared-databases.ts",
+      "../src/implementation/fresh-connections.ts",
+      "@alchemy.run/cloudflare-runtime/core",
+      "@alchemy.run/cloudflare-runtime/core/bindings",
+      "@effect/platform-node",
+    ],
+  },
+  "cloud-start-ends-with-the-error-a-part-reported": {
+    file: "lab/test/cloud-start.test.ts",
+    rule: "When the local runtime reports that it could not start a part of Cloud, and that part is not up, the lab's start of Cloud ends with the whole reported error in its message. Nothing else ends it before its limit: not the time it takes, not an error a build or the product's own code prints, and not an error of a part that is up.",
+    whyNoSurface:
+      "How the lab waits for Cloud is not the product. A journey run shows it only when a part fails to start, and then as a wait of ten minutes that names the part without its error.",
+    imports: ["../src/implementation/start-errors.ts"],
+  },
   "postgres-log-beside-the-product-log": {
     file: "lab/test/postgres-log.test.ts",
     rule: "The lab's Postgres writes its log beside the log of the product it serves, named after it (cloud.log gives cloud-postgres.log), with the time of every connection it receives, so whatever keeps a run's product log, such as a failed gate run's evidence, keeps the database's log too; a line Postgres prints is in that file once the lab has read it, and a line it never prints is named when Postgres's output ends.",
@@ -5237,20 +5539,6 @@ export const invariants = {
       "../src/implementation/self-host.ts",
       "@effect/platform-node",
     ],
-  },
-  "machine-input-keys-follow-pins-not-checkouts": {
-    file: "ci/test/machine-inputs.test.ts",
-    rule: "Each cache key a CI machine restores its inputs from (browser, Rust toolchain, collector build, ffmpeg packages, workerd archive, self-host stages) is made from the pins and sources of that input alone: it changes when one of them changes and not when anything else in the checkout does, and two checkouts with the same pins and sources give the same keys wherever they sit, so a machine reads what another checkout with the same pins saved.",
-    whyNoSurface:
-      "A key that missed would only make machines fetch what they could have read, and one that matched too widely would hand a stale input to every machine; no test or journey sees which.",
-    imports: ["../src/implementation/machine-inputs.ts", "@effect/platform-node"],
-  },
-  "machine-input-record-says-what-was-saved": {
-    file: "ci/test/machine-inputs.test.ts",
-    rule: "The inputs job's record calls a cache saved only when its key was already there or this job made it and the save step succeeded; a failed make or a failed save is recorded as missing, and the job then fails.",
-    whyNoSurface:
-      "The record is how a base run says what pull requests will find; nothing else reads it, and a record that claimed a save that failed would make a later miss look like a bug in the reader.",
-    imports: ["../src/implementation/machine-inputs.ts", "@effect/platform-node"],
   },
   "api-transcript-hides-secrets-and-run-to-run-values": {
     file: "lab/test/api-transcript.test.ts",
@@ -5562,6 +5850,13 @@ export const invariants = {
       "The copies belong to the test tooling, not the product. The test sends each signal to a real run.",
     imports: ["./run-copies-made.ts"],
   },
+  "a-half-removed-run-copy-keeps-its-record": {
+    file: "lab/test/run-copies.test.ts",
+    rule: "A run that removes its own copy of the code or its own test data takes the record of who made it last. So if the run is killed halfway, the next clearing still knows whose copy it is and removes the rest.",
+    whyNoSurface:
+      "The copies belong to the test tooling, not the product. The test kills a real run while it removes its copy.",
+    imports: ["./run-copies-made.ts"],
+  },
   "hosted-run-image-is-its-own": {
     file: "lab/test/run-image.test.ts",
     rule: "Each run of the hosted tests names its self-host image with its start and a random part, so no other run's build can take the name away, whatever it builds and whenever it starts.",
@@ -5572,6 +5867,20 @@ export const invariants = {
   "hosted-run-images-outlive-only-killed-runs": {
     file: "lab/test/run-image.test.ts",
     rule: "A run of the hosted tests removes an image of an earlier run only if the whole name is one that a run makes, the image's label repeats exactly that name, the run started more than a day ago and no container uses it, running or stopped. Images of other tests, other people and runs that may still be going stay.",
+    whyNoSurface:
+      "The image belongs to the test tooling, not the product. The test gives the rule made-up images.",
+    imports: ["../src/contracts/run-image.ts"],
+  },
+  "journeys-run-image-is-its-own": {
+    file: "lab/test/run-image.test.ts",
+    rule: "Each run of the journeys names its self-host image with its start and a random part, not with its checkout, so another run in the same checkout can't take the name away when it builds.",
+    whyNoSurface:
+      "The image belongs to the test tooling, not the product. Only two runs beside each other in one checkout would show a shared name.",
+    imports: ["../src/contracts/run-image.ts"],
+  },
+  "journeys-run-images-outlive-only-killed-runs": {
+    file: "lab/test/run-image.test.ts",
+    rule: "A run of the journeys removes an image of an earlier run only by the rule of the hosted tests, and only if its name is one that a journeys run makes. Images that journeys once named after their checkout carry no run's mark and stay, as do those of the hosted tests.",
     whyNoSurface:
       "The image belongs to the test tooling, not the product. The test gives the rule made-up images.",
     imports: ["../src/contracts/run-image.ts"],
@@ -6047,6 +6356,108 @@ export const invariants = {
     whyNoSurface:
       "A surface shows one list at a time, not whether a value behind it was dropped. The test follows what each list read through generated histories.",
     imports: ["../testing/node-supervisor.ts", "../../sdk/src/implementation/declarations.ts"],
+  },
+  "app-data-calls-start-in-turn": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "An app's data supervisor starts the calls it has let in one at a time, in the order it let them in. A call starts only after the event loop has passed once since the start before it, so finished calls are answered and new ones taken in between.",
+    whyNoSurface:
+      "A caller sees only how long its own answer took. The order of starts and answers inside the object shows in no reply.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-held-up-calls-start-in-turn": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "Calls that one call held up, because it runs alone or has another identity, take their turns like all others once they are let in. A call keeps its turn until the app has it, however long it takes to prepare, so they never start all at once.",
+    whyNoSurface:
+      "A surface can't hold one call open while others of chosen identities wait, or see when each starts.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-waiting-calls-let-new-ones-in": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "While calls wait for their turn, the supervisor waits for a confirmed write after every `startsPerConfirmation` starts, because only that makes Cloudflare take in new calls. A failed confirmation never stops the calls behind it.",
+    whyNoSurface: "No reply shows what the supervisor waited for between two calls.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-running-calls-hold-no-turn": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "A call gives its turn on as soon as it has started. A handler that waits, also for a call that comes after it, never keeps another call from starting.",
+    whyNoSurface:
+      "A surface can't place calls at exact points of each other's run or see that one started.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-cancelled-calls-never-start": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "A call cancelled before its turn never reaches the app, and the calls behind it still start in order.",
+    whyNoSurface:
+      "A caller that has gone sees nothing, and the others can't tell which call started.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-cut-off-calls-hold-no-turn": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "A call gets its turn and the duty to give it back in one step. Cut off at any moment, it leaves no turn behind that nobody gives back.",
+    whyNoSurface: "No request can choose the step at which its call is cut off.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+
+  "app-data-waiting-calls-stay-bounded": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "Webhook deliveries are taken in only while everything that waits, to be let in or for its turn, holds at most `maxWaitingChars`. One past that is turned away before it starts, and one that finds nothing waiting is taken whatever its size. An ordinary call is never refused for it.",
+    whyNoSurface:
+      "A refused call looks like any call to a busy app, so no reply shows what the supervisor counted.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-deliveries-start-in-time": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "A webhook delivery whose turn comes more than `longestWaitMs` after it arrived is turned away before it starts, so a slow app is never busy for minutes with calls that nobody waits for. Turning many away in a row holds nobody up. An ordinary call is never refused for it.",
+    whyNoSurface: "By then the sender has hung up, so no reply shows whether the delivery ran.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-changes-are-never-forgotten": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "While a write runs, storage says a change is owed and an alarm is set, so a supervisor that stops halfway still announces the change. Writes that wait for each other share that mark, and the last one clears it, or the alarm does when the last ones never ran.",
+    whyNoSurface:
+      "Only a supervisor that stops in the middle of a write needs the mark, and no request can ask for that.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-owed-changes-wait-for-no-writer": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "The alarm announces a change that is still owed as soon as no write runs. Writes that only wait never put it off.",
+    whyNoSurface:
+      "It takes a failed save in the object's own storage, which no request can ask for.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-reset-objects-end": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "Once Cloudflare has reset an object's storage, as on a deploy, the supervisor starts no more calls, turns the deliveries that wait away so that they are tried again, and ends the object. The next call gets a fresh one.",
+    whyNoSurface:
+      "Only Cloudflare resets a running object's storage, and no request can ask for it at a chosen moment.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-reset-objects-answer-everyone": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "Once Cloudflare has reset an object's storage, a call that another one keeps out waits no longer. It gets its answer before the object ends, so a delivery can be tried again.",
+    whyNoSurface:
+      "Only Cloudflare resets a running object's storage, and no request can ask for it at a chosen moment.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-reset-objects-wait-for-no-storage": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "Once Cloudflare has reset an object's storage, no step waits for that storage any longer. Everything still open there fails at once, so a call that was being prepared gets its answer in time.",
+    whyNoSurface:
+      "Only Cloudflare resets a running object's storage, and no request can ask for it at a chosen moment.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-reset-objects-start-nothing": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "The last look at whether Cloudflare has reset the object's storage comes in the same step that hands the call to the app, so no call starts in an object that is about to end.",
+    whyNoSurface:
+      "Only Cloudflare resets a running object's storage, and no request can ask for it at a chosen moment.",
+    imports: ["../testing/busy-supervisor.ts"],
+  },
+  "app-data-restarts-wait-for-the-queue": {
+    file: "packages/app-data/test/call-turns.test.ts",
+    rule: "A call that finds the app idle restarts it for a fresh request allowance, except while calls that were let in with it wait for their turn. Then up to `maxCallsInOneLife` calls share one life of the app.",
+    whyNoSurface: "No reply tells whether the app was started again for a call.",
+    imports: ["../testing/busy-supervisor.ts"],
   },
   "app-cache-leases-survive-failed-renewals": {
     file: "packages/app-cache/test/hold-leases.test.ts",
@@ -6763,7 +7174,7 @@ export const invariants = {
   },
   "tool-outline-matches-each-listing": {
     file: "packages/sdk/test/tool-outline.test.ts",
-    rule: "An outline of several targets lists, for each target, the first tools that listing the target alone returns under the same scopes and router, in the same order, and counts the rest; its tools keep their name and read-only flag, and the first described ones also their argument names in order and their required list. A target whose listing is gone or belongs to another app is reported missing and lists nothing.",
+    rule: "An outline of several targets lists, for each target, the first tools that listing the target alone returns under the same scopes and router, in the same order, and counts the rest; its tools keep their name and read-only flag, and the first described ones also their argument names in order and their required list. A target whose listing is gone or belongs to another app is reported missing and lists nothing. An app's description comes with the outline only for a target that lists a tool under its scopes, cut to the length asked for, and is left out when Postgres cannot read it.",
     whyNoSurface:
       "tools/list shows the outline as one app's tool, already shortened, so it cannot show that the batched read and each app's own listing agree for every grant; the batch exists to cost the shared Postgres less.",
     imports: [
@@ -7396,6 +7807,62 @@ export const invariants = {
     whyNoSurface:
       "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test asks the function every host's deploy uses.",
     imports: ["../src/node/provider-hosts.ts"],
+  },
+  "apps-host-lists-apps-with-any-saved-hosts": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "An app that is already saved is always listed, with the hosts its provider names, whatever those are. It never keeps another app, its page or its accounts from being listed.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-unreadable-provider-hides-no-app": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "When the provider of a saved app's account cannot be read, the app is listed without that account and the error is logged. Every other app is listed as before.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-refuses-unusable-providers-before-activation": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "A deploy of a new-format app whose provider names something that is no host name, or cannot be read, is refused with the reason before anything is activated. The version that was active stays active, and an app that had none still has none.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-corrected-deploy-repairs": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "An app that was saved with a provider a deploy would refuse is repaired by deploying it again with a usable one.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-accepts-host-names-in-capitals": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "A provider's hosts may write a host name in capitals. The app deploys, its account can be linked, and the account's requests to that host carry the key.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-refuses-keys-of-unreadable-providers": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "When the provider of a linked account cannot be read, a run that needs the account is refused with the reason. It never goes on with another account, and it works again once the app is deployed with a provider that can be read.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-keeps-accounts-of-unreadable-providers": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "An account whose provider cannot be read stays saved and linked. Listing the app, running it, a refused deploy and the deploy that repairs it change neither, and the deploy does not say that the account is newly required or no longer required.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-shows-accounts-of-unreadable-providers": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "The app's Accounts tab shows a linked account whose provider cannot be read, with the reason where a failed check stands.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
   },
   "apps-host-says-the-stated-reason": {
     file: "packages/apps-host/test/stated-reason.test.ts",
@@ -8037,6 +8504,42 @@ export const invariants = {
       "It takes a failed or hanging statement at a chosen moment among overlapping checks, which no surface can arrange.",
     imports: ["../testing/gathered-checks.ts"],
   },
+  "workflow-run-ends-without-the-app": {
+    file: "apps/hosted/server/test/workflow-app-refusal.test.ts",
+    rule: "A workflow run of a person who may no longer use the app ends at once, when it opens and at its next step, whether or not it uses an account. The hosted check's refusal is told apart from storage being down, which the run waits out.",
+    whyNoSurface:
+      "Access has to end between two steps of one run, and a surface shows only that the run failed, not that it wasn't tried again first.",
+    imports: ["../testing/workflow-app-refusal.ts"],
+  },
+  "workflow-run-outlives-a-short-outage": {
+    file: "packages/sdk/test/workflow-run-outage.test.ts",
+    rule: "When a workflow run's accounts cannot be read, opening the run is tried again for about half a minute, and a step is tried again as its own retry options or the host's engine say, also when the app runs in a process of its own. No finished step runs again. Only a certain answer ends the run at once: the sign-in has ended, an account is missing or its use is refused.",
+    whyNoSurface:
+      "Storage or a sign-in service has to fail at one exact read of a run and work again at the next.",
+    imports: ["../testing/workflow-outage.ts"],
+  },
+  "workflow-run-waits-for-a-kept-sign-in": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "Executor asks to reconnect an account once its service has refused every renewal for a day, but keeps the saved sign-in and tries it again every few hours. Workflow runs count that as an outage. Only a sign-in the service says has ended is certain and ends the run at once.",
+    whyNoSurface:
+      "Every state here follows a day of a service refusing renewals, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service.",
+    imports: [
+      "../testing/oauth-callbacks.ts",
+      "../src/implementation/through-outage.ts",
+      "../src/implementation/tools.ts",
+    ],
+  },
+  "workflow-run-waits-for-a-missing-client": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "An account signed in through the operator's own OAuth client can't be renewed while that client isn't configured. Its saved sign-in still works once the client is back, so workflow runs count that as an outage. A sign-in that has expired and has nothing to renew it with is certain and ends the run at once.",
+    whyNoSurface:
+      "The operator's client has to go missing after an account signed in and come back later, which no surface can do to a running host.",
+    imports: [
+      "../testing/oauth-callbacks.ts",
+      "../src/implementation/through-outage.ts",
+      "../src/implementation/tools.ts",
+    ],
+  },
   "workflow-starts-overlap": {
     file: "apps/hosted/server/test/workflow-starts.test.ts",
     rule: "Starts of one app's workflows, also with the same account, are saved side by side. None waits until another has been saved.",
@@ -8484,7 +8987,14 @@ export const invariants = {
   },
   "a-hold-is-erased-only-when-due": {
     file: "apps/hosted/server/test/organization-restore.test.ts",
-    rule: "Erasing a held organization starts by itself only when its date has come and 14 full days have passed since it was deleted, by the database's clock. At most 100 run or finish within 24 hours, also when earlier ones could not start. Those an owner erased before their date don't count towards that number.",
+    rule: "Erasing a held organization starts by itself only when its date has come and 14 full days have passed since it was deleted, by the database's clock.",
+    whyNoSurface:
+      "No setting turns holds on yet, and it happens 14 days after a deletion. The test moves the saved dates.",
+    imports: ["../testing/organization-restore.ts"],
+  },
+  "due-holds-are-erased-a-few-at-a-time": {
+    file: "apps/hosted/server/test/organization-restore.test.ts",
+    rule: "When many held organizations are due at once, for example after a pause, at most five of them begin within an hour and at most 100 run or finish within 24 hours. The others follow as soon as those numbers allow, the longest overdue first. Those an owner erased before their date don't count.",
     whyNoSurface:
       "No setting turns holds on yet, and it happens 14 days after a deletion. The test moves the saved dates.",
     imports: ["../testing/organization-restore.ts"],
@@ -8764,13 +9274,6 @@ export const invariants = {
       "A removed organization's records are deleted within seconds, so a surface cannot send to one in time.",
     imports: ["../testing/removed-organization-doors.ts"],
   },
-  "removed-organization-gets-no-saved-delivery": {
-    file: "apps/hosted/cloud/test/removed-organization-doors.test.ts",
-    rule: "A delivery that was saved while an app was busy is not sent to it once its organization is removed, and is not tried again. Saved deliveries of every other organization are sent.",
-    whyNoSurface:
-      "Cloud itself decides when it sends a saved delivery, so a surface cannot choose that moment.",
-    imports: ["../testing/removed-organization-doors.ts"],
-  },
   "removed-organization-admits-no-sign-in": {
     file: "apps/hosted/cloud/test/removed-organization-doors.test.ts",
     rule: "A removed organization's app addresses complete no sign-in. Other sign-ins complete as before.",
@@ -8903,6 +9406,13 @@ export const invariants = {
     whyNoSurface:
       "The type check names every declared error without a message, so a journey has no simple way to meet one. The test asks the dashboard's own messages about made-up errors.",
     imports: ["../src/contracts/errors.ts"],
+  },
+  "local-hidden-tab-gives-its-connections-back": {
+    file: "apps/local/web/test/page-shown.test.ts",
+    rule: "A hidden Local dashboard tab gives back live connections. An app title read repeats after 15 seconds and gives up after five. When a tab returns, a storage outage or a missing answer is shown after ten seconds.",
+    whyNoSurface:
+      "A title read has to hang, fail or answer at an exact moment. A controlled clock drives the live reads and the deadline.",
+    imports: ["../src/contracts/page-shown.ts"],
   },
   "connect-an-account-opens-its-form": {
     file: "apps/local/web/test/account-connection-link.test.ts",
@@ -9391,6 +9901,12 @@ export const invariants = {
     rule: "Each request reads the connection's current approval requirement, so a grant recorded with another approval mode is refused while its connection requires browser approval.",
     whyNoSurface:
       "The test changes the stored connection after the sign-in, which no surface can do.",
+    imports: ["@executor-js/mcp-auth", "../testing/auth-database-host.ts"],
+  },
+  "mcp-request-records-its-address-kind": {
+    file: "apps/hosted/cloud/test/mcp-address-kind.test.ts",
+    rule: "A request at a URL that names a connection records on its span how that connection relates to its sign-in: its own, the one it consented at, another one of that person's, somebody else's, or none; a request at the plain URL records nothing.",
+    whyNoSurface: "The value is only in the host's own traces, which no surface shows.",
     imports: ["@executor-js/mcp-auth", "../testing/auth-database-host.ts"],
   },
   "connection-approval-fixed-at-creation": {
@@ -10340,6 +10856,20 @@ export const invariants = {
     whyNoSurface:
       "Which ports a process Local starts listens on is not part of any answer; the test asks the operating system.",
     imports: ["../testing/listening-ports.ts"],
+  },
+  "local-refusal-reaches-a-client-that-sends-first": {
+    file: "apps/local/server/test/unread-upload.test.ts",
+    rule: "A Local on Bun that refuses an upload as too large lets a client that is still sending finish and read the 413.",
+    whyNoSurface:
+      "The other tests run Local on Node, which does not close a connection right after an early answer. Only Bun, which the packaged Local runs on, does.",
+    imports: ["../testing/unread-upload.ts"],
+  },
+  "local-refused-upload-does-not-hold-its-connection": {
+    file: "apps/local/server/test/unread-upload.test.ts",
+    rule: "A Local on Bun closes the connection of a client that goes on sending after its upload was refused as too large.",
+    whyNoSurface:
+      "How long a refused connection lives is not part of any answer, and it depends on Bun, which the packaged Local runs on.",
+    imports: ["../testing/unread-upload.ts"],
   },
   "local-does-not-start-on-newer-data": {
     file: "apps/local/server/test/older-data.test.ts",

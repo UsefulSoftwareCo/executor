@@ -362,10 +362,10 @@ export class RuntimeProtocolFailed extends Schema.TaggedError<RuntimeProtocolFai
     message: Schema.optional(BuildMessage),
     /**
      * The runtime received no work. Either the host's connection never formed, or, for a webhook
-     * delivery on Cloud, Cloudflare turned the call away at a full queue. Only the host's own
-     * transport sets it, and the host's runner passes it on in its own refusal, never from an app's
-     * answer, so an app cannot produce it. Its `reason` stays one older readers know
-     * (`disconnected` or `overloaded`); they drop this field.
+     * delivery on Cloud, Cloudflare or the app's data supervisor turned the call away before the
+     * app got it. Only the host's own transport sets it, and the host's runner passes it on in its
+     * own refusal, never from an app's answer, so an app cannot produce it. Its `reason` stays one
+     * older readers know (`disconnected` or `overloaded`); they drop this field.
      */
     notSent: Schema.optional(Schema.Literal(true)),
   },

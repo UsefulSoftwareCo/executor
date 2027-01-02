@@ -148,8 +148,18 @@ tests(declarations, {
           { organization_id: "org_later", status: "held", restartable: false, fresh: false },
           { organization_id: "org_old", status: "running", restartable: false, fresh: false },
         ]);
+      }),
+    { runs: 1 },
+  ),
+  "due-holds-are-erased-a-few-at-a-time": property(
+    {},
+    () =>
+      Effect.gen(function* () {
         expect(yield* manyDueHolds).toEqual({
-          first: 100,
+          first: 5,
+          longestOverdue: ["org_101", "org_102", "org_103", "org_104", "org_105"],
+          sameHour: 5,
+          nextHour: 10,
           sameDay: 100,
           stillErasing: 100,
           justFinished: 0,

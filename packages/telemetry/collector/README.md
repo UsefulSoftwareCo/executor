@@ -13,16 +13,15 @@ cargo clippy --release --locked --all-targets -- -D warnings
 cargo test --release --locked
 ```
 
-The tests in `tests/` are the narrow exception to the repository's E2E-only rule described in
-`AGENTS.md`. `otlp_mapping.rs`, `store.rs` and `lifecycle.rs` test the field mapping, the store and
+In `tests/`, `otlp_mapping.rs`, `store.rs` and `lifecycle.rs` test the field mapping, the store and
 the shutdown drain through the library. `retention.rs` tests age and size eviction, the step
 bound with a very large trace and the store format policy through the library. `process.rs` runs
 the built binary: stop signals, its socket, acknowledging only stored exports, gzip bodies, deep
 nesting at the size limit, an interrupted first start, a drain killed part way, a store of another
 format, the write-ahead log's bound under load and resident memory after a burst (Linux with
 glibc only).
-CI runs them in the `collector-native` job when the crate, its build script or its CI actions
-change; that job also builds, checks and smoke-tests the linux-x64 release executable.
+Run the commands above when changing the crate or its build script. The `build check smoke`
+command below checks the release executable on Linux x64.
 
 `rust-toolchain.toml` pins the toolchain. Every dependency is pinned to an exact version in
 `Cargo.toml` and `Cargo.lock`.
@@ -34,8 +33,7 @@ target, and is the only way it should be built for packaging (`bun run collector
 this machine). It needs rustup and the pinned toolchain, and never installs either itself: without
 them it stops and prints the one command that installs them (`rustup toolchain install 1.100.0
 --profile minimal`, or rustup's installer with that toolchain). `--install-toolchain` installs the
-toolchain and the target's standard library, alone or before the steps; CI's `collector` action
-runs it.
+toolchain and the target's standard library, alone or before the steps.
 
 A checkout keeps only `packages/telemetry/dist/collector/` (about 7 MB). Cargo's intermediate
 files go to a shared cache outside every checkout: `$EXECUTOR_COLLECTOR_CACHE` (absolute), or
@@ -50,8 +48,7 @@ out by copying, never by linking, so nothing in a checkout can write through to 
 build records its executable's SHA-256 and size in `executable.sha256`; a checkout's build or a
 stored one whose executable does not match is not used, and a damaged stored entry is removed. A
 partial copy whose writer has exited, or older than an hour, is removed, and partial copies count
-against the bound. CI reads and writes the store only where a job sets `EXECUTOR_COLLECTOR_STORE=1`:
-the journey machines and the gate's `inputs` job, which build for journeys and never for a release.
+against the bound. With `CI` set, only `EXECUTOR_COLLECTOR_STORE=1` enables the store.
 
 Measured on minisforum (16 cores): a cold build 44 s; after one change in the crate 16.6 s; with
 the crate unchanged 0.15 s; a new checkout of a crate already stored 0.30 s.

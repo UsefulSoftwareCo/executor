@@ -42,12 +42,18 @@ export {
   type AppEgressRoute,
   type AppNetworks,
   type CredentialOutbound,
+  type SharedClientRequest,
 } from "./implementation/credential-handles.ts";
 export {
   NetworkUnreachable,
   networkUnreachableResponse,
   outboundGroupHeader,
 } from "./implementation/app-network.ts";
+export {
+  youTubeShareCode,
+  youTubeShareText,
+  type YouTubeShareUsedUp,
+} from "./contracts/youtube-share.ts";
 export { HostApiCheck } from "./contracts/host-api.ts";
 export {
   renewalRelayScript,

@@ -411,4 +411,6 @@ export interface ExecutorEvents {
   }) => Effect.Effect<boolean, StorageError>;
   /** When the next delivery is due, for hosts that sleep until then. */
   readonly nextWake: Effect.Effect<Date | null, StorageError>;
+  /** Whether a subscription has run out and waits for `deliver` to end it. */
+  readonly lapsed: Effect.Effect<boolean, StorageError>;
 }

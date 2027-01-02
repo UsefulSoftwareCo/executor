@@ -88,10 +88,7 @@ export const showProof = (options: {
         shown: "no-proof",
         why,
         gate: verdict.headline,
-        next:
-          verdict.outcome === "gave-up" || verdict.outcome === "not-started"
-            ? `wait for the verdict first: bun run ci verdict --sha ${verdict.sha}${verdict.pull === undefined ? "" : ` --pr ${verdict.pull}`}`
-            : "the verdict tool reads what the gate recorded: bun run ci verdict for this commit",
+        next: "GitHub no longer posts pull request proofs. See “Before merging” in AGENTS.md.",
         exitCode: proofShowExitCodes["no-proof"],
         github,
       } satisfies ShowResult;
@@ -202,7 +199,7 @@ export const showCommand = Command.make(
   Command.withDescription(
     [
       "Read the stored proof of one commit: what the change claims, what in this run proves each claim, what else ran and moved, the contract diff, what was left out, and the page.",
-      "It finds the proof exactly as bun run ci verdict does, for that commit and its gate run only.",
+      "It reads only a proof stored for that commit and its gate run.",
       "",
       "Exit codes, stable:",
       ...exitLines,
