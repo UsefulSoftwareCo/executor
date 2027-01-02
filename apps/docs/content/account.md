@@ -76,21 +76,23 @@ Manage MCP OAuth grants under **Connections → Connected agents** and personal 
 
 Deleting your account is permanent and available from **Account settings → Profile** (`/account/profile`) on **Cloud** only.
 
-Before you confirm, the **Delete account** card previews what happens to each organization you belong to:
+Before you confirm, the **Delete account** card previews what happens to each organization you belong to. For an organization that isn't deleted:
 
 | Your membership in the organization | Outcome |
 | --- | --- |
 | You are the only member | **Deleted, with everything in it** — the organization and all its apps, accounts, and credentials are deleted. |
-| Other members exist, and another owner exists (or you are a member/admin) | **You leave; your personal accounts there are deleted** — the organization stays, your membership ends, and your personal accounts in it are deleted. |
-| Other members exist, and you are the only owner | **You are its only owner. Delete it first** — account deletion is blocked until you delete that organization from its **Settings** page. |
+| Other members exist, and you are a member or admin | **You leave; your personal accounts there are deleted** — the organization stays, your membership ends, and your personal accounts in it are deleted. |
+| Other members exist, and you are the owner | **You are its only owner. Delete it first** — account deletion is blocked until you delete that organization from its **Settings** page. |
+
+If you own an organization that was deleted and can still be restored, the card lists it too. It is erased with your account, even if it has other members.
 
 **Prerequisites:** Resolve any organization listed as blocked. If Executor reports a queued or running workflow or a webhook subscription still using something deletion would remove, wait for the work to finish or stop the subscription and retry.
 
 1. Scroll to **Delete account** on `/account/profile` and select **Delete account**.
-2. In **Delete your account?**, type your exact email address into **Confirm your email**.
+2. In **Delete your account?**, type your exact email address to confirm.
 3. Select **Delete account**.
 
-Account deletion removes your sign-in methods, sessions, passkeys, API keys, MCP connections, and personal accounts and their saved credentials. Executor signs you out, redirects to `/`, and starts background deletion of organizations where you were the only member.
+Account deletion removes your sign-in methods, sessions, passkeys, API keys, MCP connections, and personal accounts and their saved credentials. Executor signs you out, redirects to `/`, and erases the organizations where you were the only member. This starts at once: the 14 days in which a deleted organization can be restored don't apply. Deleted organizations you own that can still be restored are erased too.
 
 ## Unsubscribe from optional emails (Cloud only)
 
@@ -111,7 +113,7 @@ Personal workspace  -> Deleted, with everything in it
 Team workspace      -> You leave; your personal accounts there are deleted
 ```
 
-If that user is instead the only owner of a team workspace with two members, the **Delete account** button stays disabled with a **Settings** link to `/org/<slug>/organization`, and direct removal requests fail with `UserRemovalBlocked`.
+If that user instead owns a team workspace with two members, the **Delete account** button stays disabled with a **Settings** link to `/org/<slug>/organization`, and direct removal requests fail with `UserRemovalBlocked`.
 
 ## Limits
 
@@ -119,7 +121,7 @@ If that user is instead the only owner of a team workspace with two members, the
 - **Email change (Cloud):** Requires 6-digit codes from both the current and new email addresses (each expires in 5 minutes, up to 3 attempts). Not available on Self-host, and blocked for accounts linked to an organization SSO connection (`SSO_MANAGED_EMAIL`).
 - **Self-host password:** 8–128 characters; requires an existing password.
 - **Sessions vs. tokens:** Selecting **Sign out** or **Sign out other sessions** does not revoke personal access tokens.
-- **Account deletion (Cloud only):** A sole owner of an organization with other members gets `UserRemovalBlocked`. Queued or running workflows and active webhook subscriptions can also block deletion while they use resources that would be removed.
+- **Account deletion (Cloud only):** The owner of an organization with other members gets `UserRemovalBlocked` until that organization is deleted. Queued or running workflows and active webhook subscriptions can also block deletion while they use resources that would be removed.
 
 ## Related
 
