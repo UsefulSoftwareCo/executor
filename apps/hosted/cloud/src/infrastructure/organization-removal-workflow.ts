@@ -30,7 +30,7 @@ import { cloudSentry } from "../implementation/error-reporting.ts";
 import { reportCancelledAgain } from "../implementation/billing-cancelled-again.ts";
 import { reportLateErases, reportMissingOwners } from "../implementation/organization-reports.ts";
 import { OrganizationEraseMode } from "../contracts/organization-erase.ts";
-import type { EraseBrake } from "../implementation/erase-brake.ts";
+import { type EraseBrake, usualErasesPerHour } from "../implementation/erase-brake.ts";
 import { organizationAppData } from "../implementation/organization-app-data.ts";
 import { erasureStores } from "./app-erasure-workflow.ts";
 import { createOnce } from "./create-once.ts";
@@ -287,24 +287,24 @@ export const dispatchOrganizationRemovals = Effect.gen(function* () {
   const sql = yield* Effect.flatten(GroupDatabase);
   const mode = yield* OrganizationEraseMode;
   const brake = yield* OrganizationEraseBrake;
-  const braked =
+  const { braked, usual } =
     mode === "held" || mode === "all"
-      ? yield* brake.holdsBack(sql).pipe(
-          Effect.map((on) => (on ? "on" : "off")),
+      ? yield* brake.check(sql).pipe(
+          Effect.map(({ stopped, usual }) => ({ braked: stopped ? "on" : "off", usual })),
           Effect.catchCause((cause) =>
             Cause.hasInterrupts(cause)
               ? Effect.interrupt
-              : Effect.as(
-                  Effect.logWarning("Whether erasing has stopped is not known", cause),
-                  "unknown",
-                ),
+              : Effect.as(Effect.logWarning("Whether erasing has stopped is not known", cause), {
+                  braked: "unknown",
+                  usual: 0,
+                }),
           ),
         )
-      : "off";
+      : { braked: "off", usual: usualErasesPerHour };
   yield* Effect.annotateCurrentSpan("executor.removal.brake", braked);
   const paused = mode === "paused" || braked !== "off";
-  for (const erase of paused ? [] : [eraseHoldsWithoutOwner, eraseDueHolds])
-    yield* erase(sql).pipe(
+  for (const erase of paused ? [] : [eraseHoldsWithoutOwner(sql), eraseDueHolds(sql, usual)])
+    yield* erase.pipe(
       Effect.catchCause((cause) =>
         Cause.hasInterrupts(cause)
           ? Effect.interrupt

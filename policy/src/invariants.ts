@@ -3010,7 +3010,7 @@ export const invariants = {
   },
   "too-many-erases-stop-by-themselves": {
     file: "apps/hosted/cloud/test/organization-erase-setting.test.ts",
-    rule: "When more erases fall into one hour than deletions normally do, the job starts none of them and erasing stops by itself. It goes on once an operator releases it for a number that fits.",
+    rule: "When more erases begin within one hour than deletions normally do, or more held organizations are due at once than a pause or an outage explains, the job starts none of them and erasing stops by itself. It goes on once an operator releases it for a number that fits. Fewer that are due together don't stop it: they begin only as far as that number of erases an hour leaves room.",
     whyNoSurface: "No surface shows the job. The test runs it over a real database.",
     imports: ["../testing/erase-brake.ts", "../testing/organization-erase-setting.ts"],
   },
@@ -8697,7 +8697,14 @@ export const invariants = {
   },
   "a-hold-is-erased-only-when-due": {
     file: "apps/hosted/server/test/organization-restore.test.ts",
-    rule: "Erasing a held organization starts by itself only when its date has come and 14 full days have passed since it was deleted, by the database's clock. At most 100 run or finish within 24 hours, also when earlier ones could not start. Those an owner erased before their date don't count towards that number.",
+    rule: "Erasing a held organization starts by itself only when its date has come and 14 full days have passed since it was deleted, by the database's clock.",
+    whyNoSurface:
+      "No setting turns holds on yet, and it happens 14 days after a deletion. The test moves the saved dates.",
+    imports: ["../testing/organization-restore.ts"],
+  },
+  "due-holds-are-erased-a-few-at-a-time": {
+    file: "apps/hosted/server/test/organization-restore.test.ts",
+    rule: "When many held organizations are due at once, for example after a pause, at most five of them begin within an hour and at most 100 run or finish within 24 hours. The others follow as soon as those numbers allow, the longest overdue first. Those an owner erased before their date don't count.",
     whyNoSurface:
       "No setting turns holds on yet, and it happens 14 days after a deletion. The test moves the saved dates.",
     imports: ["../testing/organization-restore.ts"],
