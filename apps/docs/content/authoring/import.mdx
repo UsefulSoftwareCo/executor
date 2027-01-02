@@ -103,7 +103,7 @@ Check that `executor search` lists `read_wiki_structure` and that the call retur
 
 - **Peer dependencies must be declared:** importing `apps/mcp` without `@modelcontextprotocol/sdk` (`^1.31.0`) or `apps/graphql` without `graphql` (`^16.11.0`) in `package.json` fails the deploy and names the missing package.
 - **OpenAPI document and response bounds:** public `source: { url }` OpenAPI definitions are limited to 40,000,000 bytes (40 MB). OpenAPI tool success bodies are read up to 16 MiB with a 30-second body-read timeout. SSE operations are skipped by the tool importer; write a subscription to consume an event stream.
-- **Binary payloads in OpenAPI:** binary request bodies and multipart binary fields take base64 strings; binary responses return `{ base64, contentType }`.
+- **Binary payloads in OpenAPI:** binary request bodies and multipart binary fields take base64 strings, and a multipart list of files takes a list of them; binary responses return `{ base64, contentType }`.
 - **MCP token scoping:** follow the upstream server's token requirements.
 - **Cache entry size:** each cached catalog entry is bounded to 2,000,000 bytes (2 MB). Always pass `cache: ctx.cache` so listing tools reuses metadata without re-introspecting on every call.
 

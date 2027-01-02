@@ -80,7 +80,9 @@ function responseError(status: number, json: Schema.Json, errors: readonly Decla
   }).pipe(Effect.catch(() => Effect.succeed(undefined)));
 }
 
-const object = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Unknown));
+const ObjectValue = Schema.Record(Schema.String, Schema.Unknown);
+const object = Schema.decodeUnknownSync(ObjectValue);
+const isObject = Schema.is(ObjectValue);
 function scalar(value: unknown): string {
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean")
     return String(value);
@@ -314,8 +316,18 @@ export function createRequest(config: {
                 for (const [name, property] of Object.entries(
                   object(media.schema?.properties ?? {}),
                 )) {
-                  if (isOpenapiFileSchema(object(property)) && given[name] !== undefined)
-                    fields[name] = new File([bytes(given[name])], name);
+                  const shape = object(property);
+                  const value = given[name];
+                  const file = (content: unknown) => new File([bytes(content)], name);
+                  if (isOpenapiFileSchema(shape) && value !== undefined) fields[name] = file(value);
+                  else if (
+                    isObject(shape.items) &&
+                    isOpenapiFileSchema(shape.items) &&
+                    Array.isArray(value)
+                  ) {
+                    if (value.length === 0) delete fields[name];
+                    else fields[name] = value.map(file);
+                  }
                 }
                 body = fields;
               }

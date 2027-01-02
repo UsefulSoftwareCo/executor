@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without turning each item into a file, a list of files is sent as one text field holding their base64 joined by commas."
+}

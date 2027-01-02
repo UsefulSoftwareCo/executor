@@ -1232,6 +1232,17 @@ export const invariants = {
       "../src/implementation/openapi.ts",
     ],
   },
+  "openapi-form-file-list-sent-as-files": {
+    file: "packages/apps/test/openapi-form-values.test.ts",
+    rule: "A multipart form sends each item of a list of files as a separate file part with the item's decoded bytes, whether the document declares the item's schema in place or by reference.",
+    whyNoSurface:
+      "Only the service receives the form, and it can accept text in place of a file. The test compiles a description and reads the form that reaches fetch.",
+    imports: [
+      "../src/contracts/schema.ts",
+      "../src/implementation/openapi-compile.ts",
+      "../src/implementation/openapi.ts",
+    ],
+  },
   "invocation-fetch-query-sent-as-written": {
     file: "packages/telemetry/test/invocation-fetch-query.test.ts",
     rule: "A tool's fetch sends its URL's path and query exactly as serialized, dropping the fragment and preserving repeated keys, empty values, a bare ?, commas, slashes, colons and escapes on GET, text, keepalive and streamed requests.",
