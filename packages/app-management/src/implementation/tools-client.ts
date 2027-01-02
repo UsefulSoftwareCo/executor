@@ -31,6 +31,7 @@ import {
   WhoamiUnavailable,
 } from "../client-error.ts";
 import type { ToolsTarget } from "./hosts.ts";
+import { signInRequestInit } from "./node-auth.ts";
 import { parseUrl } from "@executor-js/utils/url";
 
 const toolResponseTimeoutMs = 15 * 60_000;
@@ -197,7 +198,7 @@ export const whoami = <E>(target: ToolsTarget<E>) =>
         HttpClientRequest.bearerToken(token),
       ),
     ).pipe(
-      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+      Effect.provideService(FetchHttpClient.RequestInit, signInRequestInit),
       Effect.provide(FetchHttpClient.layer),
       Effect.mapError(
         () => new HostRequestFailed({ reason: "network", method: "GET", path: url.pathname }),

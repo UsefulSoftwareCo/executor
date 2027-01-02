@@ -1,0 +1,11 @@
+diff --git a/packages/app-management/src/implementation/node-auth.ts b/packages/app-management/src/implementation/node-auth.ts
+--- a/packages/app-management/src/implementation/node-auth.ts
++++ b/packages/app-management/src/implementation/node-auth.ts
+@@ -180,7 +180,6 @@
+ // cannot tell whether that request arrived, so it is neither answered nor safe to repeat.
+ export const signInRequestInit = {
+   redirect: "error",
+-  headers: { connection: "close" },
+ } as const satisfies RequestInit;
+ const sent = (request: HttpClientRequest.HttpClientRequest) => ({
+   method: request.method,
