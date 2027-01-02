@@ -223,6 +223,15 @@ export const array = <T>(item: Schema<T, boolean>): Schema<readonly T[]> => {
 
 /** Parse declared fields and omit undeclared fields. */
 export function object<const F extends Fields>(fields: F): ObjectSchema<F> {
+  return objectFields(fields, false);
+}
+
+/** Parse declared fields and reject undeclared fields, naming them, in the input document. */
+export function strictObject<const F extends Fields>(fields: F): ObjectSchema<F> {
+  return objectFields(fields, true);
+}
+
+function objectFields<const F extends Fields>(fields: F, strict: boolean): ObjectSchema<F> {
   const entries = Object.entries(fields).map(
     ([key, field]): readonly [string, EffectSchema.Decoder<unknown>] => [
       key,
@@ -240,7 +249,12 @@ export function object<const F extends Fields>(fields: F): ObjectSchema<F> {
           ),
           { type: "object", properties: {}, additionalProperties: false },
         )
-      : containerDocument(EffectSchema.Struct(Object.fromEntries(entries)), entries, "properties")
+      : containerDocument(
+          EffectSchema.Struct(Object.fromEntries(entries)),
+          entries,
+          "properties",
+          strict,
+        )
   ) as EffectSchema.Decoder<ObjectValue<F>>;
   return { ...wrap(decoder, false), fields: Object.freeze({ ...fields }) };
 }
@@ -362,9 +376,10 @@ const containerDocument = <S extends EffectSchema.Decoder<unknown>>(
   decoder: S,
   entries: readonly (readonly [string, EffectSchema.Decoder<unknown>])[],
   group?: "properties",
+  closed?: boolean,
 ): S => {
   const imported = entries.filter(([, child]) => ImportedJsonSchema in child);
-  if (imported.length === 0) return decoder;
+  if (imported.length === 0 && closed !== true) return decoder;
   return withLazyJsonSchemaDocument(decoder, () => {
     const { schema, definitions } = EffectSchema.toJsonSchemaDocument(decoder);
     const children = Object.fromEntries(
@@ -386,6 +401,7 @@ const containerDocument = <S extends EffectSchema.Decoder<unknown>>(
     return EffectSchema.decodeUnknownSync(JsonObject)({
       ...schema,
       ...(group === undefined ? children : { properties: { ...properties, ...children } }),
+      ...(closed === true ? { additionalProperties: false } : {}),
       $defs: definitions,
       $schema: draft2020,
     });
