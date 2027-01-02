@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without telling Swagger to explode the list, its items are joined by commas into one field."
+}
