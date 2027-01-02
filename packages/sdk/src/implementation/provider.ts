@@ -40,7 +40,11 @@ export const identifyProvider = (definition: ProviderDefinition, crypto: HostCry
       Digest.sha256,
       new TextEncoder().encode(canonical(content)),
     );
-    return { id: ProviderId.make(`prv_${Hex.encode(hash)}`), definition: parsed, shared };
+    const read: ProviderDefinition =
+      parsed.hosts === undefined
+        ? parsed
+        : { ...parsed, hosts: parsed.hosts.map((host) => host.toLowerCase()) };
+    return { id: ProviderId.make(`prv_${Hex.encode(hash)}`), definition: read, shared };
   });
 
 export const grantedHosts = (

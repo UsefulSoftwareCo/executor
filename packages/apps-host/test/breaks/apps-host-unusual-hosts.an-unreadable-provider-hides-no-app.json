@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If one provider that cannot be read failed the whole read, a single app would hide every app of its organization."
+}

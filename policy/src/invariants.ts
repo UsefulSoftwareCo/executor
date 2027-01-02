@@ -7470,6 +7470,62 @@ export const invariants = {
       "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test asks the function every host's deploy uses.",
     imports: ["../src/node/provider-hosts.ts"],
   },
+  "apps-host-lists-apps-with-any-saved-hosts": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "An app that is already saved is always listed, with the hosts its provider names, whatever those are. It never keeps another app, its page or its accounts from being listed.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-unreadable-provider-hides-no-app": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "When the provider of a saved app's account cannot be read, the app is listed without that account and the error is logged. Every other app is listed as before.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-refuses-unusable-providers-before-activation": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "A deploy of a new-format app whose provider names something that is no host name, or cannot be read, is refused with the reason before anything is activated. The version that was active stays active, and an app that had none still has none.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-corrected-deploy-repairs": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "An app that was saved with a provider a deploy would refuse is repaired by deploying it again with a usable one.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-accepts-host-names-in-capitals": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "A provider's hosts may write a host name in capitals. The app deploys, its account can be linked, and the account's requests to that host carry the key.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-refuses-keys-of-unreadable-providers": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "When the provider of a linked account cannot be read, a run that needs the account is refused with the reason. It never goes on with another account, and it works again once the app is deployed with a provider that can be read.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-keeps-accounts-of-unreadable-providers": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "An account whose provider cannot be read stays saved and linked. Listing the app, running it, a refused deploy and the deploy that repairs it change neither, and the deploy does not say that the account is newly required or no longer required.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
+  "apps-host-shows-accounts-of-unreadable-providers": {
+    file: "packages/apps-host/test/unusual-hosts.test.ts",
+    rule: "The app's Accounts tab shows a linked account whose provider cannot be read, with the reason where a failed check stands.",
+    whyNoSurface:
+      "Deploying an app written for apps 2 installs its Effect from npm, which tests do not reach. The test deploys through the wrapper every host uses, with a stand-in for the process that runs apps.",
+    imports: ["../testing/unusual-hosts.ts"],
+  },
   "apps-host-says-the-stated-reason": {
     file: "packages/apps-host/test/stated-reason.test.ts",
     rule: "When a tool of a new-format app fails with the generic text of an internal error and its framework states a reason beside it with this call's own id, the agent is told that reason, and a tool that is not read-only still warns that it may have changed data. Any other text of the app stands as it is.",

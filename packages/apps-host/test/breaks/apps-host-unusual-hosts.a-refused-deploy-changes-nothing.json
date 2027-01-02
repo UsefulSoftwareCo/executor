@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a deploy accepted a name no request can ever have, the app would go live with an account whose key never arrives."
+}

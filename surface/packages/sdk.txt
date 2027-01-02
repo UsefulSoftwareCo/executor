@@ -5897,7 +5897,7 @@
 @executor-js/sdk  ProviderDefinition  type: (typeof ProviderDefinition)["Type"]
 @executor-js/sdk  ProviderDefinition  value: Struct<{1}>
 @executor-js/sdk  ProviderDefinition  value{1}.auth: $Record<NonEmptyString, typeof ProviderAuthMethod>
-@executor-js/sdk  ProviderDefinition  value{1}.hosts: optionalKey<$Array<Union<readonly [String, String]>>>
+@executor-js/sdk  ProviderDefinition  value{1}.hosts: optionalKey<$Array<String>>
 @executor-js/sdk  ProviderDefinition  value{1}.name: NonEmptyString
 @executor-js/sdk  ProviderError  declared in packages/apps/src/contracts/provider-error.ts, not exported
 @executor-js/sdk  ProviderError  extends: {1} & YieldableError
