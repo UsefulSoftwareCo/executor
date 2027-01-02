@@ -9,7 +9,7 @@
  */
 import { Config, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
-import { LocalConfigurationReason } from "./auth.ts";
+import { LocalConfigurationReason } from "./client.ts";
 
 export const dataDirectoryConfig = Config.String("EXECUTOR_DATA_DIR").pipe(
   Config.withDefault(".local/executor"),

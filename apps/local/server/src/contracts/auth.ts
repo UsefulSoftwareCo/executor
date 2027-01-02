@@ -1,8 +1,10 @@
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { ApiError } from "@executor-js/utils/api-error";
-import { Config, Schema, type Effect } from "effect";
+import { Schema, type Effect } from "effect";
 import { AppId } from "@executor-js/sdk/contracts";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { BrowserSession } from "./client.ts";
+export * from "./client.ts";
 
 export const BootstrapToken = Schema.RedactedFromValue(
   Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u)),
@@ -70,7 +72,6 @@ export interface BrowserSessions {
   readonly get: (hash: SessionHash) => Effect.Effect<StoredBrowserSession | null, AuthStorageError>;
   readonly revoke: (hash: SessionHash) => Effect.Effect<void, AuthStorageError>;
 }
-export const BrowserSession = Schema.Struct({ authenticated: Schema.Boolean });
 export const PairingLink = Schema.Struct({
   url: Schema.RedactedFromValue(Schema.String),
   expiresAt: Schema.Date,
@@ -84,35 +85,6 @@ export const LocalInstallation = Schema.Struct({
 });
 export const windowsRuntimePage =
   "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist";
-export const LocalConfigurationReason = Schema.Literals([
-  "credential-unavailable",
-  "credential-denied",
-  "credential-missing",
-  "invalid",
-  "misconfigured",
-  "locked",
-  "older-data",
-  "newer-data",
-  "io",
-  "windows-runtime-missing",
-]);
-export type LocalConfigurationReason = typeof LocalConfigurationReason.Type;
-
-export class LocalConfigurationError extends Schema.TaggedError<LocalConfigurationError>()(
-  "LocalConfigurationError",
-  {
-    reason: LocalConfigurationReason,
-    message: Schema.String,
-  },
-) {}
-
-export const KeyStorage = Schema.Literals(["os", "file"]);
-export type KeyStorage = typeof KeyStorage.Type;
-export const keyStorageConfig = Config.schema(KeyStorage, "EXECUTOR_KEY_STORAGE").pipe(
-  Config.option,
-);
-export const keyStorageInvalid =
-  'EXECUTOR_KEY_STORAGE must be "file" (keep keys in keys.json) or "os" (OS credential store only), or unset. Nothing was changed.';
 
 export const LocalAuthApi = HttpApi.make("local-auth").add(
   HttpApiGroup.make("auth")

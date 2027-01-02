@@ -74,6 +74,7 @@ import {
 } from "./implementation/node-auth.ts";
 import { canParseUrl } from "@executor-js/utils/url";
 import { headerEnvSetting } from "./contracts/header-env.ts";
+import { LocalServerUnavailable, loadModule } from "./load-module.ts";
 
 const organization = Flag.String("organization").pipe(
   Flag.withDescription(
@@ -119,23 +120,7 @@ const visibility = Flag.Literals("visibility", ["public", "private"]).pipe(
   Flag.optional,
 );
 export type { LocalServer } from "./implementation/hosts.ts";
-export class LocalServerUnavailable extends Schema.TaggedError<LocalServerUnavailable>()(
-  "LocalServerUnavailable",
-  { message: Schema.String },
-) {}
-export class CliModuleUnavailable extends Schema.TaggedError<CliModuleUnavailable>()(
-  "CliModuleUnavailable",
-  { module: Schema.String, message: Schema.String },
-) {}
-export const loadModule = <M>(module: string, load: () => Promise<M>) =>
-  Effect.tryPromise({
-    try: load,
-    catch: (cause) =>
-      new CliModuleUnavailable({
-        module,
-        message: `Executor could not load ${module} (${cause instanceof Error ? cause.message : String(cause)}). Reinstall the CLI: npm i -g executor@beta --include=optional`,
-      }),
-  });
+export { CliModuleUnavailable, LocalServerUnavailable, loadModule } from "./load-module.ts";
 interface Host {
   readonly origin: string;
   readonly source: Effect.Success<ReturnType<typeof credentials>>;

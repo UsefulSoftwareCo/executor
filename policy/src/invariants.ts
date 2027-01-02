@@ -444,6 +444,20 @@ export const invariants = {
       "Every command behaves the same either way; the difference is how much JavaScript each one parses first, which only the bundle's module graph shows without timing a run.",
     imports: ["../src/implementation/cli-start.ts", "esbuild", "node:url"],
   },
+  "cli-relay-loads-only-itself": {
+    file: "ci/test/cli-start.test.ts",
+    rule: "`executor mcp` loads the relay, the CLI's sign-in and the local server's client. It loads no other command, none of the SDK's contracts but the hosted address, and not the MCP client that only tool commands use.",
+    whyNoSurface:
+      "Every MCP session keeps one relay running, and the relay answers the same either way. The difference is memory, which only the bundle's module graph shows without measuring a process.",
+    imports: ["../src/implementation/cli-start.ts", "esbuild", "node:url"],
+  },
+  "cli-relay-start-is-unambiguous": {
+    file: "apps/local/server/test/only-relays.test.ts",
+    rule: "The CLI starts the relay without its other commands only when the arguments are `mcp` and the relay's own flags with their values. Help, version, completions, a flag it does not know and anything before `mcp` get the whole CLI.",
+    whyNoSurface:
+      "The whole CLI answers a plain `executor mcp` the same way, so which of the two ran shows only in memory.",
+    imports: ["../src/implementation/only-relays.ts"],
+  },
   "release-cli-holds-every-chunk": {
     file: "ci/test/cli-chunks.test.ts",
     rule: "Every chunk of the CLI's code that a command loads is inside the finished executable. The release refuses an executable that lacks one, on every platform, and on Linux x64 and Apple silicon it also loads each from a copy of the one it ships.",

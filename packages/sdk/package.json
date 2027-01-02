@@ -9,6 +9,7 @@
     "./node/build": "./src/node-build.ts",
     "./core": "./src/core.ts",
     "./contracts": "./src/contracts/index.ts",
+    "./hosted-origin": "./src/contracts/hosted-origin.ts",
     "./page-route": "./src/contracts/page-route.ts",
     "./app-workers": "./src/contracts/app-workers.ts",
     "./named-organizations": "./src/contracts/named-organizations.ts",

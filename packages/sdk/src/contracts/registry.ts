@@ -18,11 +18,7 @@ import {
   type SourceFile,
 } from "./source.ts";
 
-/**
- * The hosted Executor API origin: the default public registry and the host the CLI and SDK call.
- * Clients discover sign-in from it (RFC 9728); the dashboard and MCP live on other hosts.
- */
-export const hostedExecutorOrigin = "https://api.executor.sh";
+export { hostedExecutorOrigin } from "./hosted-origin.ts";
 
 /**
  * Public name inside a publishing owner's scope, such as `@acme.executor.community/notes`. The

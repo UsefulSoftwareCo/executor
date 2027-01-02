@@ -7,6 +7,8 @@
     ".": "./src/http.ts",
     "./cli": "./src/cli.ts",
     "./tools-cli": "./src/tools-cli.ts",
+    "./mcp-command": "./src/mcp-command.ts",
+    "./load-module": "./src/load-module.ts",
     "./contracts": "./src/contracts/api.ts",
     "./data-steps": "./src/data-steps.ts",
     "./os-store": "./src/implementation/os-store.ts",

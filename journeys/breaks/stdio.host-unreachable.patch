@@ -1,8 +1,8 @@
-diff --git a/packages/app-management/src/implementation/tools-client.ts b/packages/app-management/src/implementation/tools-client.ts
-index 6b4f286857..e16f800e71 100644
---- a/packages/app-management/src/implementation/tools-client.ts
-+++ b/packages/app-management/src/implementation/tools-client.ts
-@@ -257,7 +257,7 @@ const relayRefusal = (failure: unknown) => {
+diff --git a/packages/app-management/src/implementation/relay.ts b/packages/app-management/src/implementation/relay.ts
+index a1ac536fc..baa84a2fb 100644
+--- a/packages/app-management/src/implementation/relay.ts
++++ b/packages/app-management/src/implementation/relay.ts
+@@ -83,7 +83,7 @@ const relayRefusal = (failure: unknown) => {
    if (Schema.is(AppClientError)(failure)) return "Executor refused this request (HTTP 403).";
    if (Schema.is(HostRequestFailed)(failure))
      return failure.reason === "network"
