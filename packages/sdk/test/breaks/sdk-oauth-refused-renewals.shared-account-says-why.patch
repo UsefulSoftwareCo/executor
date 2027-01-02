@@ -1,11 +1,11 @@
 diff --git a/packages/sdk/src/implementation/tools.ts b/packages/sdk/src/implementation/tools.ts
 --- a/packages/sdk/src/implementation/tools.ts
 +++ b/packages/sdk/src/implementation/tools.ts
-@@ -488,7 +488,6 @@ const appAccountReconnect =
-       : new OAuthReconnectRequired({
-           account: error.account,
-           ...(error.reason === undefined ? {} : { reason: error.reason }),
--          ...(error.refused === undefined ? {} : { refused: error.refused }),
-           ...(error.cause === undefined ? {} : { cause: error.cause }),
-           appRequirement: requirement,
-         });
+@@ -497,7 +497,6 @@ const appAccountReconnect =
+           new OAuthReconnectRequired({
+             account: error.account,
+             ...(error.reason === undefined ? {} : { reason: error.reason }),
+-            ...(error.refused === undefined ? {} : { refused: error.refused }),
+             ...(error.cause === undefined ? {} : { cause: error.cause }),
+             appRequirement: requirement,
+           }),

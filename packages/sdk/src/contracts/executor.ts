@@ -109,6 +109,8 @@ export interface AccountConnectionCompletion {
   /** The app requirement the connection links its account to. */
   readonly target: { readonly app: AppId; readonly requirement: string };
 }
+/** The `CurrentActor` may no longer use the app, or the app is gone: a check's answer, never a failure to make it. */
+export class AppUseRefused extends Schema.TaggedError<AppUseRefused>()("AppUseRefused", {}) {}
 /** Product metadata participates in the resource transaction; hooks must perform no external I/O. */
 export interface ResourceLifecycle {
   /**
@@ -153,13 +155,15 @@ export interface ResourceLifecycle {
    * no actor and no user accounts. Returns the IDs of the accounts that passed every
    * check asked of them; the SDK refuses the others. Fail to refuse the evaluation. It receives
    * each account's ID and owner only: a tool call may run it beside its account read, with the
-   * owner it expects, and uses the result only when the accounts it read match.
+   * owner it expects, and uses the result only when the accounts it read match. Fail with
+   * `AppUseRefused` only when the check was made and refused: a workflow run then ends at once,
+   * where it waits out a storage failure.
    */
   readonly appResolving: (
     app: { readonly id: AppId; readonly owner: OwnerId },
     accounts: readonly Pick<Account, "id" | "owner">[],
     appUses: readonly AppAccountUse[],
-  ) => Effect.Effect<ReadonlySet<AccountId>, StorageError>;
+  ) => Effect.Effect<ReadonlySet<AccountId>, StorageError | AppUseRefused>;
   /**
    * {@link appResolving} for several apps of one owner at once, for the `CurrentActor`, such as
    * every app a search reads: a host reads them in one statement. Each app's entry, in order, is

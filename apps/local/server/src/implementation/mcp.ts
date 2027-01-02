@@ -27,6 +27,7 @@ import {
   refusedMcpRequest,
   type McpBackend,
   type McpLimits,
+  nativePageNotFound,
 } from "@executor-js/mcp";
 import { recordCallDetails, type ToolCallCaller } from "@executor-js/sdk/tool-call-log";
 import type { LocalToolCallLog } from "./tool-call-log.ts";
@@ -331,7 +332,7 @@ export const localMcp = (
                 readPage: (input: { readonly slug: string; readonly uri: string }) =>
                   Effect.flatMap(
                     RequestBackend,
-                    (b) => b.nativeApps?.readPage(input) ?? Effect.succeed(undefined),
+                    (b) => b.nativeApps?.readPage(input) ?? Effect.succeed(nativePageNotFound),
                   ),
                 served: Effect.flatMap(
                   RequestBackend,

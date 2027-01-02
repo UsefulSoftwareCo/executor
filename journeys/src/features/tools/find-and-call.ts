@@ -220,6 +220,22 @@ export const feature: Feature = {
       surfaces: ["mcp"],
     },
     {
+      id: "app-page-shown",
+      outcome: "works",
+      observed: "A chat that shows a tool's page reads it from the app through Executor.",
+      proof: "The read returns the page the app gave, under the address Executor listed.",
+      surfaces: ["mcp"],
+    },
+    {
+      id: "app-page-missing",
+      outcome: "fails",
+      observed:
+        "When a chat can't get an app's page, the error says whether the page is not there or the app could not provide it.",
+      proof:
+        "A page the app doesn't have is not found, and a page the app fails to give names the app as the cause. A failure of Executor's own blames neither.",
+      surfaces: ["mcp"],
+    },
+    {
       id: "request-too-large",
       outcome: "refuses",
       observed:

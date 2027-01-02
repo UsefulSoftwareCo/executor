@@ -1,0 +1,11 @@
+--- a/packages/apps-host/src/node/gateway.ts
++++ b/packages/apps-host/src/node/gateway.ts
+@@ -1018,7 +1018,7 @@ export const appsHostBackend = <E extends Error>(
+           ),
+         ),
+         Effect.withSpan("apps-host.app_answer", {
+-          attributes: { "executor.app.answer.kind": kind },
++          attributes: { "executor.app.answer.kind": method },
+         }),
+         Effect.mapError((reason) => new AppAskFailed({ method, reason, message: read.failed })),
+       );

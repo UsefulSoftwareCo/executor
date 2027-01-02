@@ -218,13 +218,12 @@ export const makeDeclarations = (options: {
         [
           lifecycle === undefined
             ? Effect.void
-            : lifecycle
-                .appResolving(state.app, checks.linked, checks.appUses)
-                .pipe(
-                  Effect.flatMap((allowed) =>
-                    checks.permitted(allowed) ? Effect.void : Effect.fail(new StorageError()),
-                  ),
+            : lifecycle.appResolving(state.app, checks.linked, checks.appUses).pipe(
+                Effect.catchTag("AppUseRefused", () => Effect.fail(new StorageError())),
+                Effect.flatMap((allowed) =>
+                  checks.permitted(allowed) ? Effect.void : Effect.fail(new StorageError()),
                 ),
+              ),
           options.accountsUsable(checks.selected),
         ],
         { concurrency: "unbounded", discard: true },

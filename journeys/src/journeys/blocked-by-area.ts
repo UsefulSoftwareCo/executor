@@ -17,6 +17,9 @@ const telemetry =
 const silentStart =
   "product defect: when the background Executor is slow to start, executor mcp prints Starting background Executor..., never answers the client's initialize and exits 0 with no message, 69-121 s in (gate admission, milder starved cell of 2 CPUs and 4 busy loops at time scale 4: cell 1 failed 8 of 10 and then 6 of 10 runs, cell 3 passed 10 of 10); the journey comes back when executor mcp answers with an error and a non-zero exit whenever the background start does not finish in time, as the feature map says it does";
 
+const chatPages =
+  "the harness's MCP agent cannot read an app's page; needs resources/read in that agent and a test app whose page is missing or fails on request. The mcp-app-pages-say-why-they-are-missing and apps-host-app-pages-name-their-failure invariants cover the answers.";
+
 const at = (
   surface: JourneySurface,
   seam: string,
@@ -39,6 +42,10 @@ export const toolsAccountsBlocked: ReadonlyArray<Blocked> = [
     "accounts.app-accounts/link-existing",
   ]),
   ...at("mcp", telemetry, ["tools.executor-app/send-feedback"]),
+  ...at("mcp", chatPages, [
+    "tools.find-and-call/app-page-shown",
+    "tools.find-and-call/app-page-missing",
+  ]),
   ...at("local-web", unremembered, ["approvals.agent-approvals/remember-approval"]),
   ...at("mcp", unremembered, ["approvals.agent-approvals/remember-approval"]),
   ...at("cli", cliUnremembered, ["approvals.agent-approvals/remember-approval"]),

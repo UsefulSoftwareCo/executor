@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/through-outage.ts b/packages/sdk/src/implementation/through-outage.ts
+--- a/packages/sdk/src/implementation/through-outage.ts
++++ b/packages/sdk/src/implementation/through-outage.ts
+@@ -7,7 +7,7 @@ import { AccountUseRefused, signInKept } from "./oauth.ts";
+ // external: Only these answers are certain: the sign-in has ended, the account is missing, its use or
+ // the app's is refused. Anything else may pass, such as storage or a service being down.
+ const certain = (error: unknown) =>
+-  (Schema.is(OAuthReconnectRequired)(error) && !signInKept(error)) ||
++  (Schema.is(OAuthReconnectRequired)(error) && error.refused === undefined) ||
+   Schema.is(AccountNotFound)(error) ||
+   Schema.is(AccountUseRefused)(error);
+ 

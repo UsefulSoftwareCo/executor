@@ -1486,6 +1486,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `no-workflows` works: An app whose version has no workflows says This version has no workflows.
 - behavior `no-workflows` proof: Nothing can be started.
 - behavior `no-workflows` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `sign-in-outage` works: When a service's sign-in is down for a moment, a step that sets retries is tried again and the run goes on. A step without retries ends the run as Failed.
+- behavior `sign-in-outage` proof: No finished step runs again, and the step that was tried again does its work once.
+- behavior `sign-in-outage` only on: `local-api`
 - behavior `api-start` works: POST to an app's workflow runs starts a workflow with the given input.
 - behavior `api-start` proof: The run is listed with its status and can be terminated through the API.
 - behavior `api-start` only on: `local-api`, `cloud-api`, `self-host-api`
@@ -3087,6 +3090,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`,
 - behavior `unavailable-app` fails: search reports apps that cannot list tools right now, such as one whose account needs reconnecting.
 - behavior `unavailable-app` proof: The app's tools are absent, and a failed OpenAPI download identifies the source origin and HTTP status when available.
 - behavior `unavailable-app` only on: `mcp`
+- behavior `app-page-shown` works: A chat that shows a tool's page reads it from the app through Executor.
+- behavior `app-page-shown` proof: The read returns the page the app gave, under the address Executor listed.
+- behavior `app-page-shown` only on: `mcp`
+- behavior `app-page-missing` fails: When a chat can't get an app's page, the error says whether the page is not there or the app could not provide it.
+- behavior `app-page-missing` proof: A page the app doesn't have is not found, and a page the app fails to give names the app as the cause. A failure of Executor's own blames neither.
+- behavior `app-page-missing` only on: `mcp`
 - behavior `request-too-large` refuses: A request larger than one MCP request may carry, such as a call with very large input, is refused with a message giving the limit, saying nothing was done and to send less in one call.
 - behavior `request-too-large` proof: The refusal comes before any tool runs, and a call within the limit still answers.
 - behavior `request-too-large` only on: `mcp`

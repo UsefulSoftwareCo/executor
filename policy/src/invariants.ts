@@ -989,6 +989,18 @@ export const invariants = {
       "The app stopped waiting for the cancelled request, so no surface receives its status. It shows only in Cloud's own traces.",
     imports: ["../src/implementation/app-egress.ts"],
   },
+  "apps-host-app-answers-are-measured": {
+    file: "packages/apps-host/test/app-pages.test.ts",
+    rule: "The trace holds the kind and the size in bytes of each answer the app host reads from an app, and nothing else from it. An answer that breaks off or takes too long counts as far as it was read.",
+    whyNoSurface: "No surface shows the trace.",
+    imports: ["../testing/undeclared-lists.ts"],
+  },
+  "apps-host-app-pages-name-their-failure": {
+    file: "packages/apps-host/test/app-pages.test.ts",
+    rule: "The app host reads an app's page from a plain or a streamed answer, and names each way the app can fail to give it. When Executor's own storage or app host fails, the read fails too, and the app is not blamed.",
+    whyNoSurface: "No surface can make an app fail in each of these ways.",
+    imports: ["../src/contracts/host-api.ts", "../testing/undeclared-lists.ts"],
+  },
   "cloud-sign-in-library-shared-once-started": {
     file: "apps/hosted/cloud/test/auth-start.test.ts",
     rule: "Requests share the sign-in library only once it has started.",
@@ -1282,6 +1294,13 @@ export const invariants = {
     whyNoSurface:
       "The record reaches only the operator's collector, where a monitor counts it; the test reads the batches the isolate sends.",
     imports: ["../src/app-forwarder.ts", "../src/isolate.ts", "../src/transport.ts"],
+  },
+  "cloud-telemetry-details-expire": {
+    file: "apps/hosted/cloud/test/telemetry-retention.test.ts",
+    rule: "A production deploy sets a limit of 180 days on the traces dataset and the logs dataset. It sets none on the metrics dataset, and no other stage sets one on its traces and logs. The security log keeps its own limit of 400 days.",
+    whyNoSurface:
+      "The limit is a setting of the operator's own log storage; the test reads the settings a deploy declares.",
+    imports: ["../src/infrastructure/telemetry.ts", "alchemy", "alchemy/Axiom", "alchemy/Stage"],
   },
   "cloud-telemetry-security-log-keeps-named-fields": {
     file: "packages/telemetry/test/security-audit.test.ts",
@@ -2023,6 +2042,13 @@ export const invariants = {
     whyNoSurface:
       "Registering takes less than a millisecond, and no surface can stop a request at a chosen step of it. The test stops a list after each step in turn and asks the server what it has.",
     imports: ["../testing/native-registration.ts"],
+  },
+  "mcp-app-pages-say-why-they-are-missing": {
+    file: "packages/mcp/test/app-pages.test.ts",
+    rule: "Reading an app's page answers with the page, says that it is not there, or says that the app could not provide it, and the trace holds which. A failure of Executor's own stays an internal error and is reported as itself.",
+    whyNoSurface:
+      "No surface can make each kind of failure happen, and none shows the trace or the report.",
+    imports: ["../testing/app-pages.ts"],
   },
   "mcp-idle-sessions-rest": {
     file: "packages/mcp/test/idle-subscription.test.ts",
@@ -8083,6 +8109,42 @@ export const invariants = {
     whyNoSurface:
       "It takes a failed or hanging statement at a chosen moment among overlapping checks, which no surface can arrange.",
     imports: ["../testing/gathered-checks.ts"],
+  },
+  "workflow-run-ends-without-the-app": {
+    file: "apps/hosted/server/test/workflow-app-refusal.test.ts",
+    rule: "A workflow run of a person who may no longer use the app ends at once, when it opens and at its next step, whether or not it uses an account. The hosted check's refusal is told apart from storage being down, which the run waits out.",
+    whyNoSurface:
+      "Access has to end between two steps of one run, and a surface shows only that the run failed, not that it wasn't tried again first.",
+    imports: ["../testing/workflow-app-refusal.ts"],
+  },
+  "workflow-run-outlives-a-short-outage": {
+    file: "packages/sdk/test/workflow-run-outage.test.ts",
+    rule: "When a workflow run's accounts cannot be read, opening the run is tried again for about half a minute, and a step is tried again as its own retry options or the host's engine say, also when the app runs in a process of its own. No finished step runs again. Only a certain answer ends the run at once: the sign-in has ended, an account is missing or its use is refused.",
+    whyNoSurface:
+      "Storage or a sign-in service has to fail at one exact read of a run and work again at the next.",
+    imports: ["../testing/workflow-outage.ts"],
+  },
+  "workflow-run-waits-for-a-kept-sign-in": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "Executor asks to reconnect an account once its service has refused every renewal for a day, but keeps the saved sign-in and tries it again every few hours. Workflow runs count that as an outage. Only a sign-in the service says has ended is certain and ends the run at once.",
+    whyNoSurface:
+      "Every state here follows a day of a service refusing renewals, which no journey waits for. The test signs in and renews through the SDK's real OAuth code over a real database and a controlled clock, against a stand-in service.",
+    imports: [
+      "../testing/oauth-callbacks.ts",
+      "../src/implementation/through-outage.ts",
+      "../src/implementation/tools.ts",
+    ],
+  },
+  "workflow-run-waits-for-a-missing-client": {
+    file: "packages/sdk/test/oauth-refused-renewals.test.ts",
+    rule: "An account signed in through the operator's own OAuth client can't be renewed while that client isn't configured. Its saved sign-in still works once the client is back, so workflow runs count that as an outage. A sign-in that has expired and has nothing to renew it with is certain and ends the run at once.",
+    whyNoSurface:
+      "The operator's client has to go missing after an account signed in and come back later, which no surface can do to a running host.",
+    imports: [
+      "../testing/oauth-callbacks.ts",
+      "../src/implementation/through-outage.ts",
+      "../src/implementation/tools.ts",
+    ],
   },
   "workflow-starts-overlap": {
     file: "apps/hosted/server/test/workflow-starts.test.ts",

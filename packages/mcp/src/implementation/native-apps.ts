@@ -1,11 +1,18 @@
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { McpSchema, McpServer } from "effect/ai";
 import { HttpServerRequest } from "effect/http";
-import type { NativeApp, NativeApps, NativeTool } from "../contracts/backend.ts";
+import {
+  nativePageNotFound,
+  type NativeApp,
+  type NativeApps,
+  type NativePageMissing,
+  type NativeTool,
+} from "../contracts/backend.ts";
 import type { McpExecutionResult } from "../contracts/execute.ts";
 import { replyParts, type Beside } from "../contracts/large-replies.ts";
 import { MCP_APP_MIME_TYPE } from "../contracts/mcp-apps.ts";
 import { carriesLinks, linkAsText } from "../contracts/media.ts";
+import { diagnosticSummary, failureReference, reportFailure } from "./diagnostics.ts";
 
 export const NATIVE_RESULT_META = "io.executor/result";
 
@@ -22,6 +29,32 @@ const pageOf = (uri: string): { readonly slug: string; readonly uri: string } | 
     ? undefined
     : { slug: match[1] ?? "", uri: original };
 };
+
+const missingPage = (page: string, missing: NativePageMissing) =>
+  new McpSchema.InternalError({
+    message:
+      missing === "not-found"
+        ? `Resource '${page}' not found`
+        : "The app could not provide its page",
+    data: { page: missing },
+  });
+
+const isPageNotFound = Schema.is(
+  Schema.Struct({ data: Schema.Struct({ page: Schema.Literal("not-found") }) }),
+);
+
+// external: Effect lets a resource fail only as an internal error; these are the codes it answers for a resource it does not know.
+const pageNotFoundCode = McpServer.middleware((read, { requestContext }) =>
+  Effect.catchIf(read, isPageNotFound, ({ message, data }) =>
+    Effect.fail(
+      new McpSchema.McpErrorBase({
+        code: requestContext.protocolVersion < "2026-07-28" ? -32002 : -32602,
+        message,
+        data,
+      }),
+    ),
+  ),
+);
 
 const JsonObject = Schema.Record(Schema.String, Schema.Unknown);
 const isJsonObject = Schema.is(JsonObject);
@@ -123,7 +156,9 @@ export const makeNativeApps = <E extends Error>(options: {
         }
         return visible.has(request.target);
       });
-    const gated = yield* Layer.build(McpServer.visibility(Effect.succeed(check)).layer);
+    const gated = yield* Layer.build(
+      McpServer.visibility(Effect.succeed(check)).combine(pageNotFoundCode).layer,
+    );
     const registerTool = (app: NativeApp, tool: NativeTool) =>
       Effect.gen(function* () {
         const name = nativeToolName(app.slug, tool.name);
@@ -195,14 +230,26 @@ export const makeNativeApps = <E extends Error>(options: {
     const readPage = (page: string) =>
       Effect.gen(function* () {
         const found = pageOf(page);
-        const contents =
+        const read =
           found === undefined
-            ? undefined
-            : yield* options.native.readPage(found).pipe(Effect.orElseSucceed(() => undefined));
-        if (contents === undefined)
-          return yield* new McpSchema.InternalError({ message: `Resource '${page}' not found` });
+            ? nativePageNotFound
+            : yield* options.native.readPage(found).pipe(
+                Effect.catch((error) =>
+                  Effect.gen(function* () {
+                    yield* reportFailure(error);
+                    const reference = yield* failureReference;
+                    return yield* new McpSchema.InternalError({
+                      message: diagnosticSummary(error, { operation: "discover", reference }),
+                    });
+                  }),
+                ),
+              );
+        if ("missing" in read) {
+          yield* Effect.annotateCurrentSpan("executor.app.page.missing", read.missing);
+          return yield* missingPage(page, read.missing);
+        }
         const result: McpSchema.ReadResourceResult = {
-          contents: contents.map((content) => ({
+          contents: read.contents.map((content) => ({
             ...content,
             uri: page,
           })) as McpSchema.ReadResourceResult["contents"],

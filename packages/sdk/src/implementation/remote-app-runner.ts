@@ -307,8 +307,9 @@ const localCapabilities = (
             },
             resolve: () =>
               settle(() => workflow.context()).pipe(
-                Effect.flatMap(Schema.decodeUnknownEffect(HostAccounts)),
-                Effect.mapError(engine),
+                Effect.flatMap((accounts) =>
+                  Schema.decodeUnknownEffect(HostAccounts)(accounts).pipe(Effect.mapError(engine)),
+                ),
                 Effect.map((accounts) => ({ accounts: Redacted.make(accounts) })),
               ),
             invoke: (input) => settle(() => workflow.invoke(input)),

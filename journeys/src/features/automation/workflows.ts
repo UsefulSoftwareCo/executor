@@ -96,6 +96,14 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "sign-in-outage",
+      outcome: "works",
+      observed:
+        "When a service's sign-in is down for a moment, a step that sets retries is tried again and the run goes on. A step without retries ends the run as Failed.",
+      proof: "No finished step runs again, and the step that was tried again does its work once.",
+      surfaces: ["local-api"],
+    },
+    {
       id: "api-start",
       outcome: "works",
       observed: "POST to an app's workflow runs starts a workflow with the given input.",

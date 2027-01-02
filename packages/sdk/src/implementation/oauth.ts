@@ -302,6 +302,7 @@ type ReconnectReason =
   | "grant_unusable"
   | "renewal_interrupted"
   | "not_renewable"
+  | "renewal_unconfigured"
   | "renewal_refused"
   | "scope_exceeded"
   | "token_refused"
@@ -359,6 +360,26 @@ export interface AccountUses {
 
 type ReconnectSpan = "oauth.resolve" | "oauth.usable";
 
+const endedSignIn: ReadonlySet<ReconnectReason> = new Set([
+  "grant_missing",
+  "grant_unusable",
+  "renewal_interrupted",
+  "not_renewable",
+  "renewal_refused",
+  "scope_exceeded",
+  "one_password",
+]);
+const keptSignIns = new WeakSet<OAuthReconnectRequired>();
+
+// external: Two more reasons ask for a reconnection while the saved sign-in is kept, so the account
+// may still work by itself: a service that has refused every renewal for a day is asked again every
+// few hours, and a missing OAuth client of the operator may be configured again.
+export const signInKept = (error: OAuthReconnectRequired) => keptSignIns.has(error);
+export const keepingSignIn = <E extends OAuthReconnectRequired>(error: E, kept: boolean): E => {
+  if (kept) keptSignIns.add(error);
+  return error;
+};
+
 const reconnectRequired = (
   span: ReconnectSpan,
   account: AccountId,
@@ -371,14 +392,17 @@ const reconnectRequired = (
     ...(cause === undefined ? {} : causeAttributes(cause)),
   }).pipe(
     Effect.as(
-      new OAuthReconnectRequired({
-        account,
-        ...(reason === "renewal_interrupted" || reason === "scope_exceeded" ? { reason } : {}),
-        ...(reason === "client_rejected" || reason === "address_gone" || reason === "one_password"
-          ? { refused: reason }
-          : {}),
-        ...(cause === undefined ? {} : { cause }),
-      }),
+      keepingSignIn(
+        new OAuthReconnectRequired({
+          account,
+          ...(reason === "renewal_interrupted" || reason === "scope_exceeded" ? { reason } : {}),
+          ...(reason === "client_rejected" || reason === "address_gone" || reason === "one_password"
+            ? { refused: reason }
+            : {}),
+          ...(cause === undefined ? {} : { cause }),
+        }),
+        !endedSignIn.has(reason),
+      ),
     ),
   );
 
@@ -2995,7 +3019,8 @@ export const makeOAuth = (
             return held(grant.fields, grant.expiresAt);
           return yield* reconnect(paused);
         }
-        if (protocol === undefined) return yield* reconnect("not_renewable");
+        const notRenewable = renewable ? "renewal_unconfigured" : "not_renewable";
+        if (protocol === undefined) return yield* reconnect(notRenewable);
         const stage = grant.grant === "client_credentials" ? "clientCredentials" : "refresh";
         const renewal = yield* renewalOf(
           protocol,
@@ -3003,7 +3028,7 @@ export const makeOAuth = (
           account.id,
           row.status.startsWith(relayedClaim) || row.status.startsWith(unresolvedStatus),
         );
-        if (renewal === undefined) return yield* reconnect("not_renewable");
+        if (renewal === undefined) return yield* reconnect(notRenewable);
         if (renewal.kept?.relayed === true) {
           if (relay?.id !== renewal.kept.id) {
             relay = { id: renewal.kept.id, reached: yield* renewal.kept.reached };
@@ -3446,7 +3471,8 @@ export const makeOAuth = (
           (!renewable && grant.expiresAt > now)
         )
           continue;
-        if (protocol === undefined || !renewable) return yield* reconnect("not_renewable");
+        if (!renewable) return yield* reconnect("not_renewable");
+        if (protocol === undefined) return yield* reconnect("renewal_unconfigured");
         const paused = grant.expiresAt > now ? undefined : renewalPaused(grant, now);
         if (paused !== undefined) return yield* reconnect(paused);
       }
@@ -3468,7 +3494,7 @@ export const makeOAuth = (
       ? Effect.succeed(undefined)
       : lifecycle.accountsResolving(accounts);
   const enforced = (
-    current: Effect.Effect<ReadonlySet<AccountId> | undefined, StorageError>,
+    current: Effect.Effect<ReadonlySet<AccountId> | undefined, StorageError | AccountUseRefused>,
     accounts: readonly StoredAccount[],
   ) =>
     Effect.flatMap(current, (allowed) =>
@@ -3509,11 +3535,13 @@ export const makeOAuth = (
     use: CredentialUse,
     accounts: readonly StoredAccount[],
     appUses: ReadonlyArray<AppAccountUse> = [],
-  ): Effect.Effect<ReadonlySet<AccountId> | undefined, StorageError> =>
+  ): Effect.Effect<ReadonlySet<AccountId> | undefined, StorageError | AccountUseRefused> =>
     lifecycle === undefined
       ? Effect.succeed(undefined)
       : use.kind === "run"
-        ? lifecycle.appResolving(use.app, accounts, appUses)
+        ? lifecycle
+            .appResolving(use.app, accounts, appUses)
+            .pipe(Effect.catchTag("AppUseRefused", () => Effect.fail(new AccountUseRefused())))
         : use.kind === "removal"
           ? accounts.length === 0 && appUses.length === 0
             ? Effect.succeed(undefined)
@@ -3546,10 +3574,10 @@ export const makeOAuth = (
         readonly provider: ProviderDefinition;
       } & AccountUses
     >,
-    authority: Effect.Effect<ReadonlySet<AccountId> | undefined, StorageError> = selectionAuthority(
-      use,
-      selected,
-    ),
+    authority: Effect.Effect<
+      ReadonlySet<AccountId> | undefined,
+      StorageError | AccountUseRefused
+    > = selectionAuthority(use, selected),
   ) =>
     Effect.gen(function* () {
       const supplied = yield* GrantReadAhead;

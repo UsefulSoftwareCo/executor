@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "The trace would not tell a page from another resource."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without this rule a step that sets no retries is tried again by the engine and its run goes on, instead of ending at once."
+}

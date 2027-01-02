@@ -114,6 +114,19 @@ export interface NativePage {
   readonly _meta?: Readonly<Record<string, unknown>> | undefined;
 }
 
+export type NativePageMissing =
+  | "not-found"
+  | "app-error"
+  | "unreadable"
+  | "timed-out"
+  | "unreachable";
+
+export type NativePageRead =
+  | { readonly contents: ReadonlyArray<NativePage> }
+  | { readonly missing: NativePageMissing };
+
+export const nativePageNotFound: NativePageRead = { missing: "not-found" };
+
 export type NativeObject = Readonly<Record<string, unknown>>;
 
 export interface NativeListing {
@@ -132,7 +145,7 @@ export interface NativeApps<E extends Error> {
   readonly readPage: (input: {
     readonly slug: string;
     readonly uri: string;
-  }) => Effect.Effect<ReadonlyArray<NativePage> | undefined, E>;
+  }) => Effect.Effect<NativePageRead, E>;
   readonly served: Effect.Effect<ReadonlyArray<{ readonly app: string; readonly slug: string }>, E>;
   readonly resources: Effect.Effect<ReadonlyArray<NativeListing>, E>;
   readonly resourceTemplates: Effect.Effect<ReadonlyArray<NativeListing>, E>;

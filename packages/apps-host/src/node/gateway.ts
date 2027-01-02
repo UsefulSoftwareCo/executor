@@ -1,4 +1,4 @@
-import type { NativeAnswer, NativeApps, NativeListing } from "@executor-js/mcp";
+import type { NativeAnswer, NativeApps, NativeListing, NativePageRead } from "@executor-js/mcp";
 import {
   Cause,
   Clock,
@@ -15,9 +15,11 @@ import {
 import {
   AnswerLost,
   AppHostFailed,
+  NOT_RUN_HEADER,
   PlatformStopped,
   type PlatformStopReport,
   platformStops,
+  stoppedTheHost,
   type CallPins,
 } from "../contracts/host-api.ts";
 import {
@@ -37,6 +39,7 @@ import {
   type PerTool,
   type SkillsUnavailable,
   visibleToModel,
+  nativePageNotFound,
 } from "@executor-js/mcp";
 import {
   AppEvaluationFailed,
@@ -87,6 +90,7 @@ import {
   ListingFailed,
   withCommandHint,
 } from "./control-plane.ts";
+import { AppsHostUnavailable } from "../contracts/errors.ts";
 import { skillCatalogLimits } from "../contracts/limits.ts";
 import { storedToolOf, type ListedTool } from "./member-list.ts";
 
@@ -222,8 +226,8 @@ type SkillFiles =
   | { readonly skill: string; readonly file: string }
   | { readonly choose: ChooseSkillPage };
 
-const PageRead = Schema.Struct({
-  result: Schema.Struct({
+const decodePage = Schema.decodeUnknownOption(
+  Schema.Struct({
     contents: Schema.Array(
       Schema.Struct({
         uri: Schema.String,
@@ -234,7 +238,7 @@ const PageRead = Schema.Struct({
       }),
     ),
   }),
-});
+);
 
 const replacementsLogged = new Set<string>();
 
@@ -418,6 +422,55 @@ const APP_LISTING_WAIT = Duration.seconds(30);
 const APP_ANSWER_WAIT = Duration.minutes(5);
 const APP_LISTING_PAGES = 100;
 
+type AnswerKind =
+  | "page"
+  | "resource"
+  | "prompt"
+  | "list"
+  | "completion"
+  | "description"
+  | "approval"
+  | "other";
+const answerKinds: Readonly<Record<string, AnswerKind>> = {
+  "resources/read": "resource",
+  "prompts/get": "prompt",
+  "resources/list": "list",
+  "resources/templates/list": "list",
+  "prompts/list": "list",
+  "completion/complete": "completion",
+  "executor/describe": "description",
+  "executor/approval": "approval",
+};
+
+interface AnswerRead {
+  bytes?: number;
+  text: string;
+  failed: string;
+  notServing?: boolean;
+}
+const readAnswer = async (answered: Response, read: AnswerRead) => {
+  if (answered.bodyUsed) throw new TypeError("The app's answer was already read");
+  read.bytes = 0;
+  const counted = answered.body?.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform: (chunk, controller) => {
+        read.bytes = (read.bytes ?? 0) + chunk.byteLength;
+        controller.enqueue(chunk);
+      },
+    }),
+  );
+  read.text = await new Response(counted).text();
+  read.notServing = answered.status === 404 && answered.headers.has(NOT_RUN_HEADER);
+  return answered.ok;
+};
+
+const unansweredBecause = (cause: unknown) => {
+  if (cause instanceof AppHostFailed) return "host-failed";
+  if (!(cause instanceof PlatformStopped)) return "unreachable";
+  if (cause.stop.tag === "FirstResponseTimeout") return "timed-out";
+  return stoppedTheHost(cause.stop) ? "host-failed" : "unreachable";
+};
+
 const unanswerableRequest = (method: string) =>
   method === "sampling/createMessage"
     ? "The tool asked Executor to run a language model for it (sampling/createMessage), which Executor does not offer. Change the tool to work without sampling."
@@ -427,7 +480,14 @@ const unanswerableRequest = (method: string) =>
 
 export class AppAskFailed extends Data.TaggedError("AppAskFailed")<{
   readonly method: string;
-  readonly reason: "no-server" | "unreachable" | "timed-out" | "unreadable" | "app-error";
+  readonly reason:
+    | "no-server"
+    | "no-resource"
+    | "host-failed"
+    | "unreachable"
+    | "timed-out"
+    | "unreadable"
+    | "app-error";
   readonly code?: number;
   readonly message: string;
 }> {}
@@ -912,6 +972,7 @@ export const appsHostBackend = <E extends Error>(
     params: Readonly<Record<string, unknown>>,
     within: Duration.Input,
     name?: string,
+    kind: AnswerKind = answerKinds[method] ?? "other",
   ): Effect.Effect<{ readonly result: unknown; readonly answersThis: boolean }, AppAskFailed> =>
     Effect.gen(function* () {
       const path = deployment.mcp_path;
@@ -923,17 +984,22 @@ export const appsHostBackend = <E extends Error>(
         });
       const running = yield* plane.host.pipe(
         Effect.mapError(
-          (cause) => new AppAskFailed({ method, reason: "unreachable", message: String(cause) }),
+          (cause) => new AppAskFailed({ method, reason: "host-failed", message: String(cause) }),
         ),
       );
       const callerSession = yield* CurrentCallerSession;
       const send = running.fetchFor(deployment.app, identity, {
         via,
         from: "gateway",
-        build: deployment.build,
-        ...(callerSession === undefined ? {} : { callerSession }),
+        ...(kind === "page"
+          ? {}
+          : {
+              build: deployment.build,
+              ...(callerSession === undefined ? {} : { callerSession }),
+            }),
       });
-      const { ok, text } = yield* Effect.tryPromise({
+      const read: AnswerRead = { text: "", failed: "" };
+      const ok = yield* Effect.tryPromise({
         try: (signal) =>
           send(`http://app.internal${path}`, {
             method: "POST",
@@ -957,10 +1023,25 @@ export const appsHostBackend = <E extends Error>(
                 },
               },
             }),
-          }).then(async (answered) => ({ ok: answered.ok, text: await answered.text() })),
-        catch: (cause) =>
-          new AppAskFailed({ method, reason: "unreachable", message: String(cause) }),
-      });
+          }).then((answered) => readAnswer(answered, read)),
+        catch: (cause) => {
+          read.failed = String(cause);
+          return unansweredBecause(cause);
+        },
+      }).pipe(
+        Effect.ensuring(
+          Effect.suspend(() =>
+            read.bytes === undefined
+              ? Effect.void
+              : Effect.annotateCurrentSpan({ "executor.app.answer.bytes": read.bytes }),
+          ),
+        ),
+        Effect.withSpan("apps-host.app_answer", {
+          attributes: { "executor.app.answer.kind": kind },
+        }),
+        Effect.mapError((reason) => new AppAskFailed({ method, reason, message: read.failed })),
+      );
+      const { text } = read;
       const json = text.trimStart().startsWith("{")
         ? text
         : (text
@@ -975,14 +1056,20 @@ export const appsHostBackend = <E extends Error>(
       if (answer === undefined)
         return yield* new AppAskFailed({
           method,
-          reason: "unreadable",
+          reason: read.notServing === true ? "no-server" : "unreadable",
           message: `The app's answer to ${method} is not a JSON-RPC message`,
         });
       const error = objectOf(answer.error);
-      if (error !== undefined)
+      if (error !== undefined && !(kind === "page" && "result" in answer))
         return yield* new AppAskFailed({
           method,
-          reason: "app-error",
+          reason:
+            error.code === -32002 ||
+            (error.code === -32602 &&
+              params.uri !== undefined &&
+              objectOf(error.data)?.uri === params.uri)
+              ? "no-resource"
+              : "app-error",
           ...(typeof error.code === "number" ? { code: error.code } : {}),
           message: typeof error.message === "string" ? error.message : `${method} failed`,
         });
@@ -2711,48 +2798,35 @@ export const appsHostBackend = <E extends Error>(
       readPage: ({ slug, uri }) =>
         Effect.gen(function* () {
           const found = yield* servedAppOf(slug);
-          if (found === undefined || found.deployment.mcp_path === null) return undefined;
-          const app = found.deployment.app;
-          const [pageTools] = yield* plane.pageTools([app]);
+          if (found === undefined || found.deployment.mcp_path === null) return nativePageNotFound;
+          const [pageTools] = yield* plane.pageTools([found.deployment.app]);
           if (
             pageTools === undefined ||
             !pageTools.tools.some((tool) => tool.ui?.resourceUri === uri)
           )
-            return undefined;
-          const running = yield* plane.host;
-          const response = yield* running.call(
-            app,
-            new Request(`http://app.internal${found.deployment.mcp_path}`, {
-              method: "POST",
-              headers: {
-                accept: "application/json, text/event-stream",
-                "content-type": "application/json",
-                "mcp-protocol-version": "2026-07-28",
-                "mcp-method": "resources/read",
-                "mcp-name": uri,
-              },
-              body: JSON.stringify({
-                jsonrpc: "2.0",
-                id: 1,
-                method: "resources/read",
-                params: {
-                  uri,
-                  _meta: {
-                    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-                    "io.modelcontextprotocol/clientCapabilities": executorClientCapabilities,
-                  },
-                },
-              }),
-            }),
+            return nativePageNotFound;
+          return yield* askApp(
+            found.deployment,
             yield* options.caller,
-            { via: "page", from: "gateway" },
+            "page",
+            "resources/read",
+            { uri },
+            Duration.infinity,
+            uri,
+            "page",
+          ).pipe(
+            Effect.map((result): NativePageRead =>
+              Option.getOrElse(decodePage(result), () => ({ missing: "unreadable" })),
+            ),
+            Effect.catch(({ reason, message }) =>
+              reason === "host-failed"
+                ? Effect.fail(new AppsHostUnavailable({ message }))
+                : Effect.succeed<NativePageRead>({
+                    missing:
+                      reason === "no-server" || reason === "no-resource" ? "not-found" : reason,
+                  }),
+            ),
           );
-          const answered = yield* Effect.tryPromise({
-            try: () => response.text(),
-            catch: () => new StorageError(),
-          });
-          const read = Schema.decodeUnknownOption(Schema.fromJsonString(PageRead))(answered);
-          return Option.isSome(read) ? read.value.result.contents : undefined;
         }),
       served: Effect.map(servedApps, (apps) =>
         apps.map(({ slug, deployment }) => ({ app: deployment.app, slug })),
@@ -3039,8 +3113,8 @@ export const appsHostNativeApps = (
   readPage: (input) =>
     Effect.flatMap(
       gateway,
-      (extended) => nativeAppsOf(extended)?.readPage(input) ?? Effect.succeed(undefined),
-    ).pipe(Effect.orElseSucceed(() => undefined)),
+      (extended) => nativeAppsOf(extended)?.readPage(input) ?? Effect.succeed(nativePageNotFound),
+    ).pipe(Effect.mapError((error) => (error instanceof Error ? error : new StorageError()))),
   served: Effect.flatMap(gateway, (extended) => {
     const native = nativeAppsOf(extended);
     return native === undefined ? Effect.succeed([]) : native.served;

@@ -294,6 +294,8 @@ export interface PlatformStopReport {
   readonly retryable: boolean;
 }
 
+const PLATFORM_RESET = "The platform reset the app host";
+
 export const platformStops = {
   organizationNotNamed: (): PlatformStopReport => ({
     tag: "OrganizationNotNamed",
@@ -365,7 +367,7 @@ export const platformStops = {
     /\breset\b/iu.test(said)
       ? {
           tag: "StoppedByPlatform",
-          message: `The platform reset the app host after ${seconds} s, before the call ended; this is not one of the call's limits. The platform said: ${said}`,
+          message: `${PLATFORM_RESET} after ${seconds} s, before the call ended; this is not one of the call's limits. The platform said: ${said}`,
           action: "The call may have partly run; the reset was the platform's.",
           retryable: false,
         }
@@ -401,6 +403,14 @@ export const platformStopOfTag = (tag: string, message: string): PlatformStopRep
                 : tag === "OrganizationNotNamed"
                   ? { ...platformStops.organizationNotNamed(), message }
                   : undefined;
+
+/** Whether the app host, and not the app's own code, was what stopped. */
+export const stoppedTheHost = ({ tag, message }: PlatformStopReport) =>
+  tag === "AppHostRestarted" ||
+  tag === "NotStarted" ||
+  tag === "BegunElsewhere" ||
+  tag === "OrganizationNotNamed" ||
+  (tag === "StoppedByPlatform" && message.startsWith(PLATFORM_RESET));
 
 export const platformStopFrame = (stop: PlatformStopReport) => `${stop.tag}\u0000${stop.message}`;
 
