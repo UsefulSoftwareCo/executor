@@ -17,10 +17,12 @@ import {
   defaultWebhookRetryLimits,
   type WebhookRetryLimits,
 } from "../src/contracts/webhook-retry.ts";
+import { cacheCalls } from "../src/implementation/cache-calls.ts";
 import {
   LastDeliveryTry,
   WaitingRoom,
   type RepeatedRequest,
+  atFreshObject,
   heldUntilAnswered,
   lastTry,
   lateDeliveries,
@@ -92,7 +94,7 @@ export const busyObject = (
     readonly delivery: number;
     readonly attempt: number;
     readonly at: number;
-  }) => CloudflareError | "answered" | "turned-away" | { readonly app: Schema.Json },
+  }) => CloudflareError | "answered" | "turned-away" | "ending" | { readonly app: Schema.Json },
   limits?: WebhookRetryLimits,
 ) => {
   const received: Array<{ readonly delivery: number; readonly at: number }> = [];
@@ -119,6 +121,17 @@ export const busyObject = (
         if (response === "answered") return { value: { ok: true, value: response }, revision: 1 };
         if (response === "turned-away")
           return yield* new SupervisorFailed({ reason: "storage", kind: "turned-away" });
+        if (response === "ending") {
+          broken = new RpcCallError({
+            method: "invoke",
+            cause: new Error("Durable Object reset because its code was updated."),
+          });
+          return yield* new SupervisorFailed({
+            reason: "storage",
+            kind: "turned-away",
+            ending: true,
+          });
+        }
         if ("app" in response) return { value: response.app, revision: 1 };
         broken = new RpcCallError({
           method: "invoke",
@@ -127,7 +140,9 @@ export const busyObject = (
         return yield* broken;
       });
     };
-    const call = throughRunner(() => notStarted(connect()));
+    const call = throughRunner(() =>
+      notStarted(atFreshObject(cacheCalls(connect), (object) => object)),
+    );
     return send(chars, call).pipe(
       Effect.withSpan("delivery"),
       Effect.withTracer(tracer),

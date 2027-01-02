@@ -22,6 +22,27 @@ export const turnedAway = (error: unknown) => {
 const turnedAwayInside = Schema.is(
   Schema.Struct({ _tag: Schema.tag("AppDatabaseError"), kind: Schema.Literal("turned-away") }),
 );
+const endingSoon = Schema.is(
+  Schema.Struct({
+    _tag: Schema.tag("AppDatabaseError"),
+    kind: Schema.Literal("turned-away"),
+    ending: Schema.Literal(true),
+  }),
+);
+// external: on a deploy Cloudflare resets an app's object. The object then turns away what it has not started and ends 100 ms later, and the next call gets a fresh one. Cloudflare fails every later call on a stub whose object ended.
+export const atFreshObject = <Stub, A, E, R>(
+  supervisor: { readonly current: () => Stub; readonly reopened: () => Stub },
+  call: (stub: Stub) => Effect.Effect<A, E, R>,
+) =>
+  Effect.suspend(() => call(supervisor.current())).pipe(
+    Effect.catchIf(endingSoon, () =>
+      Effect.annotateCurrentSpan("executor.webhook.object_restarted", true).pipe(
+        Effect.andThen(Random.nextIntBetween(200, 300)),
+        Effect.flatMap(Effect.sleep),
+        Effect.andThen(Effect.suspend(() => call(supervisor.reopened()))),
+      ),
+    ),
+  );
 export const notStarted = <A, E, R>(call: Effect.Effect<A, E, R>) =>
   call.pipe(
     Effect.catchIf(

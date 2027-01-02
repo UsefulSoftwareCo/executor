@@ -286,7 +286,7 @@ tests(declarations, {
           (call) => app.deliver(call, { write }),
           together,
         );
-        expect(answers).toEqual(["answered", ...upTo(waiting).map(() => "turned-away")]);
+        expect(answers).toEqual(["answered", ...upTo(waiting).map(() => "turned-away, ending")]);
         expect(yield* app.deliver(100, { write, refusable: false })).toBe("storage");
         expect(started(app.events)).toEqual([0]);
         yield* app.settled;
@@ -317,8 +317,8 @@ tests(declarations, {
         yield* Deferred.succeed(reading, undefined);
         yield* Effect.forEach([first, late], (call) => Fiber.join(call));
         yield* Fiber.join(others);
-        expect(answered).toEqual(upTo(waiting).map(() => "turned-away"));
-        expect(last).toEqual(["turned-away"]);
+        expect(answered).toEqual(upTo(waiting).map(() => "turned-away, ending"));
+        expect(last).toEqual(["turned-away, ending"]);
         expect(started(app.events)).toEqual([0]);
       }),
     { runs: 20 },
@@ -347,7 +347,7 @@ tests(declarations, {
         const answered = [...answers];
         yield* Deferred.succeed(reading, undefined);
         yield* Fiber.join(calls);
-        expect(answered).toEqual(upTo(waiting).map(() => "turned-away"));
+        expect(answered).toEqual(upTo(waiting).map(() => "turned-away, ending"));
         expect(started(app.events)).toEqual([]);
       }),
     { runs: 20 },
@@ -369,7 +369,7 @@ tests(declarations, {
         yield* Deferred.succeed(reading, undefined);
         expect(yield* Fiber.join(first)).toBe("answered");
         expect(yield* Fiber.join(others)).toEqual(
-          upTo(waiting).map(() => (refusable ? "turned-away" : "storage")),
+          upTo(waiting).map(() => (refusable ? "turned-away, ending" : "storage")),
         );
         expect(started(app.events)).toEqual([0]);
       }),

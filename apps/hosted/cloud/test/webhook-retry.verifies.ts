@@ -13,6 +13,11 @@ export default {
       title: "a delivery that may have reached the app is never sent again",
       invariant: "cloud-unclear-delivery-failures-run-once",
     },
+    "a-restarted-object-takes-the-delivery": {
+      title:
+        "a delivery that reached an app's object just as it ended goes to the fresh one at once, and never after it may have run",
+      invariant: "cloud-deliveries-follow-a-restart",
+    },
     "only-the-object-queue-refuses": {
       title:
         "the API server learns through the Worker that prepares a call that the app never got it, and an app cannot claim that",

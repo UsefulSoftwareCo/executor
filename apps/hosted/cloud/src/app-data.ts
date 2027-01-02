@@ -29,7 +29,7 @@ import { cloudBuildReader } from "./infrastructure/blobs.ts";
 import { cloudOrigin } from "./infrastructure/stage.ts";
 import { loadCloudBuildRecord, loadCloudFramework } from "./implementation/build-storage.ts";
 import { cacheCalls } from "./implementation/cache-calls.ts";
-import { notStarted } from "./implementation/webhook-retry.ts";
+import { atFreshObject, notStarted } from "./implementation/webhook-retry.ts";
 import { cachedRuntimeBuilds } from "./implementation/runtime-build-cache.ts";
 import { appCredentialOutbound, appOutboundBindings } from "./infrastructure/app-outbound.ts";
 import { sentryBindings } from "./infrastructure/sentry.ts";
@@ -331,10 +331,9 @@ export default AppData.make(
           colo();
           return {
             invoke: (input, load, elicit, controls) =>
-              supervisor
-                .current()
-                .invoke(input, load, elicit, controls)
-                .pipe(Effect.provide(RuntimeContext.phantom), notStarted),
+              atFreshObject(supervisor, (object) =>
+                object.invoke(input, load, elicit, controls),
+              ).pipe(Effect.provide(RuntimeContext.phantom), notStarted),
             cancel: (id) =>
               supervisor.current().cancel(id).pipe(Effect.provide(RuntimeContext.phantom)),
             wake: (reason) =>

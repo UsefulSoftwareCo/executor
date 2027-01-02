@@ -172,7 +172,9 @@ export const busySupervisor = (app: BusyApp) =>
         .pipe(
           Effect.tap(() => Effect.sync(() => events.push(`answer ${delivery}`))),
           Effect.as("answered" as const),
-          Effect.catchTag("AppDatabaseError", ({ kind }) => Effect.succeed(kind)),
+          Effect.catchTag("AppDatabaseError", ({ kind, ending }) =>
+            Effect.succeed(ending === true ? (`${kind}, ending` as const) : kind),
+          ),
           Effect.provideService(Scheduler.MaxOpsBeforeYield, yieldsAfter),
         );
     return {

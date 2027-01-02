@@ -82,10 +82,14 @@ const facetFailed = (cause: unknown) =>
           (facetStops.some((stop) => describe(cause).includes(stop)) ? "stopped" : "unrecognized")),
   );
 
-const refused = (why: "full" | "storage" | "late") =>
+const refused = (why: "full" | "storage" | "late" | "ending") =>
   Effect.andThen(
     Effect.annotateCurrentSpan("executor.supervisor.refused", why),
-    Effect.fail(failed("turned-away")),
+    Effect.fail(
+      why === "ending"
+        ? new SupervisorFailed({ reason: "storage", kind: "turned-away", ending: true })
+        : failed("turned-away"),
+    ),
   );
 
 const retired = new Map<string, string>();
@@ -494,7 +498,7 @@ export const makeFacetSupervisor = (
             )
             .pipe(Effect.withSpan("runtime.app.data.admit"));
           const beforeStart = <A>(step: Effect.Effect<A, SupervisorFailed>) =>
-            refusable ? Effect.catch(step, () => refused("storage")) : step;
+            refusable ? Effect.catch(step, () => refused(reset ? "ending" : "storage")) : step;
           const tooLate = beforeStart(Effect.fail(failed("storage")));
           if (reset) return yield* tooLate;
           if (refusable && (yield* Clock.currentTimeMillis) - arrivedAt > longestWaitMs) {

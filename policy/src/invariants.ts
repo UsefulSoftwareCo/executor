@@ -988,6 +988,13 @@ export const invariants = {
       "Only Cloudflare turns a call to a Durable Object away, and no request can ask for it. The test turns the deliveries away itself.",
     imports: ["../testing/turned-away-deliveries.ts"],
   },
+  "cloud-deliveries-follow-a-restart": {
+    file: "apps/hosted/cloud/test/webhook-retry.test.ts",
+    rule: "A deploy ends an app's object. A webhook delivery that the ending object didn't start goes to the fresh one within a third of a second, whoever sent it, and only once. The object itself says that it is ending and didn't start the call; after any other failure this never sends a delivery again.",
+    whyNoSurface:
+      "Only Cloudflare resets a running object, and no request can ask for it at a chosen moment.",
+    imports: ["../testing/turned-away-deliveries.ts"],
+  },
   "cloud-refusals-pass-the-preparing-worker": {
     file: "apps/hosted/cloud/test/webhook-retry.test.ts",
     rule: "When the stateless Worker that prepares a call to an app's object is turned away by Cloudflare, or by the object before the app got it, the API server learns through it that the app received nothing. An answer of the app that claims the same counts as an ordinary failure, and a delivery is not sent again.",

@@ -61,6 +61,28 @@ tests(declarations, {
       }),
     ),
   ),
+  "a-restarted-object-takes-the-delivery": property({}, () =>
+    Effect.gen(function* () {
+      const object = busyObject(({ attempt }) => (attempt === 1 ? "ending" : "answered"));
+      const start = yield* Effect.clockWith((clock) => clock.currentTimeMillis);
+      const [answer] = yield* object.burst(1);
+      expect(answer).toMatchObject({ outcome: "answered", recorded: undefined });
+      expect(object.received).toHaveLength(2);
+      const [first, second] = object.received;
+      expect((second?.at ?? 0) - (first?.at ?? 0)).toBeGreaterThanOrEqual(200);
+      expect((answer?.at ?? Infinity) - start).toBeLessThanOrEqual(300);
+
+      for (const failure of unclear) {
+        const fails = busyObject(({ attempt }) => (attempt === 1 ? "ending" : failure));
+        expect(yield* fails.burst(1)).toMatchObject([{ outcome: "failed" }]);
+        expect(fails.received).toHaveLength(2);
+      }
+      const stays = busyObject(() => "ending");
+      const from = yield* Effect.clockWith((clock) => clock.currentTimeMillis);
+      expect(yield* stays.burst(1)).toMatchObject([{ outcome: "not received" }]);
+      expect(stays.received.filter(({ at }) => at < from + limits.shortestWaitMs)).toHaveLength(2);
+    }),
+  ),
   "only-the-object-queue-refuses": property({}, () =>
     Effect.gen(function* () {
       for (const refusal of [fullQueue, "turned-away"] as const) {

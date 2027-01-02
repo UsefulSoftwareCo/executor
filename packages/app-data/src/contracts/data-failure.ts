@@ -52,5 +52,9 @@ export const dataFailures: Record<DataFailure, string> = {
 
 export class SupervisorFailed extends Schema.TaggedError<SupervisorFailed>("SupervisorFailed")(
   "AppDatabaseError",
-  { reason: Schema.Literal("storage"), kind: DataFailure },
+  {
+    reason: Schema.Literal("storage"),
+    kind: DataFailure,
+    ending: Schema.optionalKey(Schema.Literal(true)),
+  },
 ) {}
