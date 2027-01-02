@@ -9613,6 +9613,12 @@ export const invariants = {
       "The test changes the stored connection after the sign-in, which no surface can do.",
     imports: ["@executor-js/mcp-auth", "../testing/auth-database-host.ts"],
   },
+  "mcp-request-records-its-address-kind": {
+    file: "apps/hosted/cloud/test/mcp-address-kind.test.ts",
+    rule: "A request at a URL that names a connection records on its span how that connection relates to its sign-in: its own, the one it consented at, another one of that person's, somebody else's, or none; a request at the plain URL records nothing.",
+    whyNoSurface: "The value is only in the host's own traces, which no surface shows.",
+    imports: ["@executor-js/mcp-auth", "../testing/auth-database-host.ts"],
+  },
   "connection-approval-fixed-at-creation": {
     file: "apps/hosted/server/test/connection-approval.test.ts",
     rule: "Only creating a connection can make it require browser approval. An edit keeps the requirement and cannot add it, creating an existing connection without it conflicts, and a connection without it is stored exactly as before.",

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the owner of the named connection is not compared, a request at somebody else's URL is counted as one at a URL of the person's own that the sign-in was not bound to."
+}
