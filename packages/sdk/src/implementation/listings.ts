@@ -51,7 +51,12 @@ import {
   withListingUse,
 } from "./listing-room.ts";
 import type { makeOAuth } from "./oauth.ts";
-import { reconnectReported, resolve, type InvocationSnapshot } from "./tools.ts";
+import {
+  reconnectReported,
+  resolveWithDegraded,
+  type InvocationSnapshot,
+  type ResolvedInvocation,
+} from "./tools.ts";
 import type { ToolSearch } from "./tool-search.ts";
 
 export interface ToolListing {
@@ -65,7 +70,7 @@ export interface ToolListing {
 }
 
 export type ListingFailure = AppEvaluationFailed | AppProviderFailed | ToolListingTimedOut;
-type ResolveError = Effect.Error<ReturnType<typeof resolve>>;
+type ResolveError = Effect.Error<ReturnType<typeof resolveWithDegraded>>;
 
 interface Served {
   readonly listing: ToolListing;
@@ -73,17 +78,20 @@ interface Served {
 }
 
 type Evaluate = (
-  context: Effect.Success<ReturnType<typeof resolve>>,
+  resolved: ResolvedInvocation,
 ) => Effect.Effect<OwnListing, AppEvaluationFailed | AppProviderFailed | ResolveError>;
 
 export interface SearchableAhead {
   readonly running: PendingLoad | undefined;
   readonly kept: Effect.Success<ReturnType<ToolSearch["listing"]>> | undefined;
-  readonly access: Result.Result<void, Effect.Error<ReturnType<Declarations["authorize"]>>>;
+  readonly access: Result.Result<
+    "ready" | "partial",
+    Effect.Error<ReturnType<Declarations["authorize"]>>
+  >;
 }
 
 interface ListingRead extends ToolListOptions {
-  readonly resolved?: Effect.Success<ReturnType<typeof resolve>>;
+  readonly resolved?: ResolvedInvocation;
   readonly authorized?: boolean;
   readonly retain?: boolean;
   readonly hosted?: boolean;
@@ -192,6 +200,7 @@ export const makeListings = (options: {
   readonly background: BackgroundWork | undefined;
   readonly declarations: Declarations;
   readonly resolveAccount: ReturnType<typeof makeOAuth>["resolveSelected"];
+  readonly resolveAccountEach?: ReturnType<typeof makeOAuth>["resolveSelectedEach"];
   readonly policy?: ToolListingPolicy;
   readonly search: ToolSearch;
 }) => {
@@ -506,14 +515,16 @@ export const makeListings = (options: {
     Effect.gen(function* () {
       const evaluated = (
         read.resolved === undefined
-          ? resolve(state, options.resolveAccount)
+          ? resolveWithDegraded(state, options.resolveAccount, options.resolveAccountEach)
           : Effect.succeed(read.resolved)
       ).pipe(Effect.flatMap(evaluate));
       const now = yield* Clock.currentTimeMillis;
       if (policy.maxStaleMillis <= 0) return { listing: yield* evaluated, at: now };
       const id = yield* options.declarations.key("tools.list", state);
       const authorize =
-        read.authorized === true ? Effect.void : options.declarations.authorize(state);
+        read.authorized === true
+          ? Effect.succeed("ready" as const)
+          : options.declarations.authorize(state);
       const { timedOut, busy, pendingLoad, spent, run, refresh } = evaluationOf(
         state,
         id,
@@ -621,7 +632,7 @@ export const makeListings = (options: {
         source: "memory" | "durable",
       ) =>
         Effect.gen(function* () {
-          yield* authorize;
+          if ((yield* authorize) === "partial") return undefined;
           const stale = now - at >= policy.freshMillis;
           yield* Effect.annotateCurrentSpan({
             "executor.declarations.cache": stale ? "stale" : "hit",
@@ -648,8 +659,10 @@ export const makeListings = (options: {
         early?.value instanceof Listed &&
         servable(early.at) &&
         (yield* inRoom(early.value, early.chars))
-      )
-        return yield* serve({ ...early, value: early.value }, "memory");
+      ) {
+        const served = yield* serve({ ...early, value: early.value }, "memory");
+        if (served !== undefined) return served;
+      }
       const before = cache.pending(id) ?? earlier;
       const found = makeHandoff<void>();
       const refused = makeHandoff<number>();
@@ -688,8 +701,10 @@ export const makeListings = (options: {
         Option.isNone(headStart) && found.isSettled()
           ? Option.some(yield* Fiber.join(recalling))
           : headStart;
-      if (Option.isSome(recalled) && recalled.value !== undefined)
-        return yield* serve(recalled.value, "durable");
+      if (Option.isSome(recalled) && recalled.value !== undefined) {
+        const served = yield* serve(recalled.value, "durable");
+        if (served !== undefined) return served;
+      }
       const stopRecalling = Effect.andThen(Fiber.interrupt(recalling), leaveSaved);
       const orRecalled = <E, R>(evaluation: Effect.Effect<Served, E, R>) =>
         Option.isSome(recalled)
@@ -698,26 +713,32 @@ export const makeListings = (options: {
               const first = yield* Effect.raceFirst(
                 evaluation,
                 Effect.flatMap(Fiber.join(recalling), (saved) =>
-                  saved === undefined ? Effect.never : Effect.succeed({ saved }),
+                  saved === undefined
+                    ? Effect.never
+                    : Effect.flatMap(serve(saved, "durable"), (served) =>
+                        served === undefined ? Effect.never : Effect.succeed({ served }),
+                      ),
                 ),
               );
-              if ("saved" in first) return yield* serve(first.saved, "durable");
+              if ("served" in first) return first.served;
               yield* stopRecalling;
               return first;
             });
       const kept = yield* keptListing;
       if (kept?.value instanceof Listed && servable(kept.at)) {
         yield* takeRoom(kept.value, kept.chars);
-        return yield* serve({ ...kept, value: kept.value }, "memory");
+        const served = yield* serve({ ...kept, value: kept.value }, "memory");
+        if (served !== undefined) return served;
       }
       if (kept?.value instanceof Failed && read.reportRunningAfterMillis !== undefined) {
         const checkedAt = yield* Clock.currentTimeMillis;
         const age = checkedAt - kept.value.at;
         if (age >= 0 && age < policy.freshMillis) {
-          yield* authorize;
-          yield* Effect.annotateCurrentSpan("executor.declarations.cache", "failed");
-          if (checkedAt >= kept.value.retryAt) yield* refresh(0);
-          return yield* Effect.fail(kept.value.error);
+          if ((yield* authorize) === "ready") {
+            yield* Effect.annotateCurrentSpan("executor.declarations.cache", "failed");
+            if (checkedAt >= kept.value.retryAt) yield* refresh(0);
+            return yield* Effect.fail(kept.value.error);
+          }
         }
       }
       const shared = (load: PendingLoad | undefined) =>
@@ -981,6 +1002,7 @@ export const makeListings = (options: {
         if (
           kept !== undefined &&
           access !== undefined &&
+          (Result.isFailure(access) || access.success === "ready") &&
           now - kept.at < policy.maxStaleMillis &&
           !cache.outdated(state.app.id, kept.at) &&
           !newer &&

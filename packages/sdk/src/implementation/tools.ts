@@ -78,7 +78,7 @@ import {
   type VersionId,
 } from "../contracts/shared.ts";
 import type { Account } from "../contracts/account.ts";
-import { OAuthReconnectRequired } from "../contracts/oauth.ts";
+import { OAuthReconnectRequired, type OAuthRenewalFailed } from "../contracts/oauth.ts";
 import {
   GrantReadAhead,
   type GrantRow,
@@ -114,6 +114,7 @@ import {
   toolPageChars,
   type ToolResumeResult,
   type Tool,
+  type ToolRouter,
   type ToolSummary,
   InvocationPrefetch,
   InvocationSelection,
@@ -508,30 +509,113 @@ const appAccountReconnect =
 export const reconnectReported = (state: Effect.Success<ReturnType<typeof snapshot>>) =>
   appAccountReconnect(distinctSelection(state));
 
+export interface InvocationContext {
+  readonly accounts: Redacted.Redacted<HostAccounts>;
+}
+
+export interface DegradedAccount {
+  readonly account: StoredAccount;
+  readonly provider: string;
+  readonly error: OAuthReconnectRequired | OAuthRenewalFailed;
+}
+
+export interface ResolvedInvocation {
+  readonly context: InvocationContext;
+  readonly degraded: ReadonlyArray<DegradedAccount>;
+}
+
+const degradedRouterError = (
+  degraded: ReadonlyArray<DegradedAccount>,
+): ProviderError | undefined => {
+  const first = degraded[0];
+  if (first === undefined) return undefined;
+  const message = degraded
+    .map(({ account, error }) => {
+      const label = account.label.trim();
+      const identity = label === "" ? account.id : `${label} (${account.id})`;
+      return `${identity}: ${error.description}`;
+    })
+    .join("; ")
+    .slice(0, 1024);
+  return new ProviderError({
+    reason: first.error._tag === "OAuthReconnectRequired" ? "unauthorized" : "unavailable",
+    status: first.error._tag === "OAuthReconnectRequired" ? 401 : 502,
+    accountId: first.account.id,
+    phase: "connect",
+    upstream: { code: first.error._tag, message },
+  });
+};
+
+const withDegradedRouter = (
+  routers: ReadonlyArray<ToolRouter>,
+  degraded: ReadonlyArray<DegradedAccount>,
+): ReadonlyArray<ToolRouter> => {
+  const error = degradedRouterError(degraded);
+  if (error === undefined) return routers;
+  const index = routers.findIndex((router) => router.path === "");
+  if (index === -1) return [{ path: "", error }, ...routers];
+  const root = routers[index]!;
+  if (root.error !== undefined) return routers;
+  return [...routers.slice(0, index), { ...root, error }, ...routers.slice(index + 1)];
+};
+
+const explicitDegradedAccount = (
+  input: Json,
+  degraded: ReadonlyArray<DegradedAccount>,
+): DegradedAccount | undefined => {
+  if (degraded.length === 0 || !Schema.is(JsonObject)(input)) return undefined;
+  const selected = input["accountId"];
+  if (typeof selected !== "string") return undefined;
+  return degraded.find(({ account }) => account.id === selected);
+};
+
+export const resolveWithDegraded = (
+  state: Effect.Success<ReturnType<typeof snapshot>>,
+  resolveAccount: ReturnType<typeof makeOAuth>["resolveSelected"],
+  resolveEach?: ReturnType<typeof makeOAuth>["resolveSelectedEach"],
+  ahead?: RecheckAhead,
+) =>
+  resolveFor(state, resolveAccount, "run", ahead, resolveEach).pipe(
+    Effect.catchTag("AccountUseRefused", () => Effect.fail(new StorageError())),
+  );
+
 export const resolve = (
   state: Effect.Success<ReturnType<typeof snapshot>>,
   resolveAccount: ReturnType<typeof makeOAuth>["resolveSelected"],
   ahead?: RecheckAhead,
+  resolveEach?: ReturnType<typeof makeOAuth>["resolveSelectedEach"],
 ) =>
-  resolveFor(state, resolveAccount, "run", ahead).pipe(
-    Effect.catchTag("AccountUseRefused", () => Effect.fail(new StorageError())),
+  Effect.map(
+    resolveWithDegraded(state, resolveAccount, resolveEach, ahead),
+    ({ context }) => context,
   );
 
 export const resolveForRun = (
   state: Effect.Success<ReturnType<typeof snapshot>>,
   resolveAccount: ReturnType<typeof makeOAuth>["resolveSelected"],
-) => resolveFor(state, resolveAccount, "run");
+  resolveEach?: ReturnType<typeof makeOAuth>["resolveSelectedEach"],
+) =>
+  Effect.map(
+    resolveFor(state, resolveAccount, "run", undefined, resolveEach),
+    ({ context }) => context,
+  );
 
 export const resolveRemoval = (
   state: Effect.Success<ReturnType<typeof snapshot>>,
   resolveAccount: ReturnType<typeof makeOAuth>["resolveSelected"],
-) => resolveFor(state, resolveAccount, "removal");
+  resolveEach?: ReturnType<typeof makeOAuth>["resolveSelectedEach"],
+) =>
+  Effect.map(
+    resolveFor(state, resolveAccount, "removal", undefined, resolveEach),
+    ({ context }) => context,
+  );
 
 function resolveFor(
   state: Effect.Success<ReturnType<typeof snapshot>>,
   resolveAccount: ReturnType<typeof makeOAuth>["resolveSelected"],
   use: "run" | "removal",
   ahead?: RecheckAhead,
+  resolveEach?: ReturnType<typeof makeOAuth>["resolveSelectedEach"],
 ) {
   return Effect.gen(function* () {
     const selections: Record<AccountScope, Record<string, HostAccountSlots[string]>> = {
@@ -541,28 +625,55 @@ function resolveFor(
     const selected = distinctSelection(state);
     const { user, app: appUses } = accountAuthority(state.selections);
     const app = { id: state.app.id, owner: state.app.owner };
-    const resolvedFields = yield* (
+    const useAhead =
       use === "run" &&
       ahead !== undefined &&
       Exit.isSuccess(ahead.result) &&
-      recheckedFor(ahead, state, user, appUses)
-        ? resolveAccount({ kind: "run", app }, selected, ahead.result)
-        : resolveAccount({ kind: use, app }, selected)
-    ).pipe(Effect.mapError(appAccountReconnect(selected)));
+      recheckedFor(ahead, state, user, appUses);
+    const mapReconnect = appAccountReconnect(selected);
+    const resolvedResults: ReadonlyArray<
+      Result.Result<
+        (definition: ProviderDefinition) => HostAccount,
+        OAuthReconnectRequired | OAuthRenewalFailed
+      >
+    > =
+      resolveEach !== undefined
+        ? (yield* useAhead
+            ? resolveEach({ kind: "run", app }, selected, ahead.result)
+            : resolveEach({ kind: use, app }, selected)).map((result) =>
+            Result.isFailure(result) ? Result.fail(mapReconnect(result.failure)) : result,
+          )
+        : (yield* (
+            useAhead
+              ? resolveAccount({ kind: "run", app }, selected, ahead.result)
+              : resolveAccount({ kind: use, app }, selected)
+          ).pipe(Effect.mapError(mapReconnect))).map((bind) => Result.succeed(bind));
     const credentials = new Map(
-      selected.map(({ account }, index) => [account.id, resolvedFields[index]] as const),
+      selected.map(({ account }, index) => [account.id, resolvedResults[index]] as const),
     );
+    const degradedById = new Map<AccountId, DegradedAccount>();
     for (const { slot, required, accounts } of state.selections) {
-      const resolved = yield* Effect.forEach(accounts, (account) =>
-        Effect.gen(function* () {
-          const bind = credentials.get(account.id);
-          if (bind === undefined) return yield* new StorageError();
-          return bind(required.definition);
-        }),
-      );
-      if (required.cardinality === "many") selections[required.scope][slot] = resolved;
-      else {
-        const account = resolved[0];
+      if (required.cardinality === "many") {
+        const resolved: Array<HostAccount> = [];
+        const failed: Array<DegradedAccount> = [];
+        for (const account of accounts) {
+          const outcome = credentials.get(account.id);
+          if (outcome === undefined) return yield* new StorageError();
+          if (Result.isSuccess(outcome)) resolved.push(outcome.success(required.definition));
+          else
+            failed.push({
+              account,
+              provider: required.definition.name,
+              error: outcome.failure,
+            });
+        }
+        if (accounts.length > 0 && resolved.length === 0 && failed[0] !== undefined)
+          return yield* Effect.fail(failed[0].error);
+        for (const entry of failed)
+          if (!degradedById.has(entry.account.id)) degradedById.set(entry.account.id, entry);
+        selections[required.scope][slot] = resolved;
+      } else {
+        const account = accounts[0];
         if (account === undefined)
           return yield* Effect.fail(
             new AccountRequired({
@@ -572,14 +683,20 @@ function resolveFor(
               scope: required.scope,
             }),
           );
-        selections[required.scope][slot] = account;
+        const outcome = credentials.get(account.id);
+        if (outcome === undefined) return yield* new StorageError();
+        if (Result.isFailure(outcome)) return yield* Effect.fail(outcome.failure);
+        selections[required.scope][slot] = outcome.success(required.definition);
       }
     }
     const accounts: HostAccounts =
       state.scope === "app"
         ? { app: selections.app }
         : { app: selections.app, user: selections.user };
-    return { accounts: Redacted.make(accounts) };
+    return {
+      context: { accounts: Redacted.make(accounts) },
+      degraded: [...degradedById.values()],
+    } satisfies ResolvedInvocation;
   });
 }
 
@@ -587,7 +704,6 @@ const accountsOutcome = (outcome: "ready" | "reconnect" | "account_required") =>
   Effect.annotateCurrentSpan("executor.accounts.outcome", outcome);
 
 export type InvocationSnapshot = Effect.Success<ReturnType<typeof snapshot>>;
-type InvocationContext = Effect.Success<ReturnType<typeof resolve>>;
 type SelectedAccount = HostAccountSlots[string];
 const isMany = (
   value: SelectedAccount,
@@ -962,7 +1078,10 @@ const kindForFailureAdvice = (lookup: Fiber.Fiber<ToolKind | undefined>) =>
 
 export const makeTools = (
   storage: ExecutorDatabase,
-  oauth: Pick<ReturnType<typeof makeOAuth>, "resolveSelected" | "renewRejected" | "usableAll">,
+  oauth: Pick<
+    ReturnType<typeof makeOAuth>,
+    "resolveSelected" | "resolveSelectedEach" | "renewRejected" | "usableSelected"
+  >,
   clients: ReadonlyMap<string, FirstPartyOAuthClient>,
   runtime: Runtime,
   credentials: Credentials,
@@ -973,6 +1092,7 @@ export const makeTools = (
 ) => {
   const db = database(storage);
   const resolveAccount = oauth.resolveSelected;
+  const resolveAccountEach = oauth.resolveSelectedEach;
   const approvals = makeToolApprovals(db, credentials, crypto, storage.reactivity.inTransaction);
   const renewOnce = (state: InvocationSnapshot, context: InvocationContext, error: unknown) =>
     renewRefused(oauth, clients, state, context, error).pipe(
@@ -1168,7 +1288,7 @@ export const makeTools = (
       .pipe(Effect.flatMap(found(state, name)));
   const kindOf = (
     state: InvocationSnapshot,
-    context: InvocationContext,
+    resolved: ResolvedInvocation,
     name: ToolName,
     kind: ToolKind | undefined,
   ) =>
@@ -1177,7 +1297,7 @@ export const makeTools = (
           .read(state, callListingOf(state), {
             refreshStale: false,
             followChanges: false,
-            resolved: context,
+            resolved,
             authorized: true,
             ...(state.version.requirements.capabilities?.toolIndex === true
               ? { roomWaitMillis: listingRoomCallWaitMillis }
@@ -1190,7 +1310,9 @@ export const makeTools = (
               ToolListingBusy: () => Effect.succeed(undefined),
             }),
             Effect.flatMap((listed) =>
-              listed === undefined ? catalogKind(state, context, name) : Effect.succeed(listed),
+              listed === undefined
+                ? catalogKind(state, resolved.context, name)
+                : Effect.succeed(listed),
             ),
             Effect.map((tool): ToolKind | undefined =>
               tool.readOnly === true ? "query" : "mutation",
@@ -1430,7 +1552,7 @@ export const makeTools = (
   ) =>
     Effect.gen(function* () {
       const state = yield* snapshot(db, input).pipe(Effect.withSpan("sdk.invocation.snapshot"));
-      const context = yield* resolve(state, resolveAccount).pipe(
+      const context = yield* resolve(state, resolveAccount, undefined, resolveAccountEach).pipe(
         Effect.withSpan("sdk.accounts.resolve"),
       );
       yield* Effect.annotateCurrentSpan({
@@ -1451,13 +1573,13 @@ export const makeTools = (
       return state;
     });
   const toListing =
-    (state: InvocationSnapshot) =>
+    (state: InvocationSnapshot, degraded: ReadonlyArray<DegradedAccount> = []) =>
     ({ tools, routers }: Effect.Success<ReturnType<typeof runtime.inspect>>): OwnListing => ({
       catalog: {
         version: state.version.id,
         accounts: scopedSelection(state.version.requirements.accounts, state.accounts, state.scope),
       },
-      routers,
+      routers: withDegradedRouter(routers, degraded),
       items: [...tools]
         .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
         .map((tool) => ({
@@ -1467,10 +1589,12 @@ export const makeTools = (
           name: ToolName.make(tool.name),
         })),
     });
-  const listingOf = (state: InvocationSnapshot) => (context: InvocationContext) =>
-    inspectRenewing(state, context, (context) => runtime.inspect(inspection(state, context))).pipe(
-      Effect.map(toListing(state)),
-    );
+  const listingOf =
+    (state: InvocationSnapshot) =>
+    ({ context, degraded }: ResolvedInvocation) =>
+      inspectRenewing(state, context, (context) =>
+        runtime.inspect(inspection(state, context)),
+      ).pipe(Effect.map(toListing(state, degraded)));
   const readOf = (state: InvocationSnapshot, name: ToolName, kind: ToolKind | undefined) =>
     kind !== "mutation"
       ? listings.kept(state).pipe(
@@ -1514,28 +1638,24 @@ export const makeTools = (
           ),
         )
       : Effect.succeed(Effect.succeed(false));
-  const callListingOf = (state: InvocationSnapshot) => (context: InvocationContext) =>
-    runtime.inspect(inspection(state, context)).pipe(
-      Effect.catch((error) =>
-        renewOnce(state, context, error).pipe(
-          Effect.flatMap((renewal) => failCatalog(state, error, renewal)),
+  const callListingOf =
+    (state: InvocationSnapshot) =>
+    ({ context, degraded }: ResolvedInvocation) =>
+      runtime.inspect(inspection(state, context)).pipe(
+        Effect.catch((error) =>
+          renewOnce(state, context, error).pipe(
+            Effect.flatMap((renewal) => failCatalog(state, error, renewal)),
+          ),
         ),
-      ),
-      Effect.map(toListing(state)),
-    );
+        Effect.map(toListing(state, degraded)),
+      );
   return {
     prefetchInvocation,
     prefetchSearchable,
     accountNeedingReconnect: (input: { app: AppId; accounts: AppAccounts }) =>
       Effect.gen(function* () {
         const state = yield* snapshot(db, input);
-        const usable = yield* oauth
-          .usableAll(
-            state.selections.flatMap(({ required, accounts }) =>
-              accounts.map((account) => ({ account, provider: required.definition })),
-            ),
-          )
-          .pipe(Effect.result);
+        const usable = yield* oauth.usableSelected(state.selections).pipe(Effect.result);
         if (Result.isFailure(usable)) {
           if (!Schema.is(OAuthReconnectRequired)(usable.failure))
             return yield* Effect.fail(usable.failure);
@@ -1655,7 +1775,7 @@ export const makeTools = (
             ? appProviderFailure(state, failed)
             : evaluationFailure({ app: state.app.id, version: state.version.id }, failed);
         yield* Effect.annotateCurrentSpan("executor.tools.source", "live");
-        const context = yield* resolve(state, resolveAccount).pipe(
+        const context = yield* resolve(state, resolveAccount, undefined, resolveAccountEach).pipe(
           Effect.withSpan("sdk.accounts.resolve"),
         );
         const tool = yield* describe(state, context, input.tool);
@@ -1704,10 +1824,18 @@ export const makeTools = (
           ahead?.grants !== undefined && ahead.grants.ids.every((id) => held.has(id))
             ? grantReadAhead(ahead.grants.ids, ahead.grants.rows)
             : undefined;
-        const context = yield* resolve(state, resolveAccount, ahead?.recheck).pipe(
+        const resolved = yield* resolveWithDegraded(
+          state,
+          resolveAccount,
+          resolveAccountEach,
+          ahead?.recheck,
+        ).pipe(
           Effect.withSpan("sdk.accounts.resolve"),
           Effect.provideService(GrantReadAhead, grants),
         );
+        const targeted = explicitDegradedAccount(args, resolved.degraded);
+        if (targeted !== undefined) return yield* Effect.fail(targeted.error);
+        const { context } = resolved;
         const identity = { app: state.app.id, version: state.version.id, tool: parsed.tool };
         yield* Effect.annotateCurrentSpan({
           "executor.app.id": state.app.id,
@@ -1725,7 +1853,7 @@ export const makeTools = (
         const database = ownsDatabase(state.version.requirements);
         return yield* Effect.gen(function* () {
           const observeKind = yield* ToolCallKindObserved;
-          const kind = database ? yield* kindOf(state, context, parsed.tool, named) : named;
+          const kind = database ? yield* kindOf(state, resolved, parsed.tool, named) : named;
           if (named === undefined) listedKind = kind;
           if (kind !== undefined) {
             observeKind?.known(kind);
@@ -1733,7 +1861,7 @@ export const makeTools = (
           const kindFiber =
             !database && named === undefined && observeKind !== undefined
               ? yield* Effect.forkDetach(
-                  kindOf(state, context, parsed.tool, undefined).pipe(
+                  kindOf(state, resolved, parsed.tool, undefined).pipe(
                     Effect.tap((foundKind) =>
                       Effect.sync(() => {
                         listedKind = foundKind;
@@ -1824,7 +1952,7 @@ export const makeTools = (
             named === undefined &&
             (yield* RecordApprovalKind)
           ) {
-            named = kind ?? (yield* kindOf(state, context, parsed.tool, undefined));
+            named = kind ?? (yield* kindOf(state, resolved, parsed.tool, undefined));
           }
           if (Result.isSuccess(result)) {
             if (toolError)
@@ -1949,9 +2077,14 @@ export const makeTools = (
                     "executor.tool.name": saved.tool,
                     "executor.approval.id": input.requestId,
                   });
-                  const context = yield* resolve(state, resolveAccount).pipe(
-                    Effect.withSpan("sdk.accounts.resolve"),
-                  );
+                  const resolved = yield* resolveWithDegraded(
+                    state,
+                    resolveAccount,
+                    resolveAccountEach,
+                  ).pipe(Effect.withSpan("sdk.accounts.resolve"));
+                  const targeted = explicitDegradedAccount(originalInput, resolved.degraded);
+                  if (targeted !== undefined) return yield* Effect.fail(targeted.error);
+                  const { context } = resolved;
                   let enteredApp = false;
                   const appCode = appEntries(() => {
                     enteredApp = true;
@@ -1959,7 +2092,7 @@ export const makeTools = (
                   const read = yield* readOf(state, saved.tool, saved.kind);
                   const declaredRead = yield* declaredReadOf(state, saved.tool, saved.kind);
                   return yield* Effect.gen(function* () {
-                    const kind = yield* kindOf(state, context, saved.tool, saved.kind);
+                    const kind = yield* kindOf(state, resolved, saved.tool, saved.kind);
                     let toolError = false;
                     const execute = (context: InvocationContext) =>
                       Effect.suspend(() => {

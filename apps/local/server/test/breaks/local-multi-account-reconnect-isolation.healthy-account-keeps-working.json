@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "One account needing reconnection in a many-account app would cause MCP search, describe, call and execute to fail the entire app instead of serving the healthy linked account."
+}

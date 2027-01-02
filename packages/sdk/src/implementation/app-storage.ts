@@ -21,6 +21,7 @@ export const makeAppData = (
   runtime: Runtime,
   hostApi: HostApi | undefined,
   workflows?: (state: InvocationSnapshot) => WorkflowHostControls,
+  resolveAccountEach?: ReturnType<typeof makeOAuth>["resolveSelectedEach"],
 ) => {
   const db = database(storage);
   const execute = (
@@ -31,7 +32,7 @@ export const makeAppData = (
   ) =>
     Effect.gen(function* () {
       const state = yield* read;
-      const accounts = yield* resolve(state, resolveAccount);
+      const accounts = yield* resolve(state, resolveAccount, undefined, resolveAccountEach);
       return yield* runtime[kind]({
         build: state.version.build,
         hostApi: versionHostApi(hostApi, state.version),

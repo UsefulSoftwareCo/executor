@@ -25,7 +25,7 @@ import type { makeOAuth } from "./oauth.ts";
 import { makeHandoff } from "./handoff.ts";
 import { makeListingRoom } from "./listing-room.ts";
 import { joinWork } from "./shared-work.ts";
-import { resolve, type InvocationSnapshot } from "./tools.ts";
+import { resolveWithDegraded, type InvocationSnapshot } from "./tools.ts";
 import { accountAuthority } from "./selection.ts";
 
 interface LargeEntry {
@@ -164,8 +164,11 @@ export const makeDeclarations = (options: {
   readonly durable: DurableDeclarations | undefined;
   readonly background: BackgroundWork | undefined;
   readonly resolveAccount: ReturnType<typeof makeOAuth>["resolveSelected"];
+  readonly resolveAccountEach?: ReturnType<typeof makeOAuth>["resolveSelectedEach"];
   readonly accountsUsable: ReturnType<typeof makeOAuth>["usableAll"];
   readonly accountsUsableEach: ReturnType<typeof makeOAuth>["usableEach"];
+  readonly accountsUsableSelected?: ReturnType<typeof makeOAuth>["usableSelected"];
+  readonly accountsUsableSelectedEach?: ReturnType<typeof makeOAuth>["usableSelectedEach"];
   readonly crypto: HostCrypto;
   readonly lifecycle: ResourceLifecycle | undefined;
   readonly hostApi: HostApi | undefined;
@@ -214,7 +217,7 @@ export const makeDeclarations = (options: {
     Effect.gen(function* () {
       const lifecycle = options.lifecycle;
       const checks = checksOf(state);
-      yield* Effect.all(
+      const [, usability] = yield* Effect.all(
         [
           lifecycle === undefined
             ? Effect.void
@@ -224,10 +227,13 @@ export const makeDeclarations = (options: {
                   checks.permitted(allowed) ? Effect.void : Effect.fail(new StorageError()),
                 ),
               ),
-          options.accountsUsable(checks.selected),
+          options.accountsUsableSelected !== undefined
+            ? options.accountsUsableSelected(state.selections)
+            : Effect.as(options.accountsUsable(checks.selected), "ready" as const),
         ],
-        { concurrency: "unbounded", discard: true },
+        { concurrency: "unbounded" },
       );
+      return usability;
     });
   const authorizeAll = (
     owner: OwnerId,
@@ -248,12 +254,25 @@ export const makeDeclarations = (options: {
                   appUses: checks[index]?.appUses ?? [],
                 })),
               ),
-          options.accountsUsableEach(checks.map(({ selected }) => selected)),
+          options.accountsUsableSelectedEach !== undefined
+            ? options.accountsUsableSelectedEach(states.map((state) => state.selections))
+            : Effect.map(
+                options.accountsUsableEach(checks.map(({ selected }) => selected)),
+                (results) =>
+                  results.map((result) =>
+                    Result.isSuccess(result)
+                      ? Result.succeed("ready" as const)
+                      : Result.fail(result.failure),
+                  ),
+              ),
         ],
         { concurrency: "unbounded" },
       );
       return checks.map(
-        (check, index): Result.Result<void, Effect.Error<ReturnType<typeof authorize>>> => {
+        (
+          check,
+          index,
+        ): Result.Result<"ready" | "partial", Effect.Error<ReturnType<typeof authorize>>> => {
           const recheck = rechecked?.[index];
           if (recheck !== undefined) {
             if (Result.isFailure(recheck)) return Result.fail(recheck.failure);
@@ -322,7 +341,9 @@ export const makeDeclarations = (options: {
     read: <E>(
       command: string,
       state: InvocationSnapshot,
-      evaluate: (context: Effect.Success<ReturnType<typeof resolve>>) => Effect.Effect<unknown, E>,
+      evaluate: (
+        context: Effect.Success<ReturnType<typeof resolveWithDegraded>>["context"],
+      ) => Effect.Effect<unknown, E>,
       policy: {
         readonly retain?: (value: unknown) => boolean;
         readonly current?: (value: unknown) => Effect.Effect<boolean>;
@@ -331,36 +352,43 @@ export const makeDeclarations = (options: {
         readonly refreshStale?: boolean;
         readonly shareDecoded?: boolean;
         readonly shareLoads?: boolean;
-        readonly beforeRun?: ReturnType<typeof authorize>;
+        readonly beforeRun?: Effect.Effect<void, Effect.Error<ReturnType<typeof authorize>>>;
       } = {},
     ) =>
       Effect.gen(function* () {
         const started = yield* Clock.currentTimeMillis;
         const { beforeRun } = policy;
-        const resolved = resolve(state, options.resolveAccount);
+        const resolved = resolveWithDegraded(
+          state,
+          options.resolveAccount,
+          options.resolveAccountEach,
+        );
         const checked =
           beforeRun === undefined
             ? resolved
             : Effect.gen(function* () {
                 const asked = yield* Clock.currentTimeMillis;
                 const sentAfterCheck = Effect.andThen(Effect.yieldNow, Effect.exit(resolved));
-                const [, context] = yield* Effect.all([beforeRun, sentAfterCheck], {
+                const [, outcome] = yield* Effect.all([beforeRun, sentAfterCheck], {
                   concurrency: "unbounded",
                 });
                 const waited = (yield* Clock.currentTimeMillis) - asked;
-                if (Exit.isFailure(context) || waited > checkBeforeRunHoldsMillis) yield* beforeRun;
-                return yield* context;
+                if (Exit.isFailure(outcome) || waited > checkBeforeRunHoldsMillis) yield* beforeRun;
+                return yield* outcome;
               });
-        const authorized = beforeRun === undefined ? authorize(state) : Effect.void;
-        const evaluated = Effect.flatMap(checked, evaluate);
+        const authorized =
+          beforeRun === undefined ? authorize(state) : Effect.succeed("ready" as const);
+        const evaluated = Effect.flatMap(checked, ({ context, degraded }) =>
+          Effect.map(evaluate(context), (value) => ({ value, degraded })),
+        );
         if (policy.live === true) {
           yield* Effect.annotateCurrentSpan("executor.declarations.cache", "live");
-          return yield* evaluated;
+          return (yield* evaluated).value;
         }
         const id = yield* key(command, state);
         const evaluation = Effect.gen(function* () {
-          const value = yield* evaluated;
-          if (policy.retain !== undefined && !policy.retain(value))
+          const { value, degraded } = yield* evaluated;
+          if (degraded.length > 0 || (policy.retain !== undefined && !policy.retain(value)))
             return { value, kept: undefined };
           const json = yield* Schema.encodeEffect(JsonText)(value).pipe(
             Effect.mapError(() => new StorageError()),
@@ -453,7 +481,7 @@ export const makeDeclarations = (options: {
             const stale = age >= declarationFreshness.freshMillis;
             const background = options.background;
             if (stale && policy.refreshStale === false) {
-              yield* authorized;
+              if ((yield* authorized) === "partial") return yield* loaded;
               yield* Effect.annotateCurrentSpan({
                 "executor.declarations.cache": "stale",
                 "executor.declarations.age_ms": age,
@@ -471,7 +499,7 @@ export const makeDeclarations = (options: {
               });
               return yield* loaded;
             }
-            yield* authorized;
+            if ((yield* authorized) === "partial") return yield* loaded;
             yield* Effect.annotateCurrentSpan({
               "executor.declarations.cache": stale ? "stale" : "hit",
               "executor.declarations.age_ms": age,

@@ -98,8 +98,11 @@ export const createExecutor = (
       durable: options.cache?.durable,
       background: options.background,
       resolveAccount: oauth.resolveSelected,
+      resolveAccountEach: oauth.resolveSelectedEach,
       accountsUsable: oauth.usableAll,
       accountsUsableEach: oauth.usableEach,
+      accountsUsableSelected: oauth.usableSelected,
+      accountsUsableSelectedEach: oauth.usableSelectedEach,
       crypto,
       lifecycle: options.hooks,
       hostApi: options.hostApi,
@@ -112,6 +115,7 @@ export const createExecutor = (
       crypto,
       declarations,
       options.workflows,
+      oauth.resolveSelectedEach,
     );
     const webhooks = makeWebhooks(
       options.database,
@@ -123,6 +127,7 @@ export const createExecutor = (
       declarations,
       workflows.controls,
       options.hooks,
+      oauth.resolveSelectedEach,
     );
     const apps = {
       ...makeApps(
@@ -160,6 +165,7 @@ export const createExecutor = (
         background: options.background,
         declarations,
         resolveAccount: oauth.resolveSelected,
+        resolveAccountEach: oauth.resolveSelectedEach,
         policy: toolListings,
         search,
       }),
@@ -312,6 +318,7 @@ export const createExecutor = (
         runtime,
         options.hostApi,
         workflows.controls,
+        oauth.resolveSelectedEach,
       ),
       tools: { ...tools, search: search.page },
     };

@@ -38,7 +38,7 @@ import { RuntimeProtocolFailed, type Runtime } from "../contracts/runtime.ts";
 import type { ExecutorDatabase } from "./storage.ts";
 import type { makeOAuth } from "./oauth.ts";
 import { database, query, transaction } from "./database.ts";
-import { snapshot, resolve, resolveRemoval, type InvocationSnapshot } from "./tools.ts";
+import { snapshot, resolveRemoval, resolveWithDegraded, type InvocationSnapshot } from "./tools.ts";
 import { storedAccount } from "./accounts.ts";
 import { lockApp, storedApp, storedVersion } from "./stored-apps.ts";
 import { backgroundAccounts } from "./background-accounts.ts";
@@ -302,6 +302,7 @@ export const makeWebhooks = (
   declarations: Declarations,
   workflows?: (state: InvocationSnapshot) => WorkflowHostControls,
   lifecycle?: ResourceLifecycle,
+  resolveAccountEach?: ReturnType<typeof makeOAuth>["resolveSelectedEach"],
 ) => {
   const db = database(storage);
   const next = crypto.random.uuidV4();
@@ -392,6 +393,13 @@ export const makeWebhooks = (
           }
       }),
     );
+  const resolveForSource = (state: InvocationSnapshot, sourceAccount: AccountId) =>
+    Effect.gen(function* () {
+      const resolved = yield* resolveWithDegraded(state, resolveAccount, resolveAccountEach);
+      const sourceFailed = resolved.degraded.find(({ account }) => account.id === sourceAccount);
+      if (sourceFailed !== undefined) return yield* Effect.fail(sourceFailed.error);
+      return resolved.context;
+    });
   const invoke = (
     row: typeof StoredWebhook.Type,
     command: WebhookCommand,
@@ -399,7 +407,7 @@ export const makeWebhooks = (
   ) =>
     Effect.gen(function* () {
       const state = known ?? (yield* subscriptionState(row));
-      const context = yield* resolve(state, resolveAccount).pipe(
+      const context = yield* resolveForSource(state, row.sourceAccount).pipe(
         Effect.provideService(CurrentActor, state.actor),
       );
       return yield* call(row, command, state, context);
@@ -408,7 +416,7 @@ export const makeWebhooks = (
     row: typeof StoredWebhook.Type,
     command: WebhookCommand,
     state: InvocationSnapshot,
-    context: Effect.Success<ReturnType<typeof resolve>>,
+    context: Effect.Success<ReturnType<typeof resolveWithDegraded>>["context"],
   ) =>
     runtime
       .webhook({
@@ -582,7 +590,7 @@ export const makeWebhooks = (
                 if (registration !== undefined) {
                   const state = yield* removalState(row, registration);
                   const context = (yield* registrationUsable(state, registration))
-                    ? yield* resolveRemoval(state, resolveAccount).pipe(
+                    ? yield* resolveRemoval(state, resolveAccount, resolveAccountEach).pipe(
                         Effect.provideService(CurrentActor, state.actor),
                         Effect.catchTag("AccountUseRefused", () => Effect.succeed(undefined)),
                       )
@@ -694,7 +702,7 @@ export const makeWebhooks = (
         Effect.flatMap((accounts) => snapshot(db, { app: app.id, version: version.id, accounts })),
         Effect.provideService(CurrentActor, actor),
       );
-      const context = yield* resolve(state, resolveAccount).pipe(
+      const context = yield* resolveForSource(state, sourceAccount).pipe(
         Effect.provideService(CurrentActor, actor),
       );
       const catalog = yield* runtime

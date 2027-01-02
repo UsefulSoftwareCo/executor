@@ -17,6 +17,7 @@ import { StoredAccount } from "../src/contracts/storage.ts";
 import { database } from "../src/implementation/database.ts";
 import { hostCrypto } from "../src/implementation/host-crypto.ts";
 import { makeOAuth } from "../src/implementation/oauth.ts";
+import { resolveWithDegraded, type InvocationSnapshot } from "../src/implementation/tools.ts";
 import { registeredClientKey } from "../src/implementation/stored-oauth-client-credentials.ts";
 import { memoryBlobStore } from "../src/implementation/memory-blobs.ts";
 import { markdownRefusals } from "../src/markdown.ts";
@@ -339,6 +340,20 @@ export interface OAuthCallbackHost {
     account: string,
     rejected?: boolean,
   ) => Effect.Effect<Record<string, unknown>, unknown>;
+  readonly resolveSlot: (
+    accounts: ReadonlyArray<string>,
+    cardinality: "one" | "many",
+  ) => Effect.Effect<
+    {
+      readonly resolved: ReadonlyArray<string>;
+      readonly degraded: ReadonlyArray<{ readonly account: string; readonly tag: string }>;
+    },
+    unknown
+  >;
+  readonly checkSlot: (
+    accounts: ReadonlyArray<string>,
+    cardinality: "one" | "many",
+  ) => Effect.Effect<"ready" | "partial", unknown>;
   readonly storedClients: (owner: string) => Effect.Effect<
     ReadonlyArray<{
       readonly id: string;
@@ -554,6 +569,86 @@ export const withOAuthCallbackHost = <A, E>(
             Effect.succeed(undefined),
           );
           return { ...resolved?.(definition).fields };
+        }),
+      resolveSlot: (ids, cardinality) =>
+        Effect.gen(function* () {
+          const db = database(storage);
+          const rows = yield* db.findMany("accounts", {
+            join: (b) => b.providerDefinition(),
+            where: (b) =>
+              b(
+                "id",
+                "in",
+                ids.map((id) => AccountId.make(id)),
+              ),
+          });
+          const byId = new Map(rows.map((row) => [row.id, row] as const));
+          const stored: Array<StoredAccount> = [];
+          let definition: Provider["definition"] | undefined;
+          for (const id of ids) {
+            const row = byId.get(AccountId.make(id));
+            if (row === undefined) return yield* Effect.die(new Error(`Missing account ${id}`));
+            stored.push(yield* Schema.decodeUnknownEffect(StoredAccount)(row));
+            definition ??= (yield* Schema.decodeUnknownEffect(Provider)(row.providerDefinition))
+              .definition;
+          }
+          if (definition === undefined) return { resolved: [], degraded: [] };
+          const resolver = makeOAuth(db, credentials, hosted, oauth);
+          const state = {
+            app: { id: AppId.make("app_one"), owner: stored[0]!.owner },
+            version: { id: "ver_one" },
+            scope: "user",
+            selections: [
+              {
+                slot: requirement,
+                required: { scope: "user", cardinality, definition },
+                accounts: stored,
+              },
+            ],
+          } as unknown as InvocationSnapshot;
+          const result = yield* resolveWithDegraded(
+            state,
+            resolver.resolveSelected,
+            resolver.resolveSelectedEach,
+          );
+          const slot = Redacted.value(result.context.accounts).user?.[requirement];
+          const resolved =
+            slot === undefined ? [] : "id" in slot ? [slot.id] : slot.map((entry) => entry.id);
+          return {
+            resolved,
+            degraded: result.degraded.map(({ account, error }) => ({
+              account: account.id,
+              tag: error._tag,
+            })),
+          };
+        }),
+      checkSlot: (ids, cardinality) =>
+        Effect.gen(function* () {
+          const db = database(storage);
+          const rows = yield* db.findMany("accounts", {
+            join: (b) => b.providerDefinition(),
+            where: (b) =>
+              b(
+                "id",
+                "in",
+                ids.map((id) => AccountId.make(id)),
+              ),
+          });
+          const byId = new Map(rows.map((row) => [row.id, row] as const));
+          const stored: Array<StoredAccount> = [];
+          let definition: Provider["definition"] | undefined;
+          for (const id of ids) {
+            const row = byId.get(AccountId.make(id));
+            if (row === undefined) return yield* Effect.die(new Error(`Missing account ${id}`));
+            stored.push(yield* Schema.decodeUnknownEffect(StoredAccount)(row));
+            definition ??= (yield* Schema.decodeUnknownEffect(Provider)(row.providerDefinition))
+              .definition;
+          }
+          if (definition === undefined) return "ready" as const;
+          const resolver = makeOAuth(db, credentials, hosted, oauth);
+          return yield* resolver.usableSelected([
+            { required: { cardinality, definition }, accounts: stored },
+          ]);
         }),
       storedClients: (owner) =>
         sql<{
