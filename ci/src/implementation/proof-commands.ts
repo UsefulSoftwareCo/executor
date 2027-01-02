@@ -4,7 +4,7 @@ import { Command, Flag } from "effect/cli";
 import { CommitSha, type ProofRun, type ProofSubject } from "../contracts/proof-manifest.ts";
 import { buildBundle } from "./proof-build.ts";
 import { commitOf, contractDiff } from "./proof-git.ts";
-import { PublishFailed, markPending, publishBundle } from "./proof-publish.ts";
+import { PublishFailed } from "./proof-publish.ts";
 import { probeRefusals } from "./proof-refusal-probe.ts";
 import { RehearsalScenario, writeRehearsalEvidence } from "./proof-rehearsal.ts";
 import { showCommand } from "./proof-show.ts";
@@ -25,16 +25,6 @@ const githubRun = Effect.gen(function* () {
   };
   const tested = yield* Config.NonEmptyString("GITHUB_SHA");
   return { repository, run, tested, branch: yield* Config.NonEmptyString("GITHUB_REF_NAME") };
-});
-
-const githubAccess = Effect.gen(function* () {
-  return {
-    repository: yield* Config.NonEmptyString("GITHUB_REPOSITORY"),
-    token: yield* Config.Redacted("GITHUB_TOKEN"),
-    apiUrl: yield* Config.NonEmptyString("GITHUB_API_URL").pipe(
-      Config.withDefault("https://api.github.com"),
-    ),
-  };
 });
 
 const appendSummary = (text: string) =>
@@ -126,69 +116,6 @@ const build = Command.make(
   Command.withDescription("Assemble a proof bundle from a directory of evidence and results."),
 );
 
-const publish = Command.make(
-  "publish",
-  {
-    bundle: Flag.Directory("bundle", { mustExist: true }),
-    report: Flag.String("report").pipe(Flag.optional),
-  },
-  (flags) =>
-    Effect.gen(function* () {
-      const oidcRequest = {
-        url: yield* Config.NonEmptyString("ACTIONS_ID_TOKEN_REQUEST_URL"),
-        token: yield* Config.Redacted("ACTIONS_ID_TOKEN_REQUEST_TOKEN"),
-      };
-      const result = yield* publishBundle({
-        directory: flags.bundle,
-        oidcRequest,
-        access: yield* githubAccess,
-      });
-      const text = JSON.stringify(result, null, 2);
-      yield* Console.log(text);
-      if (Option.isSome(flags.report)) {
-        const fs = yield* FileSystem.FileSystem;
-        yield* fs.writeFileString(flags.report.value, text);
-      }
-      yield* writeOutputs({
-        viewer: result.viewer,
-        comment: result.comment,
-        verdict: result.verdict,
-      });
-      yield* appendSummary(
-        [
-          `### Proof ${result.verdict}`,
-          "",
-          `- Viewer: ${result.viewer}`,
-          `- Comment: ${result.comment} (${result.edited ? "edited in place" : "created"})`,
-          `- Bundle: ${result.bundleFiles} files, ${result.bundleBytes} bytes`,
-          `- Links live after ${result.millisecondsToLinksLive} ms, comment updated after ${result.millisecondsToCommentUpdated} ms`,
-          `- GitHub API calls: ${result.githubCalls}; proof store requests: ${result.uploadRequests}`,
-        ].join("\n"),
-      );
-    }),
-).pipe(
-  Command.withDescription(
-    "Upload a built bundle to the proof store and summarise it on the pull request.",
-  ),
-);
-
-const pending = Command.make("pending", { ...subjectFlags, head: Flag.String("head") }, (flags) =>
-  Effect.gen(function* () {
-    const github = yield* githubRun;
-    const head = yield* Schema.decodeUnknownEffect(CommitSha)(flags.head);
-    const result = yield* markPending({
-      subject:
-        flags.subject === "pull-request"
-          ? { _tag: "PullRequest", number: flags.pullRequest }
-          : { _tag: "Rehearsal", branch: github.branch, postedOn: flags.pullRequest },
-      head,
-      runUrl: github.run.url,
-      access: yield* githubAccess,
-    });
-    yield* Console.log(JSON.stringify(result));
-  }),
-).pipe(Command.withDescription("Mark the proof comment as pending for a new head commit."));
-
 const diff = Command.make(
   "contract-diff",
   {
@@ -264,6 +191,6 @@ const refusals = Command.make(
 ).pipe(Command.withDescription("Show that the proof store refuses uploads it must refuse."));
 
 export const proofCommand = Command.make("proof").pipe(
-  Command.withDescription("Build, publish and summarise pull request proof."),
-  Command.withSubcommands([build, publish, pending, diff, rehearse, refusals, showCommand]),
+  Command.withDescription("Build proof bundles and read stored proofs."),
+  Command.withSubcommands([build, diff, rehearse, refusals, showCommand]),
 );

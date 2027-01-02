@@ -23,6 +23,19 @@ journey. A file that is only read by its path has to be added to those lists by 
 expected to change exactly when its recording changed in the same commit; a journey asserts every
 checkpoint against its committed recording, so one that changes without its recording fails.
 
+**Known gap in the planner: development dependencies.** Changes to non-test files in `policy/`,
+`journeys/README.md`, `journeys/breaks/`, `journeys/src/features/`, `journeys/src/journeys/` or
+`journeys/src/generated/behaviors.ts` plan every journey without a rule asking for a full run.
+`workspaces.ts` follows the development dependency on `@executor-js/test-policy` in
+`packages/app-atproto/package.json`, so `planJourneys` counts `policy`, `journeys` and
+`apps/hosted/server` as code Local runs. Other packages also lead to `lab`.
+`generated-data-is-not-harness` in `ci/test/gate-plan.test.ts` says the feature map and behavior list
+plan no journeys, but passes an empty list of product directories. On January 2, 2027 (UTC), excluding
+`journeys/README.md`, `policy/coverage.md` and `policy/src/invariants.ts` changed only 12 of the last
+100 plans touching those files (two fell from 450 to zero, ten from 450 to 270). We left the rules
+unchanged. Before changing which dependencies count, show what reads each affected file and compare
+plans for recent changes before and after.
+
 **Reuse.** `bun run ci gate run --group <group> --known <directory>` keeps each step's result under a key
 made from the step's command, the machine's platform and the step's inputs, and reuses it when a later run
 has the same key (`ci/src/implementation/gate/inputs.ts`). For most checks the inputs are the whole commit

@@ -454,14 +454,14 @@ export const runWithoutNetwork = async (options: {
   }
   if (inCi()) {
     process.stderr.write(
-      `no network: ${options.suite} is refused: it would run with a network (${why}), and a CI verdict must come from a loopback-only namespace. Build one with \`sudo scripts/no-network/netns.sh up\` and run the suite through \`sudo -E env "PATH=$PATH" scripts/no-network/netns.sh exec -- <command>\`.\n`,
+      `no network: ${options.suite} is refused: it would run with a network (${why}), and CI requires a loopback-only namespace. Build one with \`sudo scripts/no-network/netns.sh up\` and run the suite through \`sudo -E env "PATH=$PATH" scripts/no-network/netns.sh exec -- <command>\`.\n`,
     );
     return 2;
   }
   const lines = [
     `${options.suite} is running WITH a network: ${why}.`,
-    "This verdict may depend on the network; it is not a no-network verdict.",
-    "Get one with `bun run remote -- <command>`.",
+    "This result may depend on the network.",
+    "For a run without network access, use a loopback-only namespace (scripts/no-network/netns.sh).",
   ];
   banner(lines);
   const child = spawnSync(options.command, options.args, {

@@ -5533,20 +5533,6 @@ export const invariants = {
       "@effect/platform-node",
     ],
   },
-  "machine-input-keys-follow-pins-not-checkouts": {
-    file: "ci/test/machine-inputs.test.ts",
-    rule: "Each cache key a CI machine restores its inputs from (browser, Rust toolchain, collector build, ffmpeg packages, workerd archive, self-host stages) is made from the pins and sources of that input alone: it changes when one of them changes and not when anything else in the checkout does, and two checkouts with the same pins and sources give the same keys wherever they sit, so a machine reads what another checkout with the same pins saved.",
-    whyNoSurface:
-      "A key that missed would only make machines fetch what they could have read, and one that matched too widely would hand a stale input to every machine; no test or journey sees which.",
-    imports: ["../src/implementation/machine-inputs.ts", "@effect/platform-node"],
-  },
-  "machine-input-record-says-what-was-saved": {
-    file: "ci/test/machine-inputs.test.ts",
-    rule: "The inputs job's record calls a cache saved only when its key was already there or this job made it and the save step succeeded; a failed make or a failed save is recorded as missing, and the job then fails.",
-    whyNoSurface:
-      "The record is how a base run says what pull requests will find; nothing else reads it, and a record that claimed a save that failed would make a later miss look like a bug in the reader.",
-    imports: ["../src/implementation/machine-inputs.ts", "@effect/platform-node"],
-  },
   "api-transcript-hides-secrets-and-run-to-run-values": {
     file: "lab/test/api-transcript.test.ts",
     rule: "An API journey's transcript and recorded exchanges show every credential the journey holds as its label, wherever it appears (path, header, request or response, any field), and show the same text for the same exchange whatever ids, times and listing order a run produced, when the journey declares that order, and whether or not an item the journey declares as left out is there yet: it is shown as one line naming it in either case.",
